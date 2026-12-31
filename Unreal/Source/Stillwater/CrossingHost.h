@@ -7,7 +7,7 @@ namespace Expedition
     {
         Run Game;
         int Seats[2]{};
-        int Generation=0;
+        int Generation=0,Helper=0;
         Stance Plan=Stance::Advance;
         int Owner(int Current) const
         {
@@ -47,11 +47,26 @@ namespace Expedition
         void Disconnect(int Ticket)
         {
             for (int& Active:Seats)
-                if (Ticket && Active==Ticket) { Active=0; Settle(); return; }
+                if (Ticket && Active==Ticket) { Helper=0; Active=0; Settle(); return; }
         }
+        bool IsGuest(int Ticket) const { return Ticket && Seats[1]==Ticket; }
+        bool CanHelp() const
+        {
+            return Game.Return().Task.Status==Commission::State::Accepted && !Helper;
+        }
+        bool Assist(int Ticket,int Expected)
+        {
+            if (!IsGuest(Ticket) || Expected!=Game.Revision() || !CanHelp()) return false;
+            Helper=Ticket;
+            return true;
+        }
+        int Helping() const { return Helper; }
         bool Travel(int Ticket,int Expected,int Choice)
         {
-            return IsLead(Ticket) && Expected==Game.Revision() && Game.Explore(Choice);
+            if (!IsLead(Ticket) || Expected!=Game.Revision() || Choice==25) return false;
+            if (!Game.Explore(Choice==23 && Helper ? 25 : Choice)) return false;
+            if (Choice==23 || Choice==24) Helper=0;
+            return true;
         }
         bool Submit(int Ticket,int Expected,Move Cmd)
         {

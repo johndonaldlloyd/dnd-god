@@ -1,3 +1,4 @@
+#include "../Source/Stillwater/RoadPassport.h"
 #include "../Source/Stillwater/Settlement.h"
 #include "../Source/Stillwater/RoadView.h"
 #include "../Source/Stillwater/CampaignDraft.h"
@@ -64,4 +65,25 @@ int main()
     assert(Paid.Explore(24) && !Paid.Explore(23) && Paid.World().CompletedDay()==3);
     StillwaterPeople::District Empty{};
     assert(Commission::Detect(Empty)==Need::Hunger);
+    auto Trip=Arrive(Journey::Give);
+    assert(Trip.Explore(14) && Trip.Explore(22));
+    Host Visit;
+    assert(Visit.Restore(Trip.Save()));
+    int Lead=Visit.Connect(0),Guest=Visit.Connect(1),V=Trip.Revision();
+    assert(!Visit.Assist(Lead,V) && !Visit.Assist(Guest,V-1) && Visit.Assist(Guest,V));
+    assert(!Visit.Assist(Guest,V) && !Visit.Travel(Lead,V,25));
+    Visit.Disconnect(Guest);
+    assert(!Visit.Helping() && !Visit.Assist(Guest,V));
+    Guest=Visit.Connect(1);
+    assert(Visit.Assist(Guest,V) && Visit.Travel(Lead,V,23) && !Visit.Helping());
+    assert(Visit.State().World().Status(1).Store.Food==11 && Copy.Load(Visit.State().Save()));
+    assert(Copy.World().Status(2).Store.Food==14);
+    RoadPassport Book,Loaded;
+    for(int I=1;I<=12;++I)
+    {
+        assert(Book.Credit(I) && !Book.Credit(I) && Loaded.Load(Book.Save()));
+        auto B=Loaded.Visit(16,5);
+        assert(B.Level==5 && B.Credits==I && B.Banner==(I>=3) && B.Survival==(I>=10));
+    }
+    assert(!Loaded.Load("ROAD1 4096") && Loaded.Save()==Book.Save() && !Book.Credit(0));
 }

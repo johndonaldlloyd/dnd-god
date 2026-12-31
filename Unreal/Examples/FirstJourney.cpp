@@ -2,6 +2,7 @@
 #include "../Source/Stillwater/CrossingHost.h"
 #include "../Source/Stillwater/RoadView.h"
 #include <iostream>
+#include "../Source/Stillwater/RoadPassport.h"
 
 int main()
 {
@@ -12,6 +13,8 @@ int main()
     Host Server;
     if (!D.Build(Start,42) || !Server.Restore(Start.Save())) return 1;
     int Lead=Server.Connect(0);
+    int Guest=0;
+    RoadPassport Book;
     std::string Key;
     while (true)
     {
@@ -20,7 +23,10 @@ int main()
         for (int I=0;I<int(V.Nodes.size());++I)
             std::cout<<std::left<<std::setw(24)<<V.Nodes[I]<<(I%3==2 ? "\n" : " ");
         for (const auto& Line:V.Lines) std::cout<<Line<<'\n';
-        if (Game.Road().Finished()) return 0;
+        if (Game.Road().Finished())
+        {
+            std::cout<<"Y   Simulate guest assistance after accepting a contract. EOF exits.\n";
+        }
         if (Game.InCombat())
         {
             auto& C=Game.Board();
@@ -39,10 +45,22 @@ int main()
             std::cout<<"\nADWS (A left, D right, W up, S down), X hit, G guard, E end, U open, T disarm, K smash, L shade\n";
         }
         if (!(std::cin>>Key)) return 0;
-        const std::string Keys=Game.InCombat() ? "ADWSXGEUTKL" : "123456789QGTFL";
+        if (Key=="Y" && Game.Road().Finished())
+        {
+            if (!Guest) Guest=Server.Connect(1);
+            std::cout<<(Server.Assist(Guest,Game.Revision()) ? "Aid ready" : "No pending request")<<'\n';
+            continue;
+        }
+        const bool Helping=Server.Helping()!=0;
+        const std::string Keys=Game.InCombat() ? "ADWSXGEUTKL" : "123456789QGTFLRHNPZXVMAED";
         auto I=Keys.find(Key);
         if (Key.size()!=1 || I==std::string::npos ||
             !(Game.InCombat() ? Server.Submit(Lead,Game.Revision(),Move(I)) : Server.Travel(Lead,Game.Revision(),int(I))))
             std::cout<<"Unavailable. Travel only to sites with a displayed cost.\n";
+        else if (Helping && Key=="E" && Game.Road().Finished())
+        {
+            Book.Credit(RoadPassport::Challenge(Game.Realm(),Game.Return().Task.Job));
+            std::cout<<"Guest stamps "<<Book.Visit(16,5).Credits<<'\n';
+        }
     }
 }

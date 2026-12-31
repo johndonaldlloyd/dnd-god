@@ -85,7 +85,7 @@ namespace Expedition
             if (WithRoad && Story.Finished())
             {
                 if (Camp.Orders.size()>=128 || !Camp.Act(Choice,Valley)) return false;
-                if (Choice==23)
+                if (Choice==23 || Choice==25)
                 {
                     Dawn();
                     Story.Map.Sites[0].Stores=int(Valley.Status(1).Store.Food);

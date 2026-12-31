@@ -1,3 +1,4 @@
+#include "../Source/Stillwater/RoadPassport.h"
 #include "../Source/Stillwater/Settlement.h"
 #include "../Source/Stillwater/RoadView.h"
 #include "../Source/Stillwater/Atlas.h"
@@ -13,8 +14,8 @@
 using namespace Expedition;
 int main(int argc,char** argv)
 {
-    const int Stage=argc>1 ? std::stoi(argv[1]) : 15;
-    if (Stage<0 || Stage>15) return 12;
+    const int Stage=argc>1 ? std::stoi(argv[1]) : 16;
+    if (Stage<0 || Stage>16) return 12;
     Trial T;
     if (!T.Seed(5)) return 1;
     View V;
@@ -103,6 +104,18 @@ int main(int argc,char** argv)
         if (!Created.Explore(22) || !Created.Explore(23) || !Restored.Load(Created.Save())) return 20;
         Sum+=Restored.World().CompletedDay();
         for (int I=1;I<=Homes;++I) Sum+=int(Commission::Detect(T.World.Status(I)));
+        if (Stage==15) continue;
+        Run Invite;
+        if (!Setup.Build(Invite,Day)) return 21;
+        for (int I:{Invite.Road().Map.Linked(1,4) ? 1 : 3,4,5,8,Journey::Buy,14,22})
+            if (!Invite.Explore(I)) return 22;
+        Host Visit;
+        if (!Visit.Restore(Invite.Save())) return 23;
+        int A=Visit.Connect(0),B=Visit.Connect(1);
+        if (!Visit.Assist(B,Invite.Revision()) || !Visit.Travel(A,Invite.Revision(),23)) return 24;
+        RoadPassport Book;
+        Book.Credit(RoadPassport::Challenge(Invite.Realm(),Invite.Return().Task.Job));
+        Sum+=Book.Visit(16,5).Credits;
     }
     auto Elapsed=std::chrono::duration<double>(Clock::now()-Start).count();
     std::cout << Stage << ',' << Elapsed << ',' << Sum << ',';

@@ -25,7 +25,7 @@ This fixture always starts fresh in Highvale with seed 42. Enter uppercase keys 
 ## Scope and compatibility
 
 - SW3 freezes the procedural generator, route IDs, encounter rules and initial economy for replay. New versions must preserve these rules or provide a migration. Legacy SW1 and SW2 campaigns skip travel. Local village state and camera remain separate. Stance preferences and network seats are temporary. AI moves are replayed as actions.
-- The three climates use nine connected sites on a strategic map. Elevation changes travel cost. Factions supply ledger access. Two districts exchange real inventory, and other sites have local caches. A witness records the outcome. The chapter ends on day three. The field village is still a shared prototype with no procedural landscape streaming.
+- The three climates use nine connected sites on a strategic map. Elevation changes travel cost. Factions supply ledger access. Two districts exchange real inventory, and other sites have local caches. A witness records the outcome. The first encounter ends on day three. Continue with [the camp playtest](CAMP.md). The field village is still a shared prototype with no procedural landscape streaming.
 - Field meshes use engine primitives and simple stride motion. No skeletal rig, live 3D creator preview or production equipment assets yet. The 1,536 appearance codes include legacy combinations outside the creator.
 - Next, connect the day-three witness to a return conversation. Test two endings with identical food totals but different witness memories. Then place a walkable pass and camp from the saved site IDs, keeping decisions authoritative on the host.
 

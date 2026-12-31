@@ -1,6 +1,7 @@
 #include "CrossingMode.h"
 #include "FieldWalker.h"
 #include "RoadView.h"
+#include "RoadPassport.h"
 #include "Figure.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
@@ -55,6 +56,11 @@ void ACrossingMode::Logout(AController* Exiting)
 void ACrossingMode::OrderFrom(ACrossingController* Sender,int32 Version,int32 Action)
 {
     if (!bReady || !Sender || !Sender->Ticket || Version!=Match.State().Revision()) return;
+    if (Action==45)
+    {
+        if (Match.Assist(Sender->Ticket,Version)) Publish();
+        return;
+    }
     if (Match.State().HasJourney() && ((Action>=20 && Action<=44) || (Action>=0 && Action<=10)))
     {
         auto Next=Match;
@@ -66,7 +72,15 @@ void ACrossingMode::OrderFrom(ACrossingController* Sender,int32 Version,int32 Ac
             Sender->ClientMessage(TEXT("Save conflict or disk error. Action cancelled."));
             return;
         }
+        const int Helper=Action==43 ? Match.Helping() : 0;
         Match=std::move(Next);
+        if (Helper)
+        {
+            const auto& Run=Match.State();
+            for (auto Weak:Players)
+                if (auto* Guest=Weak.Get(); Guest && Guest->Ticket==Helper)
+                    Guest->StampRoad(Expedition::RoadPassport::Challenge(Run.Realm(),Run.Return().Task.Job));
+        }
         Publish();
         return;
     }
@@ -139,7 +153,8 @@ void ACrossingMode::Publish()
                 TEXT("%s  %s  %s   HP A %d  B %d  X %d   d20 %d   %s"),
                 Match.Controls(PC->Ticket) ? TEXT("YOU") : TEXT("Watch"), ClassNames[int(Run.Player().Role)],
                 *Status,C.Units[0].Hp,C.Units[1].Hp,C.Units[2].Hp,C.LastRoll,C.Lit ? TEXT("Lit") : TEXT("Dark")),
-                Messages,Places,Links,View.Position,Match.IsLead(PC->Ticket));
+                Messages,Places,Links,View.Position,Match.IsLead(PC->Ticket),
+                Match.IsGuest(PC->Ticket) ? 3+2*Run.Risk() : 0,Match.CanHelp(),Match.Helping()!=0);
         }
 }
 
@@ -148,9 +163,52 @@ void ACrossingController::SendOrder_Implementation(int32 Version,int32 Action)
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACrossingMode>()) Mode->OrderFrom(this,Version,Action);
 }
 
-void ACrossingController::ReceiveBoard_Implementation(int32 Version,const FString& Layout,const FString& Info,
-        const TArray<FString>& Messages,const TArray<FString>& Places,const TArray<int32>& Links,int32 At,bool bLeader)
+namespace
 {
+    FString PassportPath() { return FPaths::ProjectSavedDir()/TEXT("Visitor.road"); }
+
+    bool LoadPassport(Expedition::RoadPassport& Book)
+    {
+        FString Data;
+        auto& Files=IFileManager::Get();
+        const FString Path=PassportPath();
+        if (!Files.FileExists(*Path)) return true;
+        return Files.FileSize(*Path)<=10 && FFileHelper::LoadFileToString(Data,*Path) && Book.Load(TCHAR_TO_UTF8(*Data));
+    }
+}
+
+void ACrossingController::StampRoad_Implementation(int32 Challenge)
+{
+    Expedition::RoadPassport Book;
+    if (!LoadPassport(Book)) { ClientMessage(TEXT("Visitor record unreadable. Preserved.")); return; }
+    if (!Book.Credit(Challenge)) { ClientMessage(TEXT("Route already stamped.")); return; }
+    const FString Path=PassportPath(),Temp=Path+TEXT(".tmp");
+    const FString Data=UTF8_TO_TCHAR(Book.Save().c_str());
+    if (!FFileHelper::SaveStringToFile(Data,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) ||
+        !IFileManager::Get().Move(*Path,*Temp,true))
+        ClientMessage(TEXT("Could not save visitor stamp."));
+    else ClientMessage(TEXT("Route stamped. One extra sack reached camp."));
+}
+
+void ACrossingController::ReceiveBoard_Implementation(int32 Version,const FString& Layout,const FString& Info,
+        const TArray<FString>& Messages,const TArray<FString>& Places,const TArray<int32>& Links,int32 At,bool bLeader,
+        int32 GuestLevel,bool bOffered,bool bHelping)
+{
+    bMayHelp=GuestLevel>0 && bOffered;
+    RoadStatus=bLeader ? TEXT("LEAD") : TEXT("FOLLOWING");
+    if (GuestLevel>0)
+    {
+        Expedition::RoadPassport Book;
+        if (LoadPassport(Book))
+        {
+            const auto Benefits=Book.Visit(16,GuestLevel);
+            RoadStatus=FString::Printf(TEXT("ALLY L%d   %d/12%s%s"),Benefits.Level,Benefits.Credits,
+                Benefits.Banner ? TEXT("  [+]") : TEXT(""),Benefits.Survival ? TEXT("  Survival +1") : TEXT(""));
+        }
+        else RoadStatus=TEXT("Visitor record unreadable");
+    }
+    if (bMayHelp) RoadStatus+=TEXT("    Y   Recover supplies");
+    if (bHelping) RoadStatus+=TEXT("    Aid ready");
     if (VersionSeen<0 && Messages.Num()) bShowBoard=true;
     StoryLines=Messages;
     Locations=Places;
@@ -171,6 +229,7 @@ void ACrossingController::PlayerTick(float DeltaTime)
     if (!bShowBoard || VersionSeen<0) return;
     if (StoryLines.Num())
     {
+        if (bMayHelp && WasInputKeyJustPressed(EKeys::Y)) SendOrder(VersionSeen,45);
         if (!bCanTravel) return;
         const FKey Choices[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,
             EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Q,EKeys::G,EKeys::T,EKeys::F,EKeys::L,EKeys::R,EKeys::H,EKeys::N,EKeys::P,EKeys::Z,EKeys::X,EKeys::V,EKeys::M,EKeys::A,EKeys::E,EKeys::D,EKeys::F5};
@@ -223,7 +282,7 @@ void ACrossingHUD::DrawJourney(const ACrossingController& PC)
     const FLinearColor RoadGold(.96f,.74f,.36f),RoadIvory(.98f,.91f,.76f),Jade(.36f,.88f,.74f);
     DrawRect(FLinearColor(.013f,.023f,.031f,.97f),X,Y,852*S,520*S);
     DrawRect(RoadGold,X,Y,852*S,2*S);
-    DrawText(PC.bCanTravel ? TEXT("THE GRAIN ROAD   /   LEAD") : TEXT("THE GRAIN ROAD   /   FOLLOWING"),
+    DrawText(PC.RoadStatus,
         RoadGold,X+36*S,Y+18*S,nullptr,1.45f*S);
     DrawText(TEXT("B   Village       F5   Save"),RoadIvory,X+624*S,Y+22*S,nullptr,S);
     for (int I=0;I<9;++I)

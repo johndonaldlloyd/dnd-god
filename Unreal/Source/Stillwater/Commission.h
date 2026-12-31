@@ -36,7 +36,7 @@ namespace Expedition
                 Status=State::Accepted;
                 return true;
             }
-            if (Choice!=23 || Status!=State::Accepted || Current!=Job) return false;
+            if ((Choice!=23 && Choice!=25) || Status!=State::Accepted || Current!=Job) return false;
             if (Job==Need::Restitution)
             {
                 if (!W.Relief(1,2,4)) return false;
@@ -52,6 +52,7 @@ namespace Expedition
                 Needs.Threat=0;
                 W.SetNeeds(2,Needs);
             }
+            if (Choice==25) W.Relief(2,1,1); // Guest recovers an extra sack before dawn.
             W.Commands()->News.Witness(4,9,StillwaterReputation::Deed::KeepPromise,{1,2});
             Status=State::Done;
             return true;

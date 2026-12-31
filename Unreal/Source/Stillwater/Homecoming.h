@@ -57,7 +57,7 @@ namespace Expedition
                 if (Drills<3 || !W.People().Get(1).FullRecruit ||
                     !W.Commands()->AdoptClasses(1,9,{{"Warden",2},{"Scout",1}})) return false;
             }
-            else if (Choice>=22 && Choice<=24 && Spoke)
+            else if (Choice>=22 && Choice<=25 && Spoke)
             {
                 if (!Task.Act(Choice,W)) return false;
             }
