@@ -82,7 +82,17 @@ namespace Expedition
         const Homecoming& Return() const { return Camp; }
         bool Explore(int Choice)
         {
-            if (WithRoad && Story.Finished()) return Camp.Orders.size()<128 && Camp.Act(Choice,Valley);
+            if (WithRoad && Story.Finished())
+            {
+                if (Camp.Orders.size()>=128 || !Camp.Act(Choice,Valley)) return false;
+                if (Choice==23)
+                {
+                    Dawn();
+                    Story.Map.Sites[0].Stores=int(Valley.Status(1).Store.Food);
+                    Story.Map.Sites[8].Stores=int(Valley.Status(2).Store.Food);
+                }
+                return true;
+            }
             if (!WithRoad || !Story.Take(Choice,Valley)) return false;
             if (Story.Finished()) { Dawn(); Story.Record(Valley); }
             return true;
