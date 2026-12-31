@@ -1,4 +1,5 @@
 """One writer per world on Postgres. SQLite is for local single-host development."""
+import chapter
 import regions
 import settlements
 import hashlib
@@ -50,7 +51,7 @@ class Store:
             self.pool = ConnectionPool(location, min_size=1, max_size=12,
                                        kwargs={"connect_timeout":5}, open=True)
         with self.transaction() as sql:
-            for statement in SCHEMA+settlements.SCHEMA+regions.SCHEMA:
+            for statement in SCHEMA+chapter.SCHEMA+settlements.SCHEMA+regions.SCHEMA:
                 sql(statement)
 
     def close(self):
@@ -93,11 +94,13 @@ class Store:
             raise RuntimeError("Unsupported checkpoint")
         return save, help_flag
 
-    def create(self, actor, command):
+    def create(self, actor, command, draft=None):
         world = secrets.token_hex(12)
         save, view = simulate(command)
         with self.transaction() as sql:
             sql("INSERT INTO worlds VALUES(?,?,NULL,NULL,0)", world, actor)
+            if draft is not None:
+                chapter.save(sql,world,0,chapter.start(command,draft))
             self.append(sql, world, 0, actor, "start", command, save, view["help"])
         return world
 
@@ -143,6 +146,7 @@ class Store:
         home = level if level and seat else view["level"]
         _, passport = simulate(f"passport {home} {view['level']} {marks or 0}")
         view.update(civilians=settlements.summary(civilians,view),passport=passport, visitor=hero or "Ally", home=home)
+        view["chapter"]=chapter.describe(chapter.load(sql,world,version),view,seat)
         return dict(view, id=world, version=version, seat=seat, paired=bool(guest))
 
     def change(self, actor, world, version, nonce, action):
@@ -157,6 +161,18 @@ class Store:
             if current != version:
                 raise Conflict
             seat = int(actor != lead)
+            if action.startswith("story_"):
+                if seat:
+                    raise PermissionError
+                save,flag=self.checkpoint(sql,world,current)
+                _,view=simulate(f"step {int(bool(guest))} {flag} 0 -",save)
+                if view["phase"]!=0:
+                    raise Conflict
+                story=chapter.load(sql,world,current)
+                chapter.advance(story,action)
+                chapter.save(sql,world,current+1,story)
+                self.append(sql,world,current+1,actor,nonce,action,save,flag)
+                return current+1
             if action=="leave" or action.startswith("restore "):
                 if not guest and action=="leave":
                     raise Conflict
@@ -164,6 +180,8 @@ class Store:
                     raise PermissionError
                 target = current if action=="leave" else int(action.split()[1])
                 save, _ = self.checkpoint(sql, world, target)
+                if action!="leave":
+                    chapter.save(sql,world,current+1,chapter.load(sql,world,target))
                 sql("DELETE FROM visitors WHERE world=?",world)
                 sql("UPDATE worlds SET guest=NULL,invite=NULL WHERE id=?", world)
                 command = "step 0 0 0 -"

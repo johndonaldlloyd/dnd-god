@@ -77,3 +77,12 @@ section{min-width:0}
 textarea{display:block;width:100%;min-height:86px;border:1px solid #aa956b;background:#061312;color:#fff5d6;font:17px/1.4 Georgia;padding:12px;margin-top:8px}
 #exchange article{overflow-wrap:anywhere;white-space:pre-wrap}
 #exchange button{display:block;margin-top:10px}
+.portrait{display:grid;grid-template-columns:44% 1fr;gap:4%;align-items:center;overflow-wrap:anywhere;border-bottom:1px solid var(--gold);margin-bottom:15px;background:radial-gradient(ellipse at 18% 70%,var(--aura),transparent 70%)}
+.dye0{--aura:#326355}.dye1{--aura:#986432}.dye2{--aura:#98324f}.dye3{--aura:#627788}
+.figure{width:min(100%,190px);aspect-ratio:1/2;background:url(/heroes.png) left top/300% 100% no-repeat;margin:auto}
+.kin1 .figure{background-position:center}.kin2 .figure{background-position:right}
+.portrait h2{font-size:clamp(23px,4vw,45px);margin:10px 0}
+.episode{grid-column:1/-1;overflow-wrap:anywhere}
+.episode h2{font-size:clamp(27px,4vw,44px);margin:8px 0}
+blockquote{border-left:2px solid var(--gold);margin:10px 0;padding:6px 12px;font-style:italic;color:#efd1a3}
+.episode details{margin-bottom:0}

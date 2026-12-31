@@ -42,16 +42,19 @@ async function lobby(key){
     <small>New expedition</small><h1>Choose a world</h1>
     <div class="cards">${realms.map((name,i)=>button("pick:"+i,
       `<span class="art"></span><strong>${name}</strong><em>${hooks[i]}</em>`,"r"+i)).join("")}</div>
-    <section><div class="row"><label>Hero<input id="hero" maxlength="12" value="Sable"></label>
+    <section id="sheet"><div id="preview"></div><div class="row"><label>Hero<input id="hero" maxlength="12" value="Sable"></label>
     ${select("Class",["Vanguard","Scout","Warden"],1)}${select("Ancestry",["Elf","Infernal","Dwarf"])}
     ${select("Past",["Courier","Outlaw","Keeper","Miner"])}${select("Color",["Teal","Amber","Crimson","Silver"])}
-    ${select("Difficulty",["Story","Tactical","Brutal"],1)}</div>${button("create","Set forth →","primary")}</section>
+    ${select("Difficulty",["Story","Tactical","Brutal"],1)}</div><div class="row">${select("Vow",vows)}${select("Temperament",traits)}</div>
+    ${button("create","Set forth →","primary")}</section>
     <div class="row"><label>Visiting hero<select id="home"><option value="">Local ally</option>
       ${worlds.filter(w=>!w.seat).map(w=>`<option value="${w.id}">Hero from ${w.id.slice(0,6)}</option>`).join("")}</select></label>${input("invite","One-use invitation")}${button("join","Join a friend")}</div>`;
+  document.getElementById("sheet").oninput=preview;
   pick(region);
 }
 function pick(i){
   region=i;
+  preview();
   document.body.className="r"+i;
   main.querySelectorAll(".cards button").forEach((b,n)=>b.setAttribute("aria-pressed",String(i===n)));
 }
@@ -113,7 +116,7 @@ function render(v){
     <h1>${title}</h1><div class="status">${v.hero} · ${role}　◇　${v.phase===0?v.watches+" watches":v.bag.rations+" rations"}</div></div>
     <div class="dock" role="group" aria-label="Campaign panels">
     ${tabs.map((t,i)=>button("tab:"+t,[battle?"Battle":"Map","Talk","Pack","Realm","Party"][i])).join("")}</div>
-    <div data-panel="field" class="split"><section>
+    <div data-panel="field" class="split">${v.phase===0?chapterPanel(v):""}<section>
     ${battle?`<small>${["Lead","Ally","Foe"][v.turn]} acting · ${v.steps} steps</small>
       <div class="stats">${v.hp.map((hp,i)=>`<div>${["Lead","Ally","Foe"][i]}<b>${hp} HP</b></div>`).join("")}</div>`:`<small>${intro}</small>`}
     ${v.phase===0&&job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
@@ -136,7 +139,7 @@ function render(v){
     <div class="actions">${battle?button("tab:field","Return to battle"):orders||"No decisions available."}</div>
     ${local.history.slice(0,-1).map(h=>`<article>${h}</article>`).join("")}</section>
     <section><small>Companions</small>${people}</section></div>
-    <div data-panel="pack" class="split"><section><small>Caravan supplies</small>
+    <div data-panel="pack" class="split"><section>${portrait(v.hero,v.chapter)}<small>Caravan supplies</small>
     <div class="stats"><div>Rations<b>${v.bag.rations}</b></div><div>Seals<b>${v.bag.seals||0}</b></div>
     <div>Ledger<b>${v.receipt?"Held":"Missing"}</b></div></div>
     <article><small>Road passport</small><p>${pass.credits}/12 lessons · Survival +${pass.survival} ${pass.banner?"⚑ Pathfinder":""}</p></article></section>
@@ -206,7 +209,7 @@ async function run(op){
     if(cmd==="pick")pick(Number(arg));
     if(cmd==="open")await read(arg);
     if(cmd==="create"||cmd==="join"){
-      const data=cmd==="create"?{name:value("hero"),choices:[region,...Array.from(main.querySelectorAll("section select"),e=>Number(e.value))]}:{invite:value("invite"),home:value("home")};
+      const data=cmd==="create"?{name:value("hero"),...draftHero()}:{invite:value("invite"),home:value("home")};
       await read((await api(cmd,data)).id);
     }
     if(cmd==="invite"){
@@ -218,6 +221,7 @@ async function run(op){
       const action=cmd==="restore"?"restore "+value("target"):arg;
       if(cmd==="restore"&&!confirm("Return to this checkpoint and dismiss any guest?"))return;
       await api("move",{id:state.id,version:state.version,action,nonce:crypto.randomUUID().replaceAll("-","")});
+      if(action.startsWith("story_"))showTab("field");
       if(action==="leave"&&state.seat)await lobby();else await read(state.id);
     }
   }catch(e){

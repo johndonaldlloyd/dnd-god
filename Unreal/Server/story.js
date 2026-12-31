@@ -39,3 +39,30 @@ async function ask(kind){
   render(state);
   document.querySelector("#exchange article:last-child").scrollIntoView({block:"center"});
 }
+const vows=["Shelter the stranded","Expose the toll ring","Bring the missing home"];
+const traits=["Patient","Defiant","Watchful"];
+function draftHero(){
+  const values=Array.from(main.querySelectorAll("#sheet select"),e=>Number(e.value));
+  return {choices:[region,...values.slice(0,5)],draft:{vow:values[5],trait:values[6]}};
+}
+function portrait(name,c){
+  return `<div class="portrait kin${c.kin} dye${c.dye}"><div class="figure"></div><div>
+  <small>${c.trait} · ${["Vanguard","Scout","Warden"][c.role]}</small>
+  <h2>${escapeText(name)}</h2><p>${escapeText(c.vow)}</p>
+  <small>${["14 bridge HP","Quick shot","Healing ward"][c.role]}</small></div></div>`;
+}
+function preview(){
+  const {choices:[,role,kin,,dye],draft}=draftHero();
+  document.getElementById("preview").innerHTML=portrait(value("hero")||"Unnamed",{role,kin,dye,trait:traits[draft.trait],vow:vows[draft.vow]});
+}
+function chapterPanel(v){
+  const c=v.chapter;
+  const choices=Object.entries(c.options).map(([k,label])=>button("move:"+k,escapeText(label))).join("");
+  return `<section class="episode"><small>The last fare · ${c.ending?"Epilogue":"River district"}</small>
+  <h2>${escapeText(c.title)}</h2><p>${escapeText(c.text)}</p>
+  ${c.log.length?`<blockquote>${escapeText(c.log.at(-1))}</blockquote>`:""}
+  <div class="actions">${choices}${button("tab:talk","Ask the DM")}</div>
+  ${c.proof?"<p>◇ Signed manifest</p>":""}
+  <details><summary>Travel journal</summary>${c.log.map(s=>`<p>${escapeText(s)}</p>`).join("")}</details>
+  </section>`;
+}
