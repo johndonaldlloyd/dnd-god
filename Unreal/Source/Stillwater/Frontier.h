@@ -2,6 +2,7 @@
 #include "Vault.h"
 #include "Forge.h"
 #include "Director.h"
+#include "Chronicle.h"
 
 namespace Expedition
 {
@@ -14,6 +15,9 @@ namespace Expedition
         Vault Dungeon;
         Forge Gear;
         Director Narrator;
+        Chronicle Record;
+        bool AtCourt=false;
+        int Skips=0;
         int Day=0,Truce=0,Changes=0,Last=-1;
         bool Active() const { return !Orders.empty(); }
         static bool Ready(const Homecoming& Camp)
@@ -37,6 +41,7 @@ namespace Expedition
         {
             const int Previous=Changes;
             ++Day;
+            Record.Tick();
             Last=-1;
             for (int N=0;N<3;++N)
             {
@@ -75,6 +80,7 @@ namespace Expedition
             {
                 if (Key!=26 || !Ready(Camp)) return false;
                 Begin(Map,W);
+                Record.Found(Seed);
             }
             else if (Dungeon.Inside)
             {
@@ -83,6 +89,13 @@ namespace Expedition
                 if (Before!=Dungeon.Clear && Dungeon.Room[Dungeon.Here]!=Vault::Kind::Spring)
                     Gear.Salvage(Dungeon.Here,Dungeon.Here==8);
                 Advance(Map,false);
+            }
+            else if (Key==10) AtCourt=!AtCourt;
+            else if (AtCourt)
+            {
+                if (Key!=0 || Skips>=80) return false;
+                for(int I=0;I<Chronicle::Year;++I) Advance(Map,false);
+                ++Skips;
             }
             else if (Key==5)
             {
@@ -151,12 +164,13 @@ namespace Expedition
                 Lines.push_back(Gear.Summary());
                 return Lines;
             }
+            if (AtCourt) return Record.Report();
             return {"Border council   /   Day "+to_string(Day)+"   /   Supplies "+to_string(Supply[0])+"   /   Truce "+to_string(Truce),
                 std::string("A  ")+Map.Banner(0)+"     B  "+Map.Banner(1)+"     C  "+Map.Banner(2)+"     Number = guard",
                 !Party.Voice.empty() ? Party.Voice : Last<0 ? "No flags changed at last light." : Map.Sites[Last].Name+" fell to the "+Map.Banner(Owner[Last])+".",
                 "1   Wait     2   Fortify (-"+to_string(Party.Finch.Advisor()?1:2)+")     3   Truce (-"+to_string(Party.Miri.Advisor()?4:6)+")",
                 "4   "+Party.Miri.Card(), "5   "+Party.Finch.Card()+"    Bond "+to_string(Party.Bond),
-                "6   Enter vault    /    Cleared "+to_string(Dungeon.Wins)+"    Retreated "+to_string(Dungeon.Escapes),
+                "6   Vault    G   Chronicle    /    Cleared "+to_string(Dungeon.Wins)+"    Retreated "+to_string(Dungeon.Escapes),
                 Gear.Summary(),
                 "7   Blade   8   Mail   (2 ore + 1 gold, +1 each tier)     9   Sell "+to_string(Gear.Bid())+"    Q   Buy "+to_string(Gear.Price())};
         }
