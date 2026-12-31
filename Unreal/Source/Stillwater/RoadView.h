@@ -47,6 +47,20 @@ namespace Expedition
                         for(int K=0;K<9;++K) if (Skirmish::Range(I,K)==1) Links[I]|=1<<K;
                     }
                 }
+                if (War.Page==Frontier::Panel::Explore)
+                {
+                    const auto& L=War.Land;
+                    Position=L.Here;
+                    for(int I=0;I<9;++I)
+                    {
+                        bool Visible=(L.Seen&(1<<I))!=0;
+                        Links[I]=Visible ? L.Trail.Sites[I].Roads&L.Seen : 0;
+                        Nodes[I]=to_string(I+1)+" "+(Visible ? L.Trail.Sites[I].Name : "???");
+                        if (L.Camps&(1<<I)) Nodes[I]+=" *";
+                        if (L.Reach(I) && !L.Danger)
+                            Nodes[I]+=" ("+to_string(std::max(1,L.Trail.Cost(L.Here,I)))+")";
+                    }
+                }
                 Lines=War.Describe(M);
                 if (!War.Duel.Playing && War.Duel.Life) Lines.push_back(War.Narrator.Line);
                 return;
