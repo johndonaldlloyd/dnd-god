@@ -230,3 +230,38 @@ class RoadSystems(unittest.TestCase):
         self.move("advance")
         self.move("E")
         self.assertNotEqual(held,self.view()["tiles"])
+
+    def test_read_cache_keeps_state_private(self):
+        from engine import projection
+        view=self.view()
+        count=projection.cache_info().hits
+        view["nodes"].clear()
+        self.assertTrue(self.view()["nodes"])
+        self.assertGreater(projection.cache_info().hits,count)
+        with self.assertRaises(PermissionError):
+            self.db.read("outsider",self.world)
+        self.move("share")
+        self.assertEqual(self.view()["bag"]["rations"],2)
+
+    def test_council_agreement_expires(self):
+        self.move("mediate")
+        self.assertEqual(self.view()["bag"]["rations"],2)
+        with self.assertRaises(ValueError):
+            self.move("mediate")
+        for day in (1,2):
+            self.move("dawn")
+            v=self.view()
+            self.assertEqual((v["society"]["day"],v["society"]["peace"],v["day"]),(day,2-day,2))
+            self.assertNotIn("War",[r["status"] for r in v["society"]["relations"]])
+
+    def test_frontier_transfer(self):
+        import settlements,society
+        v=self.view()
+        state=settlements.found(v)
+        c=society.prepare(state,v)
+        c["owners"]=[0,2,2,0,1,2,0,1,2]
+        state["sites"][0]["food"]=20
+        state["sites"][1]["food"]=2
+        society.council_day(state,v)
+        self.assertEqual(c["owners"][1],0)
+        self.assertEqual(society.relation(c["relations"][1]),"War")

@@ -1,5 +1,6 @@
 """Road regions. Materialize details only for the current site and direct exits."""
 import json
+import society
 
 SCHEMA = (
     """CREATE TABLE IF NOT EXISTS caravan(
@@ -50,7 +51,7 @@ def stream(sql,world,view,civilians):
     return result
 
 MISSIONS = {"accept","resolve","abandon"}
-ACTIONS = {"share","take","hold","advance","cautious"} | MISSIONS
+ACTIONS = {"share","take","hold","advance","cautious"} | MISSIONS | society.ACTIONS
 
 
 def party(sql,world):
@@ -79,6 +80,7 @@ def describe(sql,world,view,civilians):
             choices.append(dict(key="share",label="Share food · −1 ration"))
         choices.append(dict(key="take",label="Seize supplies · +1 ration, lose trust"))
     view.update(bag=bag,choices=choices)
+    society.describe(view,civilians)
     choices.extend(quest_choices(view))
     advise(view)
     if view["phase"]==2:
@@ -89,11 +91,13 @@ def act(sql,world,view,key):
     import settlements
     state=settlements.status(sql,world)
     describe(sql,world,view,state)
-    if key not in {c["key"] for c in view["choices"]}:
+    if key not in society.ACTIONS and key not in {c["key"] for c in view["choices"]}:
         raise ValueError("Unavailable interaction")
     here=view["camp"]
     bag=view["bag"]
-    if key in STANCES:
+    if key in society.ACTIONS:
+        society.act(sql,world,view,state,key)
+    elif key in STANCES:
         bag["stance"]=key
     elif key in MISSIONS:
         mission(sql,world,view,state,key)
@@ -107,7 +111,7 @@ def act(sql,world,view,key):
             neighbor=view["nearby"][1]["id"]
             news="fed the crew" if giving else "took our winter stores"
             record(sql,world,neighbor,1 if giving else -1,f"{NAMES[here]} told me you {news}.")
-    if key not in STANCES:
+    if key not in STANCES and key not in society.ACTIONS:
         react(bag,key)
     sql("""INSERT INTO caravan VALUES(?,?) ON CONFLICT(world)
            DO UPDATE SET data=excluded.data""",world,json.dumps(bag))

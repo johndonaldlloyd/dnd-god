@@ -1,5 +1,6 @@
 """A separate civilian clock. Never spend a hero turn or resolve a quest."""
 import json
+import society
 import time
 
 PERIOD = 3600
@@ -72,6 +73,8 @@ def advance(state, view, days, *, full=False):
             town=state["sites"][index]
             town["danger"]+=1+(state["day"]+index)%3
             work(town,full or index==here or view["roads"][here]&(1<<index))
+        if "factions" in view:
+            society.council_day(state,view)
     focus = state["sites"][here]
     state["report"]=(f"{focus['name']} · {focus['food']} food · {focus['danger']} threats · "
                      f"{focus['trained']} veterans")
