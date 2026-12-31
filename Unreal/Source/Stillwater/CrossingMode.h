@@ -15,7 +15,9 @@ public:
     virtual void PlayerTick(float DeltaTime) override;
     UFUNCTION(Server,Reliable) void SendOrder(int32 Version,int32 Action);
     UFUNCTION(Client,Reliable) void ReceiveBoard(int32 Version,const FString& Layout,const FString& Info,
-        const TArray<FString>& Messages,const TArray<FString>& Places,const TArray<int32>& Links,int32 At,bool bLeader);
+        const TArray<FString>& Messages,const TArray<FString>& Places,const TArray<int32>& Links,int32 At,bool bLeader,
+        int32 GuestLevel,bool bOffered,bool bHelping);
+    UFUNCTION(Client,Reliable) void StampRoad(int32 Challenge);
     UFUNCTION(Client,Reliable) void ShowCreator(const TArray<FString>& Chapters,const FString& Notice);
     UFUNCTION(Client,Reliable) void EnterGame();
     UFUNCTION(Server,Reliable) void Launch(int32 Resume,const TArray<int32>& Picks,const FString& HeroName);
@@ -36,6 +38,8 @@ public:
     TArray<int32> Roads;
     int32 CurrentSite=-1;
     bool bCanTravel=false;
+    bool bMayHelp=false;
+    FString RoadStatus;
     bool bShowBoard=false;
 };
 
