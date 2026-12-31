@@ -26,4 +26,17 @@ int main()
     B.Earn(5000);
     while(B.Level<20) assert(B.Choose(0));
     assert(!B.Choose(2));
+    auto I=Journal();
+    assert(I.Explore(1) && I.Explore(2) && !I.Explore(5));
+    for(int K:{10,10,5,11,11,1}) assert(I.Explore(K));
+    assert(I.RegionWar().Pack.Items[1].Condition==5 && I.Explore(4));
+    assert(I.Explore(2) && I.Explore(5) && !I.Explore(5) && !I.Explore(2));
+    assert(Copy.Load(I.Save()) && Copy.Explore(6) && Copy.RegionWar().Gear.Coins==4);
+    Satchel S;
+    Forge F;
+    F.Ore=2;
+    S.Find(1,3);
+    assert(S.Choose(3,F) && S.Choose(2,F) && S.Boost(1)==4 && !S.Choose(3,F));
+    for(int J=0;J<6;++J) S.Wear();
+    assert(!S.Boost(1) && S.Choose(4,F) && S.Boost(1)==4);
 }

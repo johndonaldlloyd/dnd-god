@@ -7,6 +7,7 @@
 #include "Regiment.h"
 #include "Domain.h"
 #include "HeroBook.h"
+#include "Satchel.h"
 
 namespace Expedition
 {
@@ -19,12 +20,15 @@ namespace Expedition
         Vault Dungeon;
         Forge Gear;
         HeroBook Build;
-        enum class Panel { Closed, Menu, Character };
+        Satchel Pack;
+        enum class Panel { Closed, Menu, Character, Inventory };
         Panel Page=Panel::Closed;
         bool Manage(int Key,const Atlas&)
         {
             if (Key==10) Page=Page==Panel::Menu ? Panel::Closed : Panel::Menu;
             else if (Page==Panel::Menu && Key==0) Page=Panel::Character;
+            else if (Page==Panel::Menu && Key==1) Page=Panel::Inventory;
+            else if (Page==Panel::Inventory) return Pack.Choose(Key,Gear);
             else if (Page==Panel::Character) return Build.Choose(Key);
             else return false;
             return true;
@@ -101,6 +105,8 @@ namespace Expedition
             {
                 if (Key!=26 || !Ready(Camp)) return false;
                 Begin(Map,W);
+                Pack.Find(0,1);
+                Pack.Find(1,1);
                 Record.Found(Seed);
                 Build.Begin(Role,Camp.Task.Status==Commission::State::Done);
             }
@@ -127,7 +133,11 @@ namespace Expedition
                 else if (!Dungeon.Act(Key,Party,Supply[0])) return false;
                 if (Before!=Dungeon.Clear && Dungeon.Room[Dungeon.Here]!=Vault::Kind::Spring)
                     Gear.Salvage(Dungeon.Here,Dungeon.Here==8);
-                if (Dungeon.Wins>Clears) Build.Earn(200);
+                if (Dungeon.Wins>Clears)
+                {
+                    Build.Earn(200);
+                    Pack.Find((Dungeon.Depth+1)%3,Dungeon.Depth%3==0?3:2);
+                }
                 Advance(Map,false);
             }
             else if (Estate.Open)
@@ -172,7 +182,7 @@ namespace Expedition
                 if (!Duel.Playing)
                 {
                     Advance(Map,false);
-                    if (!Duel.Foe) { Gear.Salvage(1,false); Build.Earn(100); }
+                    if (!Duel.Foe) { Pack.Find(2,2); Gear.Salvage(1,false); Build.Earn(100); }
                 }
             }
             else if (AtCourt && Key==1)
@@ -190,9 +200,10 @@ namespace Expedition
             }
             else if (Key==5)
             {
-                Build.Mana=Build.Capacity();
-                Dungeon.Blade=Gear.Blade+Build.Attack();
-                Dungeon.Mail=Gear.Mail+Build.Armor();
+                Build.Mana=Build.Capacity()+Pack.Boost(2);
+                Dungeon.Blade=Gear.Blade+Build.Attack()+Pack.Boost(1);
+                Dungeon.Mail=Gear.Mail+Build.Armor()+Pack.Boost(0);
+                Pack.Wear();
                 Dungeon.Open(Seed,Risk);
             }
             else if (Key>=6 && Key<=9)
@@ -249,7 +260,8 @@ namespace Expedition
         std::vector<std::string> Describe(const Atlas& Map) const
         {
             using std::to_string;
-            if (Page==Panel::Menu) return {"Adventure journal","1   Character     G   Return to council"};
+            if (Page==Panel::Menu) return {"Adventure journal","1   Character    2   Pack    G   Return to council"};
+            if (Page==Panel::Inventory) return Pack.Report(Gear);
             if (Page==Panel::Character) return Build.Report();
             if (Dungeon.Dead) return {"You fell in the vault. Your journey ends here.", "Last d20 "+to_string(Dungeon.Roll)+"   /   HP 0"};
             if (Dungeon.Inside)

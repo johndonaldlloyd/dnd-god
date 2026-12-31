@@ -15,8 +15,8 @@
 using namespace Expedition;
 int main(int argc,char** argv)
 {
-    const int Stage=argc>1 ? std::stoi(argv[1]) : 27;
-    if (Stage<0 || Stage>27) return 12;
+    const int Stage=argc>1 ? std::stoi(argv[1]) : 28;
+    if (Stage<0 || Stage>28) return 12;
     Trial T;
     if (!T.Seed(5)) return 1;
     View V;
@@ -165,6 +165,9 @@ int main(int argc,char** argv)
         for(int Key:{10,10,11,0,2,2,2,3,4,6,12,13,14,10})
             if (!Invite.Explore(Key)) return 41;
         Sum+=Invite.RegionWar().Build.Spells;
+        if (Stage==27) continue;
+        for(int Key:{1,2,10}) if (!Invite.Explore(Key)) return 42;
+        Sum+=Invite.RegionWar().Pack.Boost(2);
     }
     auto Elapsed=std::chrono::duration<double>(Clock::now()-Start).count();
     std::cout << Stage << ',' << Elapsed << ',' << Sum << ',';
