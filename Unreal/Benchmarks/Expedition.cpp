@@ -14,8 +14,8 @@
 using namespace Expedition;
 int main(int argc,char** argv)
 {
-    const int Stage=argc>1 ? std::stoi(argv[1]) : 16;
-    if (Stage<0 || Stage>16) return 12;
+    const int Stage=argc>1 ? std::stoi(argv[1]) : 17;
+    if (Stage<0 || Stage>17) return 12;
     Trial T;
     if (!T.Seed(5)) return 1;
     View V;
@@ -116,6 +116,10 @@ int main(int argc,char** argv)
         RoadPassport Book;
         Book.Credit(RoadPassport::Challenge(Invite.Realm(),Invite.Return().Task.Job));
         Sum+=Book.Visit(16,5).Credits;
+        if (Stage==16) continue;
+        if (!Created.Explore(26)) return 25;
+        for (int K=0;K<12;++K) if (!Created.Explore(0)) return 26;
+        Sum+=Created.RegionWar().Changes;
     }
     auto Elapsed=std::chrono::duration<double>(Clock::now()-Start).count();
     std::cout << Stage << ',' << Elapsed << ',' << Sum << ',';

@@ -23,7 +23,7 @@ int main()
         for (int I=0;I<int(V.Nodes.size());++I)
             std::cout<<std::left<<std::setw(24)<<V.Nodes[I]<<(I%3==2 ? "\n" : " ");
         for (const auto& Line:V.Lines) std::cout<<Line<<'\n';
-        if (Game.Road().Finished())
+        if (Game.Road().Finished() && !Game.RegionWar().Active())
         {
             std::cout<<"Y   Simulate guest assistance after accepting a contract. EOF exits.\n";
         }
@@ -52,7 +52,7 @@ int main()
             continue;
         }
         const bool Helping=Server.Helping()!=0;
-        const std::string Keys=Game.InCombat() ? "ADWSXGEUTKL" : "123456789QGTFLRHNPZXVMAED";
+        const std::string Keys=Game.InCombat() ? "ADWSXGEUTKL" : "123456789QGTFLRHNPZXVMAED_U";
         auto I=Keys.find(Key);
         if (Key.size()!=1 || I==std::string::npos ||
             !(Game.InCombat() ? Server.Submit(Lead,Game.Revision(),Move(I)) : Server.Travel(Lead,Game.Revision(),int(I))))
