@@ -67,6 +67,8 @@ def priority(view):
 def advance(state, view, days, *, full=False):
     here=view["camp"]
     order=priority(view)
+    if "factions" in view:
+        society.staff(state)
     for _ in range(days):
         state["day"]+=1
         for index in order:
@@ -75,6 +77,7 @@ def advance(state, view, days, *, full=False):
             work(town,full or index==here or view["roads"][here]&(1<<index))
         if "factions" in view:
             society.council_day(state,view)
+            society.careers_day(state)
     focus = state["sites"][here]
     state["report"]=(f"{focus['name']} · {focus['food']} food · {focus['danger']} threats · "
                      f"{focus['trained']} veterans")

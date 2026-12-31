@@ -265,3 +265,51 @@ class RoadSystems(unittest.TestCase):
         society.council_day(state,v)
         self.assertEqual(c["owners"][1],0)
         self.assertEqual(society.relation(c["relations"][1]),"War")
+
+    def test_trade_and_price(self):
+        initial=self.view()["market"]
+        self.move("buy")
+        updated=self.view()["market"]
+        self.assertGreater(updated["ask"],initial["ask"])
+        self.assertEqual(updated["silver"]+updated["coins"],24)
+        self.assertEqual(updated["food"],initial["food"]-1)
+        self.move("sell")
+        v=self.view()
+        self.assertEqual(v["bag"]["rations"],3)
+        self.assertLess(v["market"]["silver"],12)
+        self.assertEqual(v["market"]["food"],initial["food"])
+
+    def test_wartime_embargo(self):
+        import society,settlements
+        v=self.view()
+        v["roads"]=[2,1]+[0]*7
+        for score,remaining in ((-4,23),(3,21)):
+            state=settlements.found(v)
+            state["sites"][0]["food"]=20
+            c=society.prepare(state,v)
+            c["owners"][:2]=[0,1]
+            c["relations"][0]=score
+            society.trading_day(state,v)
+            self.assertEqual(state["sites"][0]["food"],remaining)
+            self.assertEqual(sum(t["market"]["coins"] for t in state["sites"]),108)
+
+    def test_service_and_succession(self):
+        import society,settlements
+        with self.assertRaises(ValueError):
+            self.move("recruit")
+        self.move("share")
+        self.move("recruit")
+        self.move("warden")
+        with self.assertRaises(ValueError):
+            self.move("steward")
+        for i in range(5):
+            self.move("dawn")
+        v=self.view()
+        captain=v["staff"]["local"]
+        self.assertEqual((captain["rank"],captain["role"]),("Captain","Warden"))
+        with self.db.transaction(False) as sql:
+            state=settlements.status(sql,self.world)
+        settlements.advance(state,v,115)
+        self.assertEqual(state["staff"][0]["generation"],2)
+        self.assertFalse(state["staff"][0]["joined"])
+        self.assertIn("Retired",state["retired"][0]["log"][-1])

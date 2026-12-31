@@ -99,7 +99,7 @@ def dispatch(db, body, cookie):
         raise ValueError
     if op=="move":
         nonce = field(body,"nonce","[a-f0-9]{32}")
-        action = field(body,"action","[A-Z1-9]|dawn|mediate|advance|hold|cautious|accept|resolve|abandon|share|take|clock|leave|restore [0-9]{1,9}")
+        action = field(body,"action","[A-Z1-9]|recruit|warden|steward|buy|sell|dawn|mediate|advance|hold|cautious|accept|resolve|abandon|share|take|clock|leave|restore [0-9]{1,9}")
         return {"version":db.change(actor, world, v, nonce, action)}, None
     raise ValueError
 
