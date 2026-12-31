@@ -37,8 +37,18 @@ namespace Expedition
                         Nodes[I]=to_string(I+1)+"   "+War.Dungeon.Name(I)+((War.Dungeon.Clear&(1<<I)) ? "   +" : "");
                     }
                 }
+                if (War.Duel.Playing)
+                {
+                    Position=War.Duel.Hero;
+                    for(int I=0;I<9;++I)
+                    {
+                        Nodes[I]=War.Duel.Tile(I);
+                        Links[I]=0;
+                        for(int K=0;K<9;++K) if (Skirmish::Range(I,K)==1) Links[I]|=1<<K;
+                    }
+                }
                 Lines=War.Describe(M);
-                Lines.push_back(War.Narrator.Line);
+                if (!War.Duel.Playing && War.Duel.Life) Lines.push_back(War.Narrator.Line);
                 return;
             }
             const auto& Here=M.Sites[Position];
