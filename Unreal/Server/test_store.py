@@ -177,4 +177,56 @@ class RoadSystems(unittest.TestCase):
             self.move("share")
         self.assertEqual(self.view()["bag"]["rations"],3)
         self.move("restore 0")
-        self.assertEqual(self.view()["choices"],[])
+        self.assertFalse(any(c["key"]=="share" for c in self.view()["choices"]))
+
+    def test_patrol_changes_live_town_once(self):
+        offer=self.view()["offer"]
+        self.assertEqual((offer["kind"],offer["dest"]),("patrol",3))
+        self.move("accept")
+        with self.assertRaises(ValueError):
+            self.move("resolve")
+        self.move("4")
+        self.move("resolve")
+        state=self.view()
+        self.assertEqual(state["bag"]["seals"],1)
+        self.assertEqual(state["nearby"][0]["danger"],0)
+        self.assertFalse(state["civilians"]["running"])
+        with self.assertRaises(ValueError):
+            self.move("resolve")
+        self.move("restore 0")
+        self.assertIsNone(self.view()["offer"])
+
+    def test_shortage_replaces_patrol(self):
+        import settlements,json
+        state=settlements.found(self.view())
+        state["sites"][1]["food"]=0
+        with self.db.transaction() as sql:
+            sql("INSERT INTO settlements VALUES(?,0,?)",self.world,json.dumps(state))
+        self.assertEqual(self.view()["offer"]["kind"],"relief")
+        self.move("accept")
+        self.assertEqual(self.view()["bag"]["rations"],2)
+        self.move("2")
+        self.move("resolve")
+        self.assertEqual(self.view()["nearby"][0]["food"],4)
+
+    def test_companions_disagree_and_help_once(self):
+        self.move("share")
+        self.assertEqual([a["bond"] for a in self.view()["council"]],[1,-1])
+        self.move("2")
+        self.move("share")
+        self.assertTrue(self.view()["bag"]["gift"])
+        self.assertEqual(self.view()["bag"]["rations"],2)
+        self.move("5")
+        self.move("share")
+        self.assertEqual(self.view()["bag"]["rations"],1)
+
+    def test_orders_affect_ai_turn(self):
+        for key in "2569F":
+            self.move(key)
+        self.move("hold")
+        self.move("E")
+        held=self.view()["tiles"]
+        self.move("restore 5")
+        self.move("advance")
+        self.move("E")
+        self.assertNotEqual(held,self.view()["tiles"])
