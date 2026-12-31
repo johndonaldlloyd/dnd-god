@@ -19,7 +19,7 @@ async function api(op,data={}){
 }
 function welcome(){
   stopField();walk=null;
-  document.body.classList.remove("playing");
+  document.body.className="titleScreen";
   disconnect();
   selectedModel="offline";
   resetPlan();
@@ -27,7 +27,7 @@ function welcome(){
   state=null;
   nav.innerHTML="";
   main.innerHTML=`<small>Cooperative campaigns</small><h1>Beyond the crossing</h1>
-    <section><h2>Begin an expedition</h2>${button("register","Create account","primary")}
+    <section class="opening"><h2>Begin an expedition</h2>${button("register","Create account","primary")}
     <p></p><div class="row">${input("key","Existing account key")}${button("login","Sign in")}</div></section>`;
 }
 async function lobby(key){
@@ -109,8 +109,6 @@ function render(v){
   const action=k=>button("move:"+k,`<kbd>${k}</kbd> ${labels[k]||""}`);
   const moves=[...v.legal].map(action).join("")||(v.paired?"Waiting for the other seat.":"No further actions.");
   const battle=v.tiles;
-  const tiles={".":"·","#":"Gate","!":"Wire",A:"Lead",B:"Ally",X:"Foe"};
-  const map=battle?[...battle].map(t=>tiles[t]):v.nodes;
   const orders=v.choices.map(c=>button("move:"+c.key,c.label)).join("");
   const report=v.civilians;
   const role=v.seat?"Guest":v.paired?"Lead + guest":"Solo";
@@ -128,11 +126,8 @@ function render(v){
     ${battle?`<small>${["Lead","Ally","Foe"][v.turn]} acting · ${v.steps} steps</small>
       <div class="stats">${v.hp.map((hp,i)=>`<div>${["Lead","Ally","Foe"][i]}<b>${hp} HP</b></div>`).join("")}</div>`:`<small>${intro}</small>`}
     ${v.phase===0&&job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
-    ${battle?nativeView(v):`<div class="map">${map.map((n,i)=>{
-      const travel=v.phase===0&&v.legal.includes(String(i+1));
-      const text=v.phase===0?`<b>${i+1}</b>${v.towns[i]}${travel?`<i>−${v.costs[i]} watch${v.costs[i]>1?"es":""}</i>`:v.camp===i?"<i>Here</i>":""}`:n;
-      return travel?button("move:"+(i+1),text,"route"):`<span class="${battle?"unit"+(n==="·"?"Empty":n):v.position===i?"here":""}">${text}</span>`;
-    }).join("")}</div>`}
+    ${battle?nativeView(v):v.phase===0?roadNetwork(v):`<div class="map">${v.nodes.map((n,i)=>
+      `<span class="${v.position===i?"here":""}">${escapeText(n)}</span>`).join("")}</div>`}
     ${v.phase!==0?`<div class="actions">${moves}</div>`:button("tab:talk","Speak with "+local.resident+" →","primary")}
     ${battle&&!v.paired?`<article><small>Ally orders · ${v.bag.stance||"advance"}</small><div class="row">${orders}</div></article>`:""}
     </section><section id="journal"><small>Field notes</small></section></div>${v.phase===0?"</details>":""}</div>
@@ -171,6 +166,8 @@ function render(v){
     const p=document.createElement("p");p.textContent=line;journal.append(p);
   }
   if(battle)journal.insertAdjacentHTML("beforeend",people);
+  placeRoads();
+  encounterControls(v);
   fillPlan();
   showDialogue(v);
   showTab(tab,false);
@@ -201,7 +198,12 @@ async function run(op){
   if(op!=="poll")note("");
   const [cmd,arg]=op.split(":");
   try{
-    if(cmd==="inspect")document.querySelector(".episode").scrollIntoView({block:"start"});
+    if(cmd==="resident")document.querySelector("#resident").showModal();
+    if(cmd==="inspect"){
+      const episode=document.querySelector(".episode");
+      if(state.chapter.place==="quay")episode.querySelector("details").open=true;
+      episode.scrollIntoView({block:"start"});
+    }
     if(cmd==="roads"){
       const roads=document.querySelector(".roads");
       roads.open=true;
@@ -239,6 +241,7 @@ async function run(op){
       await api("move",{id:state.id,version:state.version,action,nonce:crypto.randomUUID().replaceAll("-","")});
       if(action.startsWith("story_"))tab="field";
       if(action==="leave"&&state.seat)await lobby();else await read(state.id);
+      if(/^[1-9]$/.test(action)&&tab==="field"&&state?.phase===0)window.scrollTo(0,0);
       if(action.startsWith("story_")&&state){
         if(!state.chapter.fighting&&!sites[action.slice(6)]&&action!=="story_retreat"){
           document.querySelector(".episode")?.scrollIntoView({block:"start"});
@@ -257,7 +260,9 @@ async function run(op){
 }
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(b)run(b.dataset.op);});
 document.addEventListener("keydown",e=>{
-  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target.matches("input,select,textarea"))return;
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches("input,select,textarea")||document.querySelector("dialog[open]"))return;
+  stepHero(e);
+  if(e.repeat)return;
   const k=e.key.toUpperCase();
   if((tab==="field"||tab==="pack"&&state?.panel===3)&&k.length===1&&state?.legal.includes(k))run("move:"+k);
 });

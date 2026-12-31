@@ -9,6 +9,7 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror",lambda error: errors.append(str(error)))
     page.set_default_timeout(8000)
+    page.emulate_media(reduced_motion="reduce")
     page.goto("http://127.0.0.1:8787")
 
     def tap(action):
@@ -23,6 +24,18 @@ with sync_playwright() as p:
     assert page.evaluate("document.body.scrollWidth")<=360
     tap("create")
     turn(0)
+    # Free steps should never advance the server turn.
+    page.locator('.plate canvas').tap(position={"x":145,"y":298})
+    assert page.evaluate("walk.at[1]>390")
+    page.keyboard.press("ArrowLeft")
+    assert page.evaluate("walk.at[0]<200")
+    tap("focus")
+    assert page.evaluate("walk.at[1]===352")
+    turn(0)
+    tap("resident")
+    page.locator("#resident[open]").wait_for()
+    tap("dismiss")
+    page.emulate_media(reduced_motion="no-preference")
     tap("tab:talk")
     tap("move:share")
     turn(1)
@@ -99,6 +112,15 @@ with sync_playwright() as p:
     turn(0)
     assert "Every bell" in page.locator(".episode").inner_text()
     print("Story, restoration, campaign import and bridge battle passed")
+    for n,k in enumerate("2569",1):
+        tap("roads")
+        tap("move:"+k)
+        turn(n)
+    tap("move:F")
+    turn(5)
+    page.locator(".nativeBoard .stepTile").first.tap()
+    turn(6)
+    print("Walk, local resident, road network and native combat passed")
     assert not errors,errors
     print(page.locator(".mast small").inner_text())
     browser.close()

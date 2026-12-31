@@ -29,13 +29,15 @@ function route(a,b){
 }
 function fieldMap(v){
   const c=v.chapter;
+  const flood=c.campaign.law==="Rising water"&&!c.ending&&!c.flooded;
   const markers=Object.keys(sites).filter(k=>c.options["story_"+k]).map(k=>
     `<button class="pin pin-${k}" data-op="move:story_${k}" aria-label="Visit ${siteNames[k]}"><span>${siteNames[k]}</span></button>`).join("");
   return `<div class="stage"><div class="plate ${c.campaign.tone.toLowerCase()}">
     <canvas width="1060" height="1324" aria-label="The ferry district. Tap cobbles to walk or use the named destinations."></canvas>
     ${markers}
-    </div><div class="maptools">${button("roads","Roads")}${button("focus","Centre")}${button("inspect",({ferry:"Talk to Iona",chapel:"Investigate",bridge:"Face collector",quay:"Journal"})[c.place],"primary")}</div>
-    <div class="travelTip">${v.seat?"Following the party leader":c.dead?"Fallen":c.ending?"Take the road onward":"Tap the path to walk · Names to travel"}</div></div>`;
+    ${!c.dead?'<button class="residentMark" data-op="resident" aria-label="Speak with the local resident"><span>…</span></button>':""}
+    </div><div class="maptools">${button("roads","Roads")}${button("focus","Centre")}${button("inspect",c.ending?"Epilogue":({ferry:"Talk to Iona",chapel:"Investigate",bridge:"Face collector",quay:"Journal"})[c.place],"primary")}</div>
+    <div class="travelTip">${v.seat?"Following the party leader":c.dead?"Fallen":c.ending?"Take the road onward":flood?"Flood in "+(6-(c.tide||0))+" trips · up to −3 HP":"Tap the path to walk · Names to travel"}</div>${encounter(v)}</div>`;
 }
 const art={};
 for(const [name,file] of Object.entries({heroes:"heroes.png",cast:"cast.webp"})){
@@ -61,9 +63,11 @@ function figure(g,kind,x,y,height,glow,flip=false){
   g.drawImage(img,left*img.naturalWidth,0,sw,img.naturalHeight,-w/2,-height,w,height);
   g.restore();
 }
-let walk=null,frame=0;
+let walk=null,frame=0,visibility=null;
 function stopField(){
   cancelAnimationFrame(frame);
+  visibility?.disconnect();
+  visibility=null;
 }
 function mountField(v){
   stopField();
@@ -73,10 +77,18 @@ function mountField(v){
   if(arena)return mountBattle(v,arena);
   if(!el)return;
   const c=v.chapter, reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Cap the overlay's backing store on phones. The painted plate stays full resolution.
+  const scale=Math.min(2,Math.max(1,el.clientWidth*devicePixelRatio/530));
+  el.width=Math.round(scale*530);
+  el.height=Math.round(scale*662);
   const g=el.getContext("2d");
-  g.setTransform(2,0,0,2,0,0);
+  g.setTransform(scale,0,0,scale,0,0);
   if(!walk||walk.id!==v.id)walk={id:v.id,place:c.place,at:sites[c.place],path:[],flip:false};
   const w=walk;
+  if(w.camp!==v.camp){
+    w.camp=v.camp;
+    w.at=sites[c.place];w.path=[];w.place=c.place;
+  }
   function go(point){
     if(reduced){w.at=point;w.path=[];}
     else w.path=route(w.at,point);
@@ -85,13 +97,21 @@ function mountField(v){
     go(sites[c.place]);
     w.place=c.place;
   }
+  function highlight(key){
+    go(sites[key]);
+    const marker=document.querySelector(".pin-"+key);
+    marker?.focus({preventScroll:true});
+  }
   el.onclick=e=>{
     if(v.seat||c.dead||busy)return;
     const box=el.getBoundingClientRect();
     const p=[530*(e.clientX-box.left)/box.width,662*(e.clientY-box.top)/box.height];
     for(const [key,xy] of Object.entries(sites)){
-      if(c.options["story_"+key]&&length2d(p,[xy[0],xy[1]-26])<30)return run("move:story_"+key);
+      if(c.options["story_"+key]&&length2d(p,[xy[0],xy[1]-26])<30)return highlight(key);
     }
+    if(c.options.story_chapel&&p[0]<175&&p[1]>112&&p[1]<258)return highlight("chapel");
+    if(!c.ending&&c.options.story_bridge&&p[0]>305&&p[1]<235&&Math.abs(p[0]+p[1]-540)<63)return highlight("bridge");
+    if(!c.ending&&c.options.story_ferry&&p[0]>355&&p[1]>310&&p[1]<423)return highlight("ferry");
     if(onRoad(p))go(p);
     else if(p[1]>205){
       const nearest=Object.values(sites).sort((a,b)=>length2d(p,a)-length2d(p,b))[0];
@@ -99,11 +119,16 @@ function mountField(v){
     }
   };
   document.querySelector('[data-op="focus"]').onclick=()=>go(sites[c.place]);
-  let last=0;
+  const resident=document.querySelector(".residentMark");
+  let last=0,visible=true;
+  if("IntersectionObserver" in window){
+    visibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;});
+    visibility.observe(el);
+  }
   function draw(now){
     if(!el.isConnected||tab!=="field")return;
     frame=requestAnimationFrame(draw);
-    if(now-last<(reduced?200:32))return;
+    if(!visible||document.hidden||now-last<(reduced?200:32)||document.querySelector("dialog[open]"))return;
     const dt=Math.min(70,now-last),t=reduced?0:now/1000;
     last=now;
     g.clearRect(0,0,530,662);
@@ -129,7 +154,12 @@ function mountField(v){
     if(v.paired)actors.push(["ally",x+30,y+16,65]);
     if(!c.ending)actors.push(["guard",326,213,70]);
     const u=(Math.sin(t*.46)+1)/2;
-    actors.push(["local",139+142*u,402+28*u,56,false,Math.cos(t*.46)>0]);
+    if(resident){
+      const px=123+131*u,py=414+32*u;
+      actors.push(["local",px,py,56,false,Math.cos(t*.46)>0]);
+      resident.style.left=px/530*100+"%";
+      resident.style.top=(py-36)/662*100+"%";
+    }
     actors.sort((a,b)=>a[2]-b[2]).forEach(args=>figure(g,...args));
     for(let i=0;i<33;i++){
       const a=(i*111+t*9)%530,b=(i*43+t*15)%662;
@@ -218,4 +248,63 @@ function mountBattle(v,canvas){
   }
   paint();
   for(const img of Object.values(art))if(!img.complete)img.addEventListener("load",paint,{once:true});
+}
+
+const stops=[[16,17],[48,12],[84,21],[18,47],[52,50],[84,53],[16,80],[48,85],[83,79]];
+function roadNetwork(v){
+  const roads=[];
+  for(const [i,links] of v.roads.entries()){
+    const [x,y]=stops[i];
+    for(let j=i+1;j<stops.length;j++){
+      if(!(links&(1<<j)))continue;
+      const [u,w]=stops[j];
+      roads.push(`<line x1="${x}" y1="${y}" x2="${u}" y2="${w}" class="${i===v.camp||j===v.camp?"near":"far"}"/>`);
+    }
+  }
+  return `<div class="atlas"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${roads.join("")}</svg>
+    ${v.towns.map((town,i)=>{
+      const key=String(i+1),reachable=v.legal.includes(key);
+      const content=`<small>${key}</small>${escapeText(town)}<i>${reachable?"−"+v.costs[i]+" watch"+(v.costs[i]>1?"es":""):i===v.camp?"Here":""}</i>`;
+      return reachable?button("move:"+key,content,"route"): `<div class="${i===v.camp?"here":""}">${content}</div>`;
+    }).join("")}</div>`;
+}
+function placeRoads(){
+  const atlas=document.querySelector(".atlas");
+  if(!atlas)return;
+
+  for(const [i,el] of Array.from(atlas.children).slice(1).entries()){
+    el.style.left=stops[i][0]+"%";
+    el.style.top=stops[i][1]+"%";
+  }
+}
+function encounter(v){
+  const resident=v.nearby[0];
+  const moves=v.choices.filter(c=>["share","take","accept","resolve","abandon"].includes(c.key));
+  return `<dialog id="resident"><div class="row"><small>${resident.trade} · Trust ${resident.trust}</small>
+  ${button("dismiss","Close")}</div>
+  <div class="localPortrait"></div>
+  <h2>${escapeText(resident.resident)} of ${escapeText(resident.name)}</h2>
+  <p>“${escapeText(v.greeting)}”</p>
+  ${v.bag.quest||v.offer?`<p class="objective">${escapeText((v.bag.quest||v.offer).title)}</p>`:""}
+  <div class="actions">${moves.map(c=>button("move:"+c.key,escapeText(c.label))).join("")}
+  ${button("tab:talk","Speak freely")}</div></dialog>`;
+}
+function encounterControls(v){
+  const dialog=document.querySelector("#resident");
+  if(!dialog)return;
+  dialog.addEventListener("click",event=>{
+    if(event.target.closest("button"))dialog.close();
+  });
+  dialog.addEventListener("close",()=>document.querySelector(".residentMark")?.focus({preventScroll:true}));
+}
+function stepHero(event){
+  if(!walk||tab!=="field"||!state||state.seat||state.chapter.dead||busy||document.querySelector("dialog[open]"))return;
+  const direction={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[event.key];
+  if(!direction||!document.querySelector(".plate"))return;
+  event.preventDefault();
+  const next=walk.at.map((value,i)=>value+direction[i]*25);
+  if(onRoad(next)&&clearRoad(walk.at,next)){
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches)walk.at=next;
+    else walk.path=[next];
+  }
 }
