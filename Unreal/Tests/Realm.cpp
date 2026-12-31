@@ -57,4 +57,14 @@ int main()
     assert(Cold.Muster(2,Food,false));
     Cold.Provisions=0;
     assert(Cold.Order(2) && Cold.Morale<55);
+    auto City=Court();
+    assert(City.Explore(3) && City.Explore(1) && !City.Explore(1));
+    assert(City.Explore(4) && !City.Explore(5) && City.Explore(6));
+    const auto& Town=City.RegionWar().Estate;
+    assert(Town.Harvests==1 && Town.Approval==62 && Town.Treasury>6);
+    assert(City.Explore(2) && City.Explore(0) && City.Explore(0));
+    assert(City.Explore(10) && !Town.Open);
+    for(int I=0;I<16;++I) assert(City.Explore(0));
+    assert(Town.Approval<25 && !Town.Partner && Town.Harvests==65);
+    assert(Copy.Load(City.Save()) && Copy.RegionWar().Estate.Treasury==Town.Treasury);
 }
