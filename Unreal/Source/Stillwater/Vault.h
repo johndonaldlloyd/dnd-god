@@ -8,6 +8,7 @@ namespace Expedition
         enum class Kind { Entry, Snares, Sentries, Crypt, Spring, Keeper };
         std::array<Kind,9> Room{};
         std::array<int,9> Paths{};
+        int Blade=0,Mail=0;
         int Depth=0,Here=0,Clear=1,Hp=0,Roll=0,Escapes=0,Wins=0;
         bool Inside=false,Dead=false;
         std::uint32_t Random=0;
@@ -46,10 +47,10 @@ namespace Expedition
             return Labels[int(Room[I])];
         }
         bool Pending() const { return Inside && !(Clear&(1<<Here)); }
-        int Harm() const { return Here==8 ? 9 : 2+int(Room[Here]); }
+        int Harm() const { return std::max(1,(Here==8 ? 9 : 2+int(Room[Here]))-Mail); }
         int Target(const Companions& P) const
         {
-            return (Here==8 ? 14 : 10)-(P.Finch.Loyal() ? 2 : 0)-(P.Bond>=3);
+            return (Here==8 ? 14 : 10)-Blade-(P.Finch.Loyal() ? 2 : 0)-(P.Bond>=3);
         }
         bool Act(int Key,const Companions& P,int& Supplies)
         {

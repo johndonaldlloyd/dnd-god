@@ -300,5 +300,5 @@ void ACrossingHUD::DrawJourney(const ACrossingController& PC)
         DrawText(PC.Locations[I],Here ? RoadGold : Linked ? Jade : RoadIvory,Left+14*S,Top+18*S,nullptr,1.18f*S);
     }
     for (int I=0;I<PC.StoryLines.Num();++I)
-        DrawText(PC.StoryLines[I],I==0 ? RoadGold : I==1 ? Jade : RoadIvory,X+36*S,Y+(307+30*I)*S,nullptr,(I==0 ? 1.32f : 1.1f)*S);
+        DrawText(PC.StoryLines[I],I==0 ? RoadGold : I==1 ? Jade : RoadIvory,X+36*S,Y+(304+22*I)*S,nullptr,(I==0 ? 1.2f : 1.f)*S);
 }

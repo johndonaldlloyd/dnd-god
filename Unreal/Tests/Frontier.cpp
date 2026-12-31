@@ -72,4 +72,27 @@ int main()
     assert(Again.Load(Delve.Save()) && RoadView(Again).Nodes==RoadView(Delve).Nodes);
     assert(Delve.Explore(11) && !Delve.RegionWar().Dungeon.Inside);
     assert(Delve.Explore(5) && Delve.RegionWar().Dungeon.Depth==2);
+    Forge Shop;
+    assert(!Shop.Act(6) && !Shop.Act(8));
+    for (int N=1;N<=6;++N)
+    {
+        Shop.Stock=N;
+        Shop.Coins=8;
+        int Gold=Shop.Coins+Shop.Till;
+        assert(Shop.Act(9) && Shop.Act(8) && Shop.Coins<=8 && Shop.Coins+Shop.Till==Gold);
+    }
+    auto Smith=Begin();
+    assert(Smith.Explore(9) && Smith.Explore(9) && !Smith.Explore(6));
+    assert(Smith.Explore(8) && Smith.Explore(5) && Smith.Explore(1));
+    if(Smith.RegionWar().Dungeon.Pending()) assert(Smith.Explore(10));
+    assert(Smith.Explore(0) && Smith.Explore(1));
+    int Ore=Smith.RegionWar().Gear.Ore;
+    assert(Smith.Explore(0) && Smith.Explore(1) && Smith.RegionWar().Gear.Ore==Ore);
+    assert(Smith.Explore(11) && Again.Load(Smith.Save()) && Again.RegionWar().Gear.Ore==Ore);
+    Forge Bench;
+    Bench.Salvage(1,false);
+    assert(Bench.Act(6) && Bench.Blade==1 && !Bench.Act(6));
+    for(int I=0;I<12;++I) Bench.Salvage(1,true);
+    for(int I:{6,6,7,7,7}) assert(Bench.Act(I));
+    assert(!Bench.Act(6) && !Bench.Act(7));
 }
