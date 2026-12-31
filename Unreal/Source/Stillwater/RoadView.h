@@ -54,7 +54,7 @@ namespace Expedition
                 const auto& W=R.World();
                 Lines.push_back("Day "+to_string(W.CompletedDay())+"    /    Camp food "+to_string(W.Status(1).Store.Food)+
                     "    /    Treasury "+to_string(W.Status(1).Store.Treasury)+"    /    Raids "+to_string(W.Metrics().Raids));
-                Lines.push_back("End of chapter     /     B   Return to village");
+                R.Return().Describe(Lines,W);
             }
         }
     };
