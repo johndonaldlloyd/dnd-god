@@ -101,3 +101,9 @@ For a short playtest, create a Highvale campaign, share a ration in Talk, accept
 Open Realm to review each faction's territory and diplomatic status. Civilian control starts from native road ownership. It evolves separately from the frontier war. Each watch day, neighboring factions evaluate food, threat and prior relations. Wars can transfer unprotected border towns. Mediation consumes a caravan ration to suspend war for two civilian days. The owner can advance a day manually to playtest without waiting an hour. Neither action spends an adventure turn.
 
 Read optimization caches up to 512 immutable native projections. Seat, aid state and native save form part of the key. Session, membership and world records are checked afresh. Each request receives a freshly decoded view.
+
+### Market and service
+
+In Realm, buy or sell rations using caravan silver. Food shortages and danger increase asking prices. Grain becomes food each day. Towns spend their own coin to import surplus along road links, with discounts for allies and embargoes for enemies. This market is separate from native forge currency.
+
+Share food or resolve a request to earn local trust. With at least one trust and one ration you can recruit a local officer. Choose Warden to reduce danger or Steward to increase food before they specialize independently. Service grants one experience per day, doubled under your command. Specialists qualify at three experience, captains at ten. The prototype uses a 120-day career. Replacements enter independently and the local archive shows the three most recent retirees.

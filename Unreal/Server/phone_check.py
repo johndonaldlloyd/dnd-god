@@ -47,6 +47,13 @@ with sync_playwright() as p:
     turn(7)
     tap("move:dawn")
     turn(8)
+    tap("move:buy")
+    turn(9)
+    tap("move:recruit")
+    turn(10)
+    tap("move:warden")
+    turn(11)
+    assert "Under your command" in page.locator('[data-panel="realm"]').inner_text()
     assert not errors,errors
     print(page.locator(".mast small").inner_text())
     browser.close()

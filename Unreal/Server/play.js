@@ -65,12 +65,25 @@ function commands(v){
 }
 function realmPanel(v){
   const s=v.society;
-  const labels={dawn:"Advance one day",mediate:"Mediate · 1 ration"};
+  const m=v.market;
+  const hire=v.staff.local;
+  const labels={recruit:"Recruit · 1 ration",warden:"Train as warden",steward:"Train as steward",buy:`Buy · ${m.ask} silver`,sell:`Sell · ${m.bid} silver`,dawn:"Advance one day",mediate:"Mediate · 1 ration"};
   return `<div data-panel="realm">
     <section><small>Civilian day ${s.day} · ${s.peace?"Ceasefire · "+s.peace+" days":"Council"}</small>
     <h2>Relations</h2>${s.relations.map(r=>`<article>${r.pair} · <b>${r.status}</b></article>`).join("")}
     <p>The settlement clock leaves your adventure turns untouched.</p>
-    <div class="actions">${v.worldActions.map(k=>button("move:"+k,labels[k])).join("")}</div></section>
+    <div class="actions">${v.worldActions.filter(k=>["dawn","mediate"].includes(k)).map(k=>button("move:"+k,labels[k])).join("")}</div></section>
+    <section><small>${v.towns[v.camp]} · Market</small>
+    <div class="stats"><div>Silver<b>${m.silver}</b></div><div>Rations<b>${v.bag.rations}</b></div><div>Town food<b>${m.food}</b></div></div>
+    <p>${m.grain} grain · Merchant purse ${m.coins} · Ask ${m.ask} / bid ${m.bid}</p>
+    <div class="actions">${v.worldActions.filter(k=>["buy","sell"].includes(k)).map(k=>button("move:"+k,labels[k])).join("")}</div></section>
+    <section><small>Local service · ${v.towns[v.camp]}</small>
+    <h2>${hire.name} · ${hire.rank}</h2>
+    <p>${hire.role} · ${hire.xp} XP · ${hire.joined?"Under your command":"Recruit at trust 1 with one ration"}</p>
+    <p>Wardens reduce threats. Stewards add provisions.</p>
+    <div class="actions">${v.worldActions.filter(k=>["recruit","warden","steward"].includes(k)).map(k=>button("move:"+k,labels[k])).join("")}</div>
+    <details><summary>Service history</summary>${[hire,...v.staff.alumni].map(p=>`<article>${p.name}<br>${p.log.join("<br>")}</article>`).join("")}</details>
+    ${v.staff.command.map(p=>`<article>${p.town} · ${p.name} · ${p.rank}</article>`).join("")}</section>
     <section><small>Territories</small>${s.banners.map((b,i)=>`<article>${b}<br>${v.towns.filter((_,j)=>s.owners[j]===i).join(" · ")}</article>`).join("")}</section>
     <section><small>Recent events</small>${s.history.slice().reverse().map(h=>`<p>${h}</p>`).join("")||"<p>The council has yet to meet.</p>"}</section>
   </div>`;
