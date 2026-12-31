@@ -17,3 +17,9 @@ This checks changes across towns, independent world copies and a different guide
 No AWS account, hosted database, game server or API keys are required for this scene. After installing the Windows prerequisites above, double-click StartEditor.cmd to build and launch. For custom installs set UE_ROOT to the folder containing Engine first. Press Play after the editor opens.
 
 On Linux with a C++17 compiler run `sh Unreal/test-local.sh` from the repository root. This runs the route and 1,000-world isolation tests in temporary storage. These are sequential in-memory tests. They do not measure concurrent player capacity, persistence or GPU performance.
+
+## Windows compile check
+
+Close the editor. With the prerequisites above installed, double-click BuildCheck.cmd from an extracted checkout. No generated solution is required. For automation run `Unreal\BuildCheck.cmd --no-pause` from cmd.exe at the repo root. Exit 0 requires both a successful build and the editor module DLL. The latest output replaces Saved/BuildCheck.log locally. Review paths before sharing logs.
+
+This compiles the project editor target against an installed engine. It does not rebuild Epic's engine from source, run standalone tests, launch a viewport or validate replication. After PASS use StartEditor.cmd and follow the playtest above.
