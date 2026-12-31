@@ -14,8 +14,8 @@
 using namespace Expedition;
 int main(int argc,char** argv)
 {
-    const int Stage=argc>1 ? std::stoi(argv[1]) : 23;
-    if (Stage<0 || Stage>23) return 12;
+    const int Stage=argc>1 ? std::stoi(argv[1]) : 24;
+    if (Stage<0 || Stage>24) return 12;
     Trial T;
     if (!T.Seed(5)) return 1;
     View V;
@@ -145,6 +145,12 @@ int main(int argc,char** argv)
         if (Stage==22) continue;
         for (int Key:{1,10,11,12,10,11}) if (!Invite.Explore(Key)) return 36;
         Sum+=Invite.RegionWar().Duel.Life;
+        if (Stage==23) continue;
+        Regiment Army;
+        int Rations=3;
+        if (!Army.Muster(1+Day%3,Rations,Day%2)) return 37;
+        while(Army.InField) if (!Army.Order((Army.Tactic()+1)%3)) return 38;
+        Sum+=Army.Soldiers;
     }
     auto Elapsed=std::chrono::duration<double>(Clock::now()-Start).count();
     std::cout << Stage << ',' << Elapsed << ',' << Sum << ',';

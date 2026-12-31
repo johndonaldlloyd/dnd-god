@@ -39,4 +39,22 @@ int main()
     assert(!Dead.RegionWar().Duel.Life && Copy.Load(Dead.Save()) && !Copy.Explore(10));
     Skirmish Field;
     assert(Field.Strike(2,0,5)==5 && Field.Strike(2,3,5)==7);
+    auto War=Court();
+    assert(War.Explore(2));
+    const auto& A=War.RegionWar().Army;
+    int Goal=A.Target;
+    assert(Goal>0 && Goal%4 && War.RegionWar().Owner[Goal]!=0);
+    assert(!War.Explore(10));
+    while(A.InField) assert(War.Explore((A.Tactic()+1)%3));
+    assert(A.Won && War.RegionWar().Owner[Goal]==0 && A.Soldiers<360 && !War.Explore(2));
+    assert(Copy.Load(War.Save()) && Copy.RegionWar().Army.Soldiers==A.Soldiers);
+    Regiment Cold;
+    int Food=2;
+    assert(!Cold.Muster(2,Food,false));
+    Food=3;
+    assert(Cold.Muster(2,Food,true) && Food==0 && Cold.Order(3) && !Cold.InField);
+    Food=3;
+    assert(Cold.Muster(2,Food,false));
+    Cold.Provisions=0;
+    assert(Cold.Order(2) && Cold.Morale<55);
 }
