@@ -82,7 +82,8 @@ void AVillageMode::StartPlay()
             Viewer->SetActorLocation(FVector(-1450, 0, 210));
         PC->SetControlRotation(FRotator(-5, 0, 0));
     }
-    Scene->SpawnActor<ADirectionalLight>(FVector(0,0,1500), FRotator(-48, 35, 0));
+    if (auto* Sun=Scene->SpawnActor<ADirectionalLight>(FVector(0,0,1500), FRotator(-48, 35, 0)))
+        Sun->SetReplicates(true);
     auto Place = [Scene](UStaticMesh* Mesh, FVector Position, FVector Size) -> AActor*
     {
         auto* Piece = Scene->SpawnActor<AStaticMeshActor>(Position, FRotator::ZeroRotator);
@@ -91,6 +92,8 @@ void AVillageMode::StartPlay()
         Shape->SetMobility(EComponentMobility::Movable);
         Shape->SetStaticMesh(Mesh);
         Piece->SetActorScale3D(Size / 100.0);
+        Piece->SetReplicates(true);
+        Shape->SetIsReplicated(true);
         return Piece;
     };
     Place(Cube, {2250,0,-50}, {9000,3600,100});

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "colors": {
+    "panel": "#101923",
+    "type": "#F7ECD4",
+    "trim": "#B88D54",
+    "selected": "#F8C86C",
+    "primary": "#075459"
+  },
+  "characterSteps": [
+    "ancestry",
+    "background",
+    "class",
+    "appearance",
+    "review"
+  ],
+  "pitchCount": {
+    "min": 3,
+    "max": 5
+  },
+  "pitchPreview": [
+    "title",
+    "vista",
+    "hook",
+    "worldRule",
+    "firstDeadline",
+    "startingBase"
+  ],
+  "pitchDetails": [
+    "mystery",
+    "factions",
+    "baseProgression"
+  ],
+  "review": [
+    "character",
+    "startingAbilities",
+    "plannedBuild",
+    "advisor",
+    "allies",
+    "base",
+    "firstDecision"
+  ]
+}
