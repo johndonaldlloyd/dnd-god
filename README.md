@@ -14,3 +14,7 @@ A short solo RPG and an experiment in carrying a story between a game and a conv
 
 ## Develop
 Run `node --test` on Node 22+. For browser tests install Playwright and Chromium as shown in the workflow and run `node smoke.cjs`. See [contributor guide](AGENTS.md) and [product and architecture proposal](DESIGN.md). The engine uses original lightweight rules. No external game content, analytics, cloud storage or billing is bundled.
+
+## DM playtest
+
+See [The Last Bell and the decision review plan](DM-DESIGN.md) for lethal choices, earned callbacks, test cases and remaining integration work.

@@ -29,12 +29,12 @@ function commit(next) {
 }
 
 function render() {
-  const {scene,history,flags} = Engine.replay(run)
+  const {scene,history,flags,narration} = Engine.replay(run)
   put('meta',run.pack.title + '  /  ' + run.hero + '  /  ' +
-    (scene.options.length ? 'Turn '+(history.length+1) : 'Chapter complete'))
+    (scene.options.length ? 'Turn '+(history.length+1) : scene.outcome === 'death' ? 'Character died · Run ended' : 'Chapter complete'))
   put('heading',scene.title)
   put('law',run.pack.law)
-  put('story',scene.text)
+  put('story',narration)
   el('choices').replaceChildren()
   if (history.length) {
     const last = document.createElement('p')
@@ -44,10 +44,11 @@ function render() {
   scene.options.forEach((a,i)=>{
     if (a.need && !flags.has(a.need)) return
     const button = document.createElement('button')
-    button.textContent = a.label + (a.dc ? '  ·  d20 + '+run.bonus+' vs '+a.dc+
-      '  ·  Miss → '+run.pack.scenes[a.fail].title : '')
+    const offer = Engine.preview(run.pack,a,run.bonus)
+    button.textContent = offer.label + offer.warning
     button.onclick = () => {
-      try { commit(Engine.act(run,i)) } catch (e) { put('status',e.message) }
+      if (offer.lethal && !confirm(button.textContent+'\n\nRoll once and accept the outcome? Cancel to reconsider.')) return
+      try { commit(Engine.act(run,i,undefined,offer.lethal)) } catch (e) { put('status',e.message) }
     }
     el('choices').append(button)
   })
@@ -77,6 +78,7 @@ el('studio').onclick = () => {
   el('editor').showModal()
 }
 el('close').onclick = () => el('editor').close()
+el('beacon').onclick = () => fill(Beacon)
 el('reset').onclick = () => fill(Tide)
 el('blank').onclick = () => {
   fill({title:'The Orchard',law:'Each fruit holds one forgotten day.',scenes:[
@@ -118,3 +120,4 @@ el('file').onchange = async e => {
   } catch { put('status','Cannot load this save. Check format and size (5 MB max).') }
 }
 render()
+
