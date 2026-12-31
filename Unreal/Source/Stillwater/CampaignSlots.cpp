@@ -74,13 +74,13 @@ void ACrossingMode::StartFrom(ACrossingController* Sender,int32 Resume,const TAr
         Slot=SavePath(Resume);
         if (!ReadRun(Slot,LastSaved,Chosen)) { Offer(TEXT("Cannot read this slot. File preserved.")); return; }
     }
-    else if (Resume==-1 && Picks.Num()==6 && HeroName.Len()<=32)
+    else if (Resume==-1 && Picks.Num()==8 && HeroName.Len()<=32)
     {
         Expedition::Draft D;
         D.Screen=Expedition::Page::Review;
         D.Name=TCHAR_TO_UTF8(*HeroName);
         D.Region=Picks[0]; D.Line=Picks[1]; D.Background=Picks[2];
-        D.Role=Picks[3]; D.Dye=Picks[4]; D.Risk=Picks[5];
+        D.Role=Picks[3]; D.Dye=Picks[4]; D.Risk=Picks[5]; D.Jaw=Picks[6]; D.Hair=Picks[7];
         if (!D.Build(Chosen,FMath::Rand())) { Offer(TEXT("Invalid character. Check name and choices.")); return; }
         int32 Free=1;
         while (Free<=SlotCount && IFileManager::Get().FileExists(*SavePath(Free))) ++Free;

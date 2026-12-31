@@ -14,7 +14,8 @@ class STILLWATER_API ACrossingController : public APlayerController
 public:
     virtual void PlayerTick(float DeltaTime) override;
     UFUNCTION(Server,Reliable) void SendOrder(int32 Version,int32 Action);
-    UFUNCTION(Client,Reliable) void ReceiveBoard(int32 Version,const FString& Layout,const FString& Info);
+    UFUNCTION(Client,Reliable) void ReceiveBoard(int32 Version,const FString& Layout,const FString& Info,
+        const TArray<FString>& Messages,const TArray<FString>& Places,const TArray<int32>& Links,int32 At,bool bLeader);
     UFUNCTION(Client,Reliable) void ShowCreator(const TArray<FString>& Chapters,const FString& Notice);
     UFUNCTION(Client,Reliable) void EnterGame();
     UFUNCTION(Server,Reliable) void Launch(int32 Resume,const TArray<int32>& Picks,const FString& HeroName);
@@ -31,6 +32,10 @@ public:
     int32 Ticket=0;
     int32 VersionSeen=-1;
     FString Cells,Caption;
+    TArray<FString> StoryLines,Locations;
+    TArray<int32> Roads;
+    int32 CurrentSite=-1;
+    bool bCanTravel=false;
     bool bShowBoard=false;
 };
 
@@ -47,6 +52,7 @@ private:
     UPROPERTY() TObjectPtr<class UTexture2D> PrivateWorld;
     UPROPERTY() TObjectPtr<class UTexture2D> PrivateHero;
     bool bTriedArt=false,bLoadedPrivate=false;
+    void DrawJourney(const ACrossingController& PC);
     void DrawCreator(ACrossingController& PC);
 };
 
@@ -57,6 +63,7 @@ class STILLWATER_API ACrossingMode : public AVillageMode
 public:
     ACrossingMode();
     virtual void PostLogin(APlayerController* NewPlayer) override;
+    virtual void RestartPlayer(AController* NewPlayer) override;
     virtual void Logout(AController* Exiting) override;
     virtual void Tick(float Seconds) override;
     void StartFrom(ACrossingController* Sender,int32 Resume,const TArray<int32>& Picks,const FString& HeroName);

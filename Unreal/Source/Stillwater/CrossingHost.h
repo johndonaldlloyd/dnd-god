@@ -17,7 +17,7 @@ namespace Expedition
         }
         void Settle()
         {
-            for (int I=0;I<12 && !Game.Board().Over();++I)
+            for (int I=0;I<12 && Game.InCombat() && !Game.Board().Over();++I)
             {
                 const int Current=Game.Board().Turn();
                 if (Owner(Current)) break;
@@ -49,6 +49,10 @@ namespace Expedition
             for (int& Active:Seats)
                 if (Ticket && Active==Ticket) { Active=0; Settle(); return; }
         }
+        bool Travel(int Ticket,int Expected,int Choice)
+        {
+            return IsLead(Ticket) && Expected==Game.Revision() && Game.Explore(Choice);
+        }
         bool Submit(int Ticket,int Expected,Move Cmd)
         {
             const int Active=Game.Board().Turn();
@@ -60,7 +64,7 @@ namespace Expedition
         bool IsLead(int Ticket) const { return Ticket && Ticket==Seats[0]; }
         bool Controls(int Ticket) const
         {
-            return Ticket && !Game.Board().Over() && Ticket==Owner(Game.Board().Turn());
+            return Ticket && Game.InCombat() && !Game.Board().Over() && Ticket==Owner(Game.Board().Turn());
         }
         bool Choose(int Ticket,const Hero& Choice)
         {

@@ -29,7 +29,7 @@ int main()
         assert(D.Build(R,42) && R.Board().Units[2].Hp==12+4*M);
         assert(R.Board().Wire==(I!=0) && R.Board().Lit==(I!=1));
         assert(R.Board().Integrity==(I==2 ? 3 : 2));
-        assert(R.Apply({Move::Brace}));
+        assert(!R.Apply({Move::Brace}) && R.Explore(1));
         Run Copy;
         assert(Copy.Load(R.Save()) && Copy.Save()==R.Save());
         assert(Copy.Realm()==I+1 && Copy.Player().Line==Lines[J] && Copy.Player().Dye==N);

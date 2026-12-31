@@ -1,0 +1,48 @@
+#include "../Source/Stillwater/CampaignDraft.h"
+#include "../Source/Stillwater/CrossingHost.h"
+#include "../Source/Stillwater/RoadView.h"
+#include <iostream>
+
+int main()
+{
+    using namespace Expedition;
+    Draft D;
+    D.Screen=Page::Review;
+    Run Start;
+    Host Server;
+    if (!D.Build(Start,42) || !Server.Restore(Start.Save())) return 1;
+    int Lead=Server.Connect(0);
+    std::string Key;
+    while (true)
+    {
+        const auto& Game=Server.State();
+        const RoadView V(Game);
+        for (int I=0;I<int(V.Nodes.size());++I)
+            std::cout<<std::left<<std::setw(24)<<V.Nodes[I]<<(I%3==2 ? "\n" : " ");
+        for (const auto& Line:V.Lines) std::cout<<Line<<'\n';
+        if (Game.Road().Finished()) return 0;
+        if (Game.InCombat())
+        {
+            auto& C=Game.Board();
+            for (int I=0;I<15;++I)
+            {
+                char Tile=I==7 && C.Gate ? '#' : I==6 && C.Wire ? '!' : '.';
+                for(int J=0;J<3;++J)
+                {
+                    auto& U=C.Units[J];
+                    if (U.Hp && U.X+5*U.Y==I) Tile="ABX"[J];
+                }
+                std::cout<<Tile<<(I%5==4 ? "\n" : " ");
+            }
+            std::cout<<"Acting "<< "AB"[C.Turn()] <<"   Steps "<<C.Steps<<"   HP ";
+            for (auto& U:C.Units) std::cout<<U.Hp<<' ';
+            std::cout<<"\nADWS (A left, D right, W up, S down), X hit, G guard, E end, U open, T disarm, K smash, L shade\n";
+        }
+        if (!(std::cin>>Key)) return 0;
+        const std::string Keys=Game.InCombat() ? "ADWSXGEUTKL" : "123456789QGTFL";
+        auto I=Keys.find(Key);
+        if (Key.size()!=1 || I==std::string::npos ||
+            !(Game.InCombat() ? Server.Submit(Lead,Game.Revision(),Move(I)) : Server.Travel(Lead,Game.Revision(),int(I))))
+            std::cout<<"Unavailable. Travel only to sites with a displayed cost.\n";
+    }
+}

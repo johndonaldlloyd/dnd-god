@@ -1,6 +1,6 @@
 #pragma once
 #include "Origin.h"
-#include "BackgroundWorld.h"
+#include "Journey.h"
 #include <iomanip>
 #include <sstream>
 #include <vector>
@@ -13,6 +13,8 @@ namespace Expedition
         int Region=0, Difficulty=1;
         std::uint32_t Seed=1;
         Crossing Fight;
+        Journey Story;
+        bool WithRoad=false;
         StillwaterPeople::BackgroundWorld Valley;
         std::vector<Intent> History;
         static std::uint32_t Stamp(const std::string& Bytes)
@@ -29,12 +31,16 @@ namespace Expedition
     public:
         int Realm() const { return Region; }
         int Risk() const { return Difficulty; }
-        bool Start(const Hero& Choice,std::uint32_t Random,int WorldId=0,int RiskLevel=1)
+        bool Start(const Hero& Choice,std::uint32_t Random,int WorldId=0,int RiskLevel=1,bool NewRoad=false)
         {
             if (WorldId<0 || WorldId>3 || RiskLevel<0 || RiskLevel>2) return false;
             if (!WorldId && (RiskLevel!=1 || Choice.Line==Kin::Infernal || Choice.History==Past::Outlaw))
                 return false;
+            if (NewRoad && !WorldId) return false;
             if (!Choice.Create(Fight,Random)) return false;
+            WithRoad=NewRoad;
+            Story=Journey{};
+            if (WithRoad) Story.Map.Generate(Random,WorldId);
             Region=WorldId;
             Difficulty=RiskLevel;
             if (Region)
@@ -60,29 +66,48 @@ namespace Expedition
             Dawn();
             return true;
         }
+        const Journey& Road() const { return Story; }
+        bool HasJourney() const { return WithRoad; }
+        bool InCombat() const { return !WithRoad || Story.Step==Phase::Battle; }
+        bool Explore(int Choice)
+        {
+            if (!WithRoad || !Story.Take(Choice,Valley)) return false;
+            if (Story.Finished()) { Dawn(); Story.Record(Valley); }
+            return true;
+        }
         const Crossing& Board() const { return Fight; }
         const Hero& Player() const { return Lead; }
         const StillwaterPeople::BackgroundWorld& World() const { return Valley; }
-        int Revision() const { return static_cast<int>(History.size()); }
+        int Revision() const { return static_cast<int>(History.size()+Story.Route.size()); }
         bool Apply(Intent I)
         {
-            if (Valley.CompletedDay()!=2 || History.size()>=4096 || I.Target<0 || I.Target>2 ||
+            if (!InCombat() || Valley.CompletedDay()!=2 || History.size()>=4096 || I.Target<0 || I.Target>2 ||
                 !Fight.Act(I.Action,I.Target)) return false;
             History.push_back(I);
             if (Fight.Over())
             {
                 if (!Fight.Units[2].Hp) Valley.SetNeeds(2,{});
                 Dawn();
+                if (WithRoad)
+                {
+                    Story.Step=Fight.Units[2].Hp ? Phase::Defeat : Phase::Victory;
+                    Story.Record(Valley);
+                }
             }
             return true;
         }
         std::string Save() const
         {
             std::ostringstream Out;
-            if (Region) Out<<"SW2 "<<Region<<' '<<Difficulty<<' ';
+            if (WithRoad)
+            {
+                Out<<"SW3 "<<Region<<' '<<Difficulty<<' '<<Story.Route.size()<<' ';
+                for (int Entry:Story.Route) Out<<Entry<<' ';
+            }
+            else if (Region) Out<<"SW2 "<<Region<<' '<<Difficulty<<' ';
             else Out<<"SW1 ";
             Out<<std::quoted(Lead.Name)<<' '<<int(Lead.Line)<<' '<<int(Lead.Role)<<' '
-               <<int(Lead.History)<<' '<<Lead.Face<<' '<<Lead.Dye<<' '<<Seed<<' '<<Revision()<<'\n';
+               <<int(Lead.History)<<' '<<Lead.Face<<' '<<Lead.Dye<<' '<<Seed<<' '<<History.size()<<'\n';
             for (auto I:History) Out<<int(I.Action)<<' '<<I.Target<<'\n';
             const auto Body=Out.str();
             return Body+std::to_string(Stamp(Body));
@@ -99,7 +124,15 @@ namespace Expedition
             std::string Version;
             int Id=0,RiskLevel=1;
             if (!(In>>Version)) return false;
-            if (Version=="SW2")
+            std::vector<int> Route;
+            if (Version=="SW3")
+            {
+                int Count;
+                if (!(In>>Id>>RiskLevel>>Count) || Id<1 || Count<0 || Count>32) return false;
+                Route.resize(Count);
+                for (int& Entry:Route) if (!(In>>Entry)) return false;
+            }
+            else if (Version=="SW2")
             {
                 if (!(In>>Id>>RiskLevel) || Id<1) return false;
             }
@@ -110,7 +143,8 @@ namespace Expedition
             H.Role=Calling(R);
             H.History=Past(P);
             Run Candidate;
-            if (!Candidate.Start(H,Value,Id,RiskLevel)) return false;
+            if (!Candidate.Start(H,Value,Id,RiskLevel,Version=="SW3")) return false;
+            for (int Entry:Route) if (!Candidate.Explore(Entry)) return false;
             for (int J=0;J<N;++J)
             {
                 int Cmd,Target;

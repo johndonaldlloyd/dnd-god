@@ -34,17 +34,18 @@ namespace Expedition
         Page Screen=Page::Home;
         int Risk=1, Region=0, Line=0, Background=0, Role=1, Dye=0;
         std::string Name=Names[0];
+        int Jaw=0, Hair=0;
         bool Personalized=false;
         bool Valid() const
         {
-            return Region>=0 && Region<3 && Risk>=0 && Risk<3 && Line>=0 && Line<3 &&
+            return Jaw>=0 && Jaw<4 && Hair>=0 && Hair<4 && Region>=0 && Region<3 && Risk>=0 && Risk<3 && Line>=0 && Line<3 &&
                 Background>=0 && Background<4 && Role>=0 && Role<3 && Dye>=0 && Dye<4;
         }
         bool Build(Run& Out,std::uint32_t Seed) const
         {
             if (Screen!=Page::Review || !Valid()) return false;
-            Hero H{Name,Lines[Line],Calling(Role),Origins[Background],Line,Dye};
-            return Out.Start(H,Seed,Region+1,Risk);
+            Hero H{Name,Lines[Line],Calling(Role),Origins[Background],Jaw+4*Hair,Dye};
+            return Out.Start(H,Seed,Region+1,Risk,true);
         }
         int Count() const
         {

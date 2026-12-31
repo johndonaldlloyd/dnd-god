@@ -1,3 +1,5 @@
+#include "../Source/Stillwater/Atlas.h"
+#include "../Source/Stillwater/Figure.h"
 #include "../Source/Stillwater/CrossingHost.h"
 #include "../Source/Stillwater/ExpeditionLog.h"
 #include "../Source/Stillwater/Origin.h"
@@ -9,8 +11,8 @@
 using namespace Expedition;
 int main(int argc,char** argv)
 {
-    const int Stage=argc>1 ? std::stoi(argv[1]) : 8;
-    if (Stage<0 || Stage>8) return 12;
+    const int Stage=argc>1 ? std::stoi(argv[1]) : 11;
+    if (Stage<0 || Stage>11) return 12;
     Trial T;
     if (!T.Seed(5)) return 1;
     View V;
@@ -74,6 +76,18 @@ int main(int argc,char** argv)
         Run Created;
         if (!Setup.Build(Created,Day) || !Restored.Load(Created.Save())) return 13;
         Sum+=Restored.Realm();
+        if (Stage==8) continue;
+        auto Avatar=Figure::From(Restored.Player());
+        Sum+=int(Avatar.Parts().size())+Avatar.Code();
+        if (Stage==9) continue;
+        Atlas Region;
+        if (!Region.Generate(Day,Restored.Realm())) return 14;
+        Sum+=Region.Sites[4].Roads;
+        if (Stage==10) continue;
+        for (int Choice:{Created.Road().Map.Linked(1,4) ? 1 : 3,4,5,8,Journey::Ask,Journey::Give})
+            if (!Created.Explore(Choice)) return 15;
+        if (!Restored.Load(Created.Save())) return 16;
+        Sum+=Restored.Revision();
     }
     auto Elapsed=std::chrono::duration<double>(Clock::now()-Start).count();
     std::cout << Stage << ',' << Elapsed << ',' << Sum << ',';
