@@ -36,23 +36,31 @@ class Store:
     def __init__(self, location):
         self.location = location
         self.pg = location.startswith(("postgres://", "postgresql://"))
+        self.pool = None
+        if self.pg:
+            from psycopg_pool import ConnectionPool
+            self.pool = ConnectionPool(location, min_size=1, max_size=12,
+                                       kwargs={"connect_timeout":5}, open=True)
         with self.transaction() as sql:
             for statement in SCHEMA:
                 sql(statement)
 
+    def close(self):
+        if self.pool:
+            self.pool.close()
+
     @contextmanager
     def transaction(self, write=True):
         if self.pg:
-            import psycopg
-            db = psycopg.connect(self.location, connect_timeout=5)
-        else:
-            db = sqlite3.connect(self.location, timeout=20)
+            with self.pool.connection(timeout=10) as db:
+                yield lambda q, *args: db.execute(q.replace("?", "%s"), args)
+            return
+        db = sqlite3.connect(self.location, timeout=20)
         try:
-            if not self.pg:
-                db.execute("PRAGMA foreign_keys=ON")
-                db.execute("PRAGMA journal_mode=WAL")
-                db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-            yield lambda q, *args: db.execute(q.replace("?", "%s") if self.pg else q, args)
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            yield lambda q, *args: db.execute(q, args)
             db.commit()
         finally:
             db.close()

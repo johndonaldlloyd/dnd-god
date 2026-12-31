@@ -126,6 +126,10 @@ def app(location):
             "Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
 
     service = web.Application(client_max_size=4096)
+    async def cleanup(_):
+        await asyncio.to_thread(db.close)
+
+    service.on_cleanup.append(cleanup)
     service.router.add_post("/api",api)
     for path in FILES:
         service.router.add_get(path,static)

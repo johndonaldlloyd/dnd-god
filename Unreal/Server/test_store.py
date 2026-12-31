@@ -13,6 +13,7 @@ class Recovery(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         path = os.getenv("TEST_DATABASE_URL", tmp.name+"/test.sqlite")
         db = Store(path)
+        self.addCleanup(db.close)
         owner = secrets.token_hex()
         with db.transaction() as sql:
             sql("INSERT INTO accounts VALUES(?,?)", owner, secrets.token_hex())
@@ -28,7 +29,9 @@ class Recovery(unittest.TestCase):
             results = list(pool.map(move, range(4)))
         self.assertEqual(sum(results), 1)
         self.assertEqual(move(results.index(1)), 1)
-        self.assertEqual(Store(path).read(owner, world)["position"], 1)
+        reopened = Store(path)
+        self.addCleanup(reopened.close)
+        self.assertEqual(reopened.read(owner, world)["position"], 1)
         with db.transaction() as sql:
             sql("UPDATE events SET snapshot='bad' WHERE world=? AND version=1", world)
         with self.assertRaises(RuntimeError):

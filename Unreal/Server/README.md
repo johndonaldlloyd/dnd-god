@@ -21,11 +21,11 @@ Under Party & checkpoints create an invitation. In another browser profile creat
 
 ## Storage and protocol
 
-SQLite WAL uses worlds.sqlite by default. Set DATABASE_URL to a dedicated PostgreSQL database URI before startup for per-world row locks. The service creates its tables on startup. Use a separate, disposable TEST_DATABASE_URL for tests and load.py. They insert real rows. Never commit the database, credentials, model configuration or private saves.
+SQLite WAL uses worlds.sqlite by default. Set DATABASE_URL to a dedicated PostgreSQL database URI before startup for per-world row locks and up to 12 pooled connections. The service creates its tables on startup. Use a separate, disposable TEST_DATABASE_URL for tests and load.py. They insert real rows. Never commit the database, credentials, model configuration or private saves.
 
 POST JSON to /api with X-Stillwater set to 1. A random 24-hour HttpOnly session identifies the account. The server derives roles. A move takes id, version, nonce (32 lowercase hex characters) and action. Retry an uncertain move with the same payload. A 409 means reload and reconsider. A read with an unchanged version returns null. The browser polls every two seconds while visible. Each accepted transition appends a checksummed, schema-tagged native replay and advances the version in one transaction. Restore refuses damaged data. Keep the previous worker alongside backups when upgrading. Existing native saves and game rules are unchanged. There is no client save upload.
 
-This is loopback-only development software. Before exposing it, add TLS termination, trusted host validation, secure cookie enforcement, account recovery, invite expiration, rate limits, database pooling, migrations, tested backups and resource limits. Workers start per transition and replay from the beginning. State growth, history retention, traffic and slow sessions need profiling. No UE rendering, replication, cross-world guest progression or live narrator connection is claimed here.
+This is loopback-only development software. Before exposing it, add TLS termination, trusted host validation, secure cookie enforcement, account recovery, invite expiration, rate limits, migrations, tested backups and resource limits. Workers start per transition and replay from the beginning. State growth, history retention, traffic and slow sessions need profiling. No UE rendering, replication, cross-world guest progression or live narrator connection is claimed here.
 
 ## Reproduce checks
 
