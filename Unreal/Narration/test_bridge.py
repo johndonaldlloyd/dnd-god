@@ -4,7 +4,9 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
-from bridge import Worker
+from bridge import Worker, valid_line
+from unittest.mock import patch
+from evaluate import evaluate
 
 
 class TestBridge(unittest.TestCase):
@@ -46,6 +48,23 @@ class TestBridge(unittest.TestCase):
             finally:
                 http.shutdown()
                 thread.join()
+
+    def test_authorship(self):
+        cfg = dict(endpoint="http://localhost/model", format="chat", model="fixture")
+        w = Worker({"first":cfg,"second":cfg}, 4)
+        scene = "SPEAK Senna Estranged Trust -3. Day 4 Senna was betrayed"
+        job = "PITCH 2 Clear a new vault for the keepers. Day 5"
+        with patch("bridge.infer", side_effect=["S|I remember your promise.", "2|Below the vault.", "1|Wrong offer.", "S|<tag>"]):
+            for profile, facts, expected in [("first",scene,"S|I remember your promise."),
+                                             ("second",job,"2|Below the vault."),
+                                             ("first",job,"-"),("second",scene,"-")]:
+                self.assertEqual(w.select(profile+"\n"+facts+"\na\nb"),expected)
+        self.assertFalse(valid_line(job,"S|I rewrite this."))
+        self.assertFalse(valid_line(scene,"S|"+"a"*59))
+        self.assertFalse(valid_line(scene,"S|one\ntwo"))
+        score = evaluate([dict(profile="mock", case="vault", reply="3|Wrong vault.")])
+        self.assertEqual(score["mock"]["accepted"],0)
+        self.assertEqual(len(score["mock"]["missing"]),3)
 
     def test_transport(self):
         with self.assertRaises(ValueError):

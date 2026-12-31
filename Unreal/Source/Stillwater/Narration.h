@@ -10,6 +10,14 @@ namespace Expedition
         std::string Model,Line;
         int Revision=-1;
         unsigned Ticket=0;
+        int Available=0;
+        std::string Speaker;
+        static bool ValidSpeech(const std::string& S)
+        {
+            return S.size()>=5 && S.size()<=58 &&
+                S.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ,.!?'-")==std::string::npos &&
+                S.find_first_of("abcdefghijklmnopqrstuvwxyz")!=std::string::npos;
+        }
         std::vector<std::string> Allowed;
         void Switch(const std::string& Alias)
         {
@@ -26,6 +34,8 @@ namespace Expedition
             Revision=Version;
             Line.clear();
             Allowed.clear();
+            Available=0;
+            Speaker.clear();
             if (Model.empty() || !F.Active() || F.Dungeon.Dead || F.Duel.Playing || !F.Duel.Life ||
                 F.Narrator.Last==Beat::Warning || F.Narrator.Last==Beat::Loss) return {};
             Allowed.push_back(F.Narrator.Line);
@@ -46,10 +56,28 @@ namespace Expedition
                 Allowed.push_back(F.Party.Miri.Trust<0 ? "Miri turns her cup slowly, avoiding the map." :
                     "Miri traces the route her brother once drove.");
             std::ostringstream Out;
-            Out<<Model<<'\n'<<"Day "<<F.Day<<", tension "<<F.Narrator.Tension<<", truce "<<F.Truce
+            Out<<Model<<'\n';
+            if (F.Page==Frontier::Panel::Social)
+            {
+                const auto& E=F.Diplomacy.People[F.Diplomacy.Pick];
+                Speaker=E.Name;
+                Out<<"SPEAK "<<Speaker<<" "<<E.State()<<" Trust "<<E.Trust<<" allied "<<E.Alliance<<". ";
+            }
+            if (F.Page==Frontier::Panel::Notices && F.Jobs.Active<0 && F.Jobs.Completed!=7)
+            {
+                Available=7&~F.Jobs.Completed;
+                Out<<"PITCH ";
+                for (int I=0;I<3;++I) if (Available&(1<<I)) Out<<I+1<<" "<<F.Jobs.Goal(I,F.Land)<<". ";
+            }
+            Out<<"Day "<<F.Day<<", tension "<<F.Narrator.Tension<<", truce "<<F.Truce
                 <<", territorial changes "<<F.Changes<<", vault wins "<<F.Dungeon.Wins;
             if (F.Party.Miri.Joined) Out<<", Miri trust "<<F.Party.Miri.Trust;
             if (F.Party.Finch.Joined) Out<<", Finch trust "<<F.Party.Finch.Trust;
+            Out<<", hero level "<<F.Build.Level<<", patrols helped "<<F.Land.Events;
+            if (!F.Jobs.Journal.empty()) Out<<", latest job "<<F.Jobs.Journal.back();
+            int Memories=0;
+            for(auto I=F.Diplomacy.Memory.rbegin();I!=F.Diplomacy.Memory.rend() && Memories<3;++I)
+                if (Speaker.empty() || I->find(Speaker)!=std::string::npos) { Out<<", "<<*I; ++Memories; }
             if (!F.Record.History.empty()) Out<<", latest succession "<<F.Record.History.back();
             Out<<'\n';
             for (auto& Option:Allowed) Out<<Option<<'\n';
@@ -57,7 +85,17 @@ namespace Expedition
         }
         bool Accept(unsigned Id,int Current,const std::string& Choice)
         {
-            if (Id!=Ticket || Current!=Revision || Choice.size()!=1 || Choice[0]<'0' || Choice[0]>'2') return false;
+            if (Id!=Ticket || Current!=Revision || Allowed.empty()) return false;
+            if (Choice.size()>2 && Choice[1]=='|' && ValidSpeech(Choice.substr(2)))
+            {
+                if (Choice[0]=='S' && !Speaker.empty()) Line=Speaker+" | "+Choice.substr(2);
+                else if (Choice[0]>='1' && Choice[0]<='3' && (Available&(1<<(Choice[0]-'1'))))
+                    Line="Offer "+Choice.substr(0,1)+" | "+Choice.substr(2);
+                else return false;
+                Allowed.clear();
+                return true;
+            }
+            if (Choice.size()!=1 || Choice[0]<'0' || Choice[0]>'2') return false;
             std::size_t Index=Choice[0]-'0';
             if (Index>=Allowed.size()) return false;
             Line=Allowed[Index];

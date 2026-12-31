@@ -10,6 +10,7 @@
 #include "Satchel.h"
 #include "Wilds.h"
 #include "Embassy.h"
+#include "StoryBoard.h"
 
 namespace Expedition
 {
@@ -25,7 +26,8 @@ namespace Expedition
         Satchel Pack;
         Wilds Land;
         Embassy Diplomacy;
-        enum class Panel { Closed, Menu, Character, Inventory, Explore, Social };
+        StoryBoard Jobs;
+        enum class Panel { Closed, Menu, Character, Inventory, Explore, Social, Notices };
         Panel Page=Panel::Closed;
         bool Manage(int Key,const Atlas& Map)
         {
@@ -41,6 +43,8 @@ namespace Expedition
             else if (Page==Panel::Menu && Key==1) Page=Panel::Inventory;
             else if (Page==Panel::Menu && Key==2) Page=Panel::Explore;
             else if (Page==Panel::Menu && Key==3) Page=Panel::Social;
+            else if (Page==Panel::Menu && Key==4) Page=Panel::Notices;
+            else if (Page==Panel::Notices) return Jobs.Choose(Key,Land,Dungeon,Gear,Build,Day);
             else if (Page==Panel::Social) return Diplomacy.Act(Key,Gear,Day,Truce);
             else if (Page==Panel::Inventory) return Pack.Choose(Key,Gear);
             else if (Page==Panel::Character) return Build.Choose(Key);
@@ -122,12 +126,14 @@ namespace Expedition
                 Pack.Find(0,1);
                 Pack.Find(1,1);
                 Land.Begin(Seed,Map.Climate);
+                Jobs.Prepare(Seed);
                 Record.Found(Seed);
                 Build.Begin(Role,Camp.Task.Status==Commission::State::Done);
             }
             else if (Page!=Panel::Closed)
             {
                 if (!Manage(Key,Map)) return false;
+                if (Page==Panel::Explore) Jobs.Observe(Land);
             }
             else if (!AtCourt && !Dungeon.Inside && Key==11)
             {
@@ -275,7 +281,8 @@ namespace Expedition
         std::vector<std::string> Describe(const Atlas& Map) const
         {
             using std::to_string;
-            if (Page==Panel::Menu) return {"Adventure journal","1   Character    2   Pack    3   Wilds   4   Envoys    G   Return to council"};
+            if (Page==Panel::Menu) return {"Adventure journal","1   Character    2   Pack    3   Wilds   4   Envoys   5   Jobs    G   Return to council"};
+            if (Page==Panel::Notices) return Jobs.Report(Land,Dungeon,Gear);
             if (Page==Panel::Social) return Diplomacy.Report(Gear,Supply);
             if (Page==Panel::Explore) return Land.Report(Build,Gear);
             if (Page==Panel::Inventory) return Pack.Report(Gear);

@@ -48,7 +48,7 @@ struct VisitorNarrator
                     std::string Choice;
                     std::getline(In,Choice);
                     In.close();
-                    if (fs::file_size(Reply,Error)==1)
+                    if (fs::file_size(Reply,Error)==Choice.size() && Choice.size()<=60)
                         Channel.Accept(Channel.Ticket,Game.Revision(),Choice);
                     fs::remove(Reply,Error);
                     break;
