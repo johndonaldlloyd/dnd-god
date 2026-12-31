@@ -1,5 +1,7 @@
 #include "CrossingMode.h"
 #include "FieldWalker.h"
+#include "RoadView.h"
+#include "Figure.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
@@ -32,6 +34,12 @@ void ACrossingMode::PostLogin(APlayerController* NewPlayer)
     Publish();
 }
 
+void ACrossingMode::RestartPlayer(AController* NewPlayer)
+{
+    Super::RestartPlayer(NewPlayer);
+    if (bReady) Publish();
+}
+
 void ACrossingMode::Logout(AController* Exiting)
 {
     if (auto* PC=Cast<ACrossingController>(Exiting))
@@ -47,6 +55,21 @@ void ACrossingMode::Logout(AController* Exiting)
 void ACrossingMode::OrderFrom(ACrossingController* Sender,int32 Version,int32 Action)
 {
     if (!bReady || !Sender || !Sender->Ticket || Version!=Match.State().Revision()) return;
+    if (Match.State().HasJourney() && ((Action>=20 && Action<=33) || (Action>=0 && Action<=10)))
+    {
+        auto Next=Match;
+        const bool Accepted=Action>=20 ? Next.Travel(Sender->Ticket,Version,Action-20) :
+            Next.Submit(Sender->Ticket,Version,static_cast<Expedition::Move>(Action));
+        if (!Accepted) { Sender->ClientMessage(TEXT("That action is unavailable.")); return; }
+        if (!StoreRun(Next.State(),false))
+        {
+            Sender->ClientMessage(TEXT("Save conflict or disk error. Action cancelled."));
+            return;
+        }
+        Match=std::move(Next);
+        Publish();
+        return;
+    }
     if (Action==12)
     {
         auto H=Match.State().Player();
@@ -89,12 +112,27 @@ void ACrossingMode::Publish()
     const FString Status=C.Over() ? (C.Units[2].Hp ? TEXT("Raid succeeds") : TEXT("Road secured")) :
         FString::Printf(TEXT("%c to act   /   %d steps"),TEXT("ABX")[C.Turn()],C.Steps);
     const TCHAR* ClassNames[]={TEXT("Vanguard"),TEXT("Scout"),TEXT("Warden")};
+    const Expedition::RoadView View(Run);
+    TArray<FString> Messages,Places;
+    TArray<int32> Links;
+    for (const auto& Line:View.Lines) Messages.Add(UTF8_TO_TCHAR(Line.c_str()));
+    for (const auto& Node:View.Nodes) Places.Add(UTF8_TO_TCHAR(Node.c_str()));
+    for (int Mask:View.Links) Links.Add(Mask);
     for (auto Weak:Players)
         if (auto* PC=Weak.Get())
+        {
+            if (auto* Walker=Cast<AFieldWalker>(PC->GetPawn()))
+            {
+                auto Look=Expedition::Figure::From(Run.Player());
+                if (!Match.IsLead(PC->Ticket)) Look={0,6,3,2};
+                Walker->Dress(Look.Code());
+            }
             PC->ReceiveBoard(Run.Revision(),Layout,FString::Printf(
                 TEXT("%s  %s  %s   HP A %d  B %d  X %d   d20 %d   %s"),
                 Match.Controls(PC->Ticket) ? TEXT("YOU") : TEXT("Watch"), ClassNames[int(Run.Player().Role)],
-                *Status,C.Units[0].Hp,C.Units[1].Hp,C.Units[2].Hp,C.LastRoll,C.Lit ? TEXT("Lit") : TEXT("Dark")));
+                *Status,C.Units[0].Hp,C.Units[1].Hp,C.Units[2].Hp,C.LastRoll,C.Lit ? TEXT("Lit") : TEXT("Dark")),
+                Messages,Places,Links,View.Position,Match.IsLead(PC->Ticket));
+        }
 }
 
 void ACrossingController::SendOrder_Implementation(int32 Version,int32 Action)
@@ -102,8 +140,15 @@ void ACrossingController::SendOrder_Implementation(int32 Version,int32 Action)
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACrossingMode>()) Mode->OrderFrom(this,Version,Action);
 }
 
-void ACrossingController::ReceiveBoard_Implementation(int32 Version,const FString& Layout,const FString& Info)
+void ACrossingController::ReceiveBoard_Implementation(int32 Version,const FString& Layout,const FString& Info,
+        const TArray<FString>& Messages,const TArray<FString>& Places,const TArray<int32>& Links,int32 At,bool bLeader)
 {
+    if (VersionSeen<0 && Messages.Num()) bShowBoard=true;
+    StoryLines=Messages;
+    Locations=Places;
+    Roads=Links;
+    CurrentSite=At;
+    bCanTravel=bLeader;
     VersionSeen=Version;
     Cells=Layout;
     Caption=Info;
@@ -116,6 +161,15 @@ void ACrossingController::PlayerTick(float DeltaTime)
     if (bInCreator) { CreatorInput(); return; }
     if (WasInputKeyJustPressed(EKeys::B)) bShowBoard=!bShowBoard;
     if (!bShowBoard || VersionSeen<0) return;
+    if (StoryLines.Num())
+    {
+        if (!bCanTravel) return;
+        const FKey Choices[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,
+            EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Q,EKeys::G,EKeys::T,EKeys::F,EKeys::L,EKeys::F5};
+        for (int32 I=0;I<15;++I)
+            if (WasInputKeyJustPressed(Choices[I])) { SendOrder(VersionSeen,I==14 ? 11 : 20+I); return; }
+        return;
+    }
     const FKey Keys[]={EKeys::Left,EKeys::Right,EKeys::Up,EKeys::Down,EKeys::SpaceBar,
         EKeys::G,EKeys::Enter,EKeys::U,EKeys::T,EKeys::K,EKeys::L,EKeys::F5,EKeys::C,EKeys::One,EKeys::Two,EKeys::Three};
     for (int32 I=0;I<16;++I)
@@ -138,6 +192,7 @@ void ACrossingHUD::DrawHUD()
         DrawText(TEXT("WASD   Walk       Tab   Camera       B   Crossing"),Ink,24,24);
         return;
     }
+    if (PC->StoryLines.Num()) { DrawJourney(*PC); return; }
     DrawRect(FLinearColor(.02f,.05f,.08f,.94f),16,16,565,273);
     DrawText(PC->Caption,Ink,28,28);
     for (int I=0;I<15;++I)
@@ -150,4 +205,33 @@ void ACrossingHUD::DrawHUD()
     DrawText(TEXT("Arrows  Move     Space  Strike     G  Brace     Enter  End turn"),Ink,28,213);
     DrawText(TEXT("U  Unlock     T  Disarm     K  Break     L  Shade     F5  Save"),Ink,28,235);
     DrawText(TEXT("Ally orders    1 Advance    2 Hold    3 Cautious"),Ink,28,258);
+}
+
+void ACrossingHUD::DrawJourney(const ACrossingController& PC)
+{
+    if (PC.Locations.Num()!=9 || PC.Roads.Num()!=9 || !PC.Roads.IsValidIndex(PC.CurrentSite)) return;
+    const float S=FMath::Min(Canvas->SizeX/900.f,Canvas->SizeY/560.f);
+    const float X=(Canvas->SizeX-852*S)/2,Y=(Canvas->SizeY-520*S)/2;
+    const FLinearColor RoadGold(.96f,.74f,.36f),RoadIvory(.98f,.91f,.76f),Jade(.36f,.88f,.74f);
+    DrawRect(FLinearColor(.013f,.023f,.031f,.97f),X,Y,852*S,520*S);
+    DrawRect(RoadGold,X,Y,852*S,2*S);
+    DrawText(PC.bCanTravel ? TEXT("THE GRAIN ROAD   /   LEAD") : TEXT("THE GRAIN ROAD   /   FOLLOWING"),
+        RoadGold,X+36*S,Y+18*S,nullptr,1.45f*S);
+    DrawText(TEXT("B   Village       F5   Save"),RoadIvory,X+624*S,Y+22*S,nullptr,S);
+    for (int I=0;I<9;++I)
+        for (int J=I+1;J<9;++J)
+            if (PC.Roads[I]&(1<<J))
+                DrawLine(X+(156+270*(I%3))*S,Y+(90+88*(I/3))*S,X+(156+270*(J%3))*S,Y+(90+88*(J/3))*S,
+                    I==PC.CurrentSite || J==PC.CurrentSite ? Jade : RoadGold,2*S);
+    for (int I=0;I<9;++I)
+    {
+        const float Left=X+(36+270*(I%3))*S,Top=Y+(62+88*(I/3))*S;
+        const bool Here=PC.CurrentSite==I;
+        const bool Linked=(PC.Roads[PC.CurrentSite]&(1<<I))!=0;
+        DrawRect(Here ? RoadGold : Linked ? Jade : FLinearColor(.15f,.17f,.18f),Left,Top,240*S,56*S);
+        DrawRect(Here ? FLinearColor(.21f,.12f,.04f) : FLinearColor(.03f,.07f,.08f),Left+2*S,Top+2*S,236*S,52*S);
+        DrawText(PC.Locations[I],Here ? RoadGold : Linked ? Jade : RoadIvory,Left+14*S,Top+18*S,nullptr,1.18f*S);
+    }
+    for (int I=0;I<PC.StoryLines.Num();++I)
+        DrawText(PC.StoryLines[I],I==0 ? RoadGold : I==1 ? Jade : RoadIvory,X+36*S,Y+(316+38*I)*S,nullptr,(I==0 ? 1.32f : 1.1f)*S);
 }

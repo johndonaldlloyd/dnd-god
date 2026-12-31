@@ -57,6 +57,13 @@ void ACrossingController::SelectControl(int32 Code)
         return;
     }
     bEditingName=false;
+    if ((Code==31 || Code==32) && Setup.Screen==Page::Appearance)
+    {
+        int& Part=Code==31 ? Setup.Jaw : Setup.Hair;
+        Part=(Part+1)%4;
+        Setup.Personalized=true;
+        return;
+    }
     if (Code==PreviousStep) Setup.Back();
     else if (Code==PrevSlot || Code==NextSlot)
     {
@@ -82,7 +89,7 @@ void ACrossingController::SelectControl(int32 Code)
                 return;
             }
             bWaiting=true;
-            Launch(-1,{Setup.Region,Setup.Line,Setup.Background,Setup.Role,Setup.Dye,Setup.Risk},
+            Launch(-1,{Setup.Region,Setup.Line,Setup.Background,Setup.Role,Setup.Dye,Setup.Risk,Setup.Jaw,Setup.Hair},
                 UTF8_TO_TCHAR(Setup.Name.c_str()));
         }
         else Setup.Forward();
@@ -130,6 +137,8 @@ void ACrossingController::CreatorInput()
         else if (Press(EKeys::Right) || Press(EKeys::Gamepad_DPad_Right)) SelectControl(NextSlot);
     }
     else if (Setup.Screen>=Expedition::Page::Ancestry && Press(EKeys::F2)) SelectControl(EditName);
+    else if (Setup.Screen==Expedition::Page::Appearance && Press(EKeys::J)) SelectControl(31);
+    else if (Setup.Screen==Expedition::Page::Appearance && Press(EKeys::H)) SelectControl(32);
     else if (Setup.Count())
     {
         int Delta=0;
@@ -280,7 +289,10 @@ void ACrossingHUD::DrawCreator(ACrossingController& PC)
         {
             const FLinearColor Tints[]={Sea,Gold,FLinearColor(.5f,.02f,.02f),Ivory};
             Box(937,443,281,8,Tints[D.Dye]);
-            B=TEXT("Banner color"); C=TEXT("F2   Edit name");
+            const TCHAR* Shades[]={TEXT("Black"),TEXT("Chestnut"),TEXT("Silver"),TEXT("Ash")};
+            Button(31,918,470,151,FString::Printf(TEXT("J  Jaw %d"),D.Jaw+1));
+            Button(32,1075,470,163,FString::Printf(TEXT("H  %s"),Shades[D.Hair]));
+            C=TEXT("Field model colors and fit");
         }
         else
         {
