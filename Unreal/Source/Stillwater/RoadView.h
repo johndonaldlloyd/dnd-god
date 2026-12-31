@@ -23,6 +23,14 @@ namespace Expedition
                 if (J.Can(I)) Label+="   -"+to_string(M.Cost(Position,I));
                 Nodes.push_back(Label);
             }
+            const auto& War=R.RegionWar();
+            if (War.Active())
+            {
+                for (int I=0;I<9;++I)
+                    Nodes[I]=std::string(1,char('A'+War.Owner[I]))+to_string(War.Guard[I])+"   "+M.Sites[I].Name;
+                Lines=War.Describe(M);
+                return;
+            }
             const auto& Here=M.Sites[Position];
             Lines.push_back(R.Player().Name+"    /    "+Here.Name+"    /    "+to_string(J.Watches)+" watches left");
             Lines.push_back(std::string(M.Banner(Here.Faction))+"   /   "+Atlas::Landscape(Here.Ground)+
@@ -55,7 +63,8 @@ namespace Expedition
                 Lines.push_back("Day "+to_string(W.CompletedDay())+"    /    Camp food "+to_string(W.Status(1).Store.Food)+
                     "    /    Treasury "+to_string(W.Status(1).Store.Treasury)+"    /    Raids "+to_string(W.Metrics().Raids));
                 R.Return().Describe(Lines,W);
-                if (R.Return().Spoke) Lines.push_back(R.Return().Task.Label(W));
+                if (Frontier::Ready(R.Return())) Lines.push_back("U   Leave camp for the border council (finish recruitment first)");
+                else if (R.Return().Spoke) Lines.push_back(R.Return().Task.Label(W));
             }
         }
     };

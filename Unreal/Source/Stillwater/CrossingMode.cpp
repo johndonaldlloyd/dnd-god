@@ -61,7 +61,7 @@ void ACrossingMode::OrderFrom(ACrossingController* Sender,int32 Version,int32 Ac
         if (Match.Assist(Sender->Ticket,Version)) Publish();
         return;
     }
-    if (Match.State().HasJourney() && ((Action>=20 && Action<=44) || (Action>=0 && Action<=10)))
+    if (Match.State().HasJourney() && ((Action>=20 && Action<=46) || (Action>=0 && Action<=10)))
     {
         auto Next=Match;
         const bool Accepted=Action>=20 ? Next.Travel(Sender->Ticket,Version,Action-20) :
@@ -232,8 +232,8 @@ void ACrossingController::PlayerTick(float DeltaTime)
         if (bMayHelp && WasInputKeyJustPressed(EKeys::Y)) SendOrder(VersionSeen,45);
         if (!bCanTravel) return;
         const FKey Choices[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,
-            EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Q,EKeys::G,EKeys::T,EKeys::F,EKeys::L,EKeys::R,EKeys::H,EKeys::N,EKeys::P,EKeys::Z,EKeys::X,EKeys::V,EKeys::M,EKeys::A,EKeys::E,EKeys::D,EKeys::F5};
-        for (int32 I=0;I<26;++I)
+            EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Q,EKeys::G,EKeys::T,EKeys::F,EKeys::L,EKeys::R,EKeys::H,EKeys::N,EKeys::P,EKeys::Z,EKeys::X,EKeys::V,EKeys::M,EKeys::A,EKeys::E,EKeys::D,EKeys::F5,EKeys::U};
+        for (int32 I=0;I<27;++I)
             if (WasInputKeyJustPressed(Choices[I])) { SendOrder(VersionSeen,I==25 ? 11 : 20+I); return; }
         return;
     }

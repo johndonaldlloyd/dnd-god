@@ -1,6 +1,6 @@
 #pragma once
 #include "Origin.h"
-#include "Homecoming.h"
+#include "Frontier.h"
 #include <iomanip>
 #include <sstream>
 #include <vector>
@@ -15,6 +15,7 @@ namespace Expedition
         Crossing Fight;
         Journey Story;
         Homecoming Camp;
+        Frontier Border;
         bool WithRoad=false;
         StillwaterPeople::BackgroundWorld Valley;
         std::vector<Intent> History;
@@ -42,6 +43,7 @@ namespace Expedition
             WithRoad=NewRoad;
             Story=Journey{};
             Camp=Homecoming{};
+            Border=Frontier{};
             if (WithRoad) Story.Map.Generate(Random,WorldId);
             Region=WorldId;
             Difficulty=RiskLevel;
@@ -79,11 +81,18 @@ namespace Expedition
         const Journey& Road() const { return Story; }
         bool HasJourney() const { return WithRoad; }
         bool InCombat() const { return !WithRoad || Story.Step==Phase::Battle; }
+        const Frontier& RegionWar() const { return Border; }
         const Homecoming& Return() const { return Camp; }
         bool Explore(int Choice)
         {
             if (WithRoad && Story.Finished())
             {
+                if (Choice==26 || Border.Active())
+                {
+                    if (!Border.Act(Choice,Story.Map,Camp,Valley)) return false;
+                    while (Valley.CompletedDay()<Border.Day) Dawn();
+                    return true;
+                }
                 if (Camp.Orders.size()>=128 || !Camp.Act(Choice,Valley)) return false;
                 if (Choice==23 || Choice==25)
                 {
@@ -100,7 +109,7 @@ namespace Expedition
         const Crossing& Board() const { return Fight; }
         const Hero& Player() const { return Lead; }
         const StillwaterPeople::BackgroundWorld& World() const { return Valley; }
-        int Revision() const { return static_cast<int>(History.size()+Story.Route.size()+Camp.Orders.size()); }
+        int Revision() const { return static_cast<int>(History.size()+Story.Route.size()+Camp.Orders.size()+Border.Orders.size()); }
         bool Apply(Intent I)
         {
             if (!InCombat() || Valley.CompletedDay()!=2 || History.size()>=4096 || I.Target<0 || I.Target>2 ||
@@ -123,7 +132,7 @@ namespace Expedition
             std::ostringstream Out;
             if (WithRoad)
             {
-                Out<<(Camp.Orders.empty() ? "SW3 " : "SW4 ")<<Region<<' '<<Difficulty<<' '<<Story.Route.size()<<' ';
+                Out<<(Border.Active() ? "SW5 " : Camp.Orders.empty() ? "SW3 " : "SW4 ")<<Region<<' '<<Difficulty<<' '<<Story.Route.size()<<' ';
                 for (int Entry:Story.Route) Out<<Entry<<' ';
             }
             else if (Region) Out<<"SW2 "<<Region<<' '<<Difficulty<<' ';
@@ -135,6 +144,12 @@ namespace Expedition
             {
                 Out<<Camp.Orders.size();
                 for (int Choice:Camp.Orders) Out<<' '<<Choice;
+                Out<<'\n';
+            }
+            if (Border.Active())
+            {
+                Out<<Border.Orders.size();
+                for (int I:Border.Orders) Out<<' '<<I;
                 Out<<'\n';
             }
             const auto Body=Out.str();
@@ -153,7 +168,7 @@ namespace Expedition
             int Id=0,RiskLevel=1;
             if (!(In>>Version)) return false;
             std::vector<int> Route;
-            const bool Modern=Version=="SW3" || Version=="SW4";
+            const bool Modern=Version=="SW3" || Version=="SW4" || Version=="SW5";
             if (Modern)
             {
                 int Count;
@@ -179,12 +194,19 @@ namespace Expedition
                 int Cmd,Target;
                 if (!(In>>Cmd>>Target) || !Candidate.Apply({Move(Cmd),Target})) return false;
             }
-            if (Version=="SW4")
+            if (Version=="SW4" || Version=="SW5")
             {
                 int Count,Choice;
                 if (!Candidate.Story.Finished() || !(In>>Count) || Count<1 || Count>128) return false;
                 for (int I=0;I<Count;++I)
                     if (!(In>>Choice) || !Candidate.Explore(Choice)) return false;
+            }
+            if (Version=="SW5")
+            {
+                int Count,Key;
+                if (!(In>>Count) || Count<1 || Count>2048) return false;
+                for(int I=0;I<Count;++I)
+                    if (!(In>>Key) || (!I && Key!=26) || !Candidate.Explore(Key)) return false;
             }
             if (Candidate.Save()!=Data) return false;
             *this=std::move(Candidate);
