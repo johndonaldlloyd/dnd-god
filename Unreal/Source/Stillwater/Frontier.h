@@ -1,5 +1,5 @@
 #pragma once
-#include "Companions.h"
+#include "Vault.h"
 
 namespace Expedition
 {
@@ -9,6 +9,7 @@ namespace Expedition
         std::array<int,9> Owner{},Guard{};
         std::array<int,3> Supply{{4,4,4}};
         Companions Party;
+        Vault Dungeon;
         int Day=0,Truce=0,Changes=0,Last=-1;
         bool Active() const { return !Orders.empty(); }
         static bool Ready(const Homecoming& Camp)
@@ -60,13 +61,22 @@ namespace Expedition
             Party.Night(Truce>0,Fortified,Changes-Previous);
             if (Truce) --Truce;
         }
-        bool Act(int Key,const Atlas& Map,const Homecoming& Camp,StillwaterPeople::BackgroundWorld& W)
+        bool Act(int Key,const Atlas& Map,const Homecoming& Camp,StillwaterPeople::BackgroundWorld& W,std::uint32_t Seed,int Risk)
         {
-            if (Orders.size()>=2048) return false;
+            if (Dungeon.Dead || Orders.size()>=2048) return false;
             if (!Active())
             {
                 if (Key!=26 || !Ready(Camp)) return false;
                 Begin(Map,W);
+            }
+            else if (Dungeon.Inside)
+            {
+                if (!Dungeon.Act(Key,Party,Supply[0])) return false;
+                Advance(Map,false);
+            }
+            else if (Key==5)
+            {
+                Dungeon.Open(Seed,Risk);
             }
             else if (Key==3 || Key==4)
             {
@@ -101,11 +111,14 @@ namespace Expedition
         std::vector<std::string> Describe(const Atlas& Map) const
         {
             using std::to_string;
+            if (Dungeon.Dead) return {"You fell in the vault. Your journey ends here.", "Last d20 "+to_string(Dungeon.Roll)+"   /   HP 0"};
+            if (Dungeon.Inside) return Dungeon.Display(Party,Supply[0]);
             return {"Border council   /   Day "+to_string(Day)+"   /   Supplies "+to_string(Supply[0])+"   /   Truce "+to_string(Truce),
                 std::string("A  ")+Map.Banner(0)+"     B  "+Map.Banner(1)+"     C  "+Map.Banner(2)+"     Number = guard",
                 !Party.Voice.empty() ? Party.Voice : Last<0 ? "No flags changed at last light." : Map.Sites[Last].Name+" fell to the "+Map.Banner(Owner[Last])+".",
                 "1   Wait     2   Fortify (-"+to_string(Party.Finch.Advisor()?1:2)+")     3   Truce (-"+to_string(Party.Miri.Advisor()?4:6)+")",
-                "4   "+Party.Miri.Card(), "5   "+Party.Finch.Card()+"    Bond "+to_string(Party.Bond)};
+                "4   "+Party.Miri.Card(), "5   "+Party.Finch.Card()+"    Bond "+to_string(Party.Bond),
+                "6   Enter vault    /    Cleared "+to_string(Dungeon.Wins)+"    Retreated "+to_string(Dungeon.Escapes)};
         }
     };
 }

@@ -47,4 +47,29 @@ int main()
     Solo.Night(false,true,0);
     Solo.Night(false,true,1);
     assert(Solo.Finch.Fulfilled && Solo.Finch.Loyal() && !Solo.Miri.Fulfilled);
+    std::set<int> Shapes;
+    for(int Seed=0;Seed<300;++Seed)
+    {
+        Vault V;
+        V.Open(Seed,1);
+        int Found=1;
+        for(int I=0;I<9;++I)
+        {
+            assert(Found&(1<<I));
+            Found|=V.Paths[I];
+            for(int J=0;J<9;++J) assert(bool(V.Paths[I]&(1<<J))==bool(V.Paths[J]&(1<<I)));
+        }
+        Shapes.insert(V.Paths[4]);
+    }
+    assert(Shapes.size()>3);
+    auto Delve=Begin();
+    assert(Delve.Explore(5) && !Delve.Explore(8));
+    for(int Goal:{1,2})
+    {
+        assert(Delve.Explore(Goal));
+        if(Delve.RegionWar().Dungeon.Pending()) assert(Delve.Explore(10));
+    }
+    assert(Again.Load(Delve.Save()) && RoadView(Again).Nodes==RoadView(Delve).Nodes);
+    assert(Delve.Explore(11) && !Delve.RegionWar().Dungeon.Inside);
+    assert(Delve.Explore(5) && Delve.RegionWar().Dungeon.Depth==2);
 }
