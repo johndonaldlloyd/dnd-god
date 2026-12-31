@@ -1,5 +1,7 @@
 #include "VillageMode.h"
 #include "Settlement.h"
+#include "VillageProps.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Route.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -16,6 +18,18 @@
 
 namespace
 {
+    void ReadVillageProps(VillageProps::Catalog& Props)
+    {
+        const FString Path=FPaths::ProjectSavedDir()/TEXT("VillageProps-v1.txt");
+        const int64 Size=IFileManager::Get().FileSize(*Path);
+        if (Size<0) return;
+        TArray<uint8> Bytes;
+        if (Size==0 || Size>VillageProps::Catalog::MaxBytes ||
+            !FFileHelper::LoadFileToArray(Bytes,*Path) || Bytes.Num()!=Size ||
+            !Props.Load(std::string(reinterpret_cast<const char*>(Bytes.GetData()),Bytes.Num())))
+            UE_LOG(LogTemp,Warning,TEXT("Invalid VillageProps-v1.txt. Using default village shapes."));
+    }
+
     struct FValleyFiles
     {
         static FString Path(int Index)
@@ -68,6 +82,8 @@ AVillageMode::AVillageMode()
     DefaultPawnClass = ADefaultPawn::StaticClass();
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Block(TEXT("/Engine/BasicShapes/Cube.Cube"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Ball(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Drum(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    Cylinder = Drum.Object;
     Cube = Block.Object;
     Sphere = Ball.Object;
 }
@@ -128,15 +144,51 @@ void AVillageMode::StartPlay()
         if (auto* PC=Scene->GetFirstPlayerController()) PC->ClientMessage(ValleyWarning(Saves.State()));
     Ready=true;
     if (!Saves.Writable()) return;
+
+    VillageProps::Catalog Props;
+    ReadVillageProps(Props);
+    // Keep the original actor as the collision and visibility authority.
+    // Each decorative component inherits the actor's scale and movement.
+    auto Decorate=[this,&Props](AActor* Base,const char* Recipe) -> AActor*
+    {
+        const auto* Parts=Props.Find(Recipe);
+        if (!Base || !Parts) return Base;
+        for (const auto& Part:*Parts)
+            if (Part.Mesh=="cylinder" && !Cylinder) return Base;
+
+        auto* Root=Base->GetRootComponent();
+        for (const auto& Part:*Parts)
+        {
+            auto* Detail=NewObject<UStaticMeshComponent>(Base);
+            Detail->SetupAttachment(Root);
+            Detail->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Detail->SetCanEverAffectNavigation(false);
+            Detail->SetStaticMesh(Part.Mesh=="cube" ? Cube.Get() :
+                Part.Mesh=="sphere" ? Sphere.Get() : Cylinder.Get());
+            Detail->SetRelativeLocation(FVector(Part.Center[0],Part.Center[1],Part.Center[2]));
+            Detail->SetRelativeScale3D(FVector(Part.Size[0],Part.Size[1],Part.Size[2])/100.);
+            Detail->RegisterComponent();
+            if (auto* Paint=Detail->CreateDynamicMaterialInstance(0))
+            {
+                const int RGB=Part.RGB;
+                Paint->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(
+                    FColor((RGB>>16)&255,(RGB>>8)&255,RGB&255)));
+            }
+        }
+        Root->SetVisibility(false,false);
+        return Base;
+    };
     for (const auto& Stop : Plan.Stops)
     {
         const double X=Stop.Center;
         Stalls.Add(TWeakObjectPtr<AActor>(Place(Cube,{X,-235,60},{240,100,120})));
-        Stalls.Add(TWeakObjectPtr<AActor>(Place(Cube,{X,-235,240},{260,130,18})));
+        Stalls.Add(TWeakObjectPtr<AActor>(Decorate(
+            Place(Cube,{X,-235,240},{260,130,18}),"village.canopy.v1")));
         for (double Offset : {-95.0,95.0})
             Stalls.Add(TWeakObjectPtr<AActor>(Place(Cube,{X+Offset,-265,170},{10,10,120})));
         for (int I=0;I<8;++I)
-            Stores.Add(TWeakObjectPtr<AActor>(Place(Cube,{X-145+42.0*I,255,20},{38,38,40})));
+            Stores.Add(TWeakObjectPtr<AActor>(Decorate(
+                Place(Cube,{X-145+42.0*I,255,20},{38,38,40}),"village.water.v1")));
     }
     // A raised sluice beside the upstream crates. Leave a break in the
     // street-facing wall until the player pays for the repair.
@@ -150,7 +202,7 @@ void AVillageMode::StartPlay()
     }
     Place(Cube,{X+100,255,290},{26,170,20});
     Patch=Place(Cube,{X,198,100},{80,12,60});
-    Gate=Place(Cube,{X+100,255,120},{14,100,100});
+    Gate=Decorate(Place(Cube,{X+100,255,120},{14,100,100}),"village.gate.v1");
     if (Gate.IsValid()) Gate->SetActorEnableCollision(false);
     RefreshWaterworks();
 }
