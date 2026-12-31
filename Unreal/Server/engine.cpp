@@ -19,7 +19,7 @@ bool applyKey(Host& h,int ticket,char key)
     return g.InCombat() ? h.Submit(ticket,g.Revision(),Move(pos)) : h.Travel(ticket,g.Revision(),int(pos));
 }
 
-void strings(const vector<string>& items)
+void strings(ostream& cout,const vector<string>& items)
 {
     cout<<'[';
     bool first=true;
@@ -38,7 +38,7 @@ void strings(const vector<string>& items)
     cout<<']';
 }
 
-int main()
+int transition(istream& cin,ostream& cout)
 {
     Host host;
     string mode,save;
@@ -78,9 +78,9 @@ int main()
     cout<<save.size()<<'\n'<<save<<R"({"legal":")"<<legal<<R"(","region":)"<<g.Realm()-1
         <<R"(,"hero":")"<<g.Player().Name<<R"(","day":)"<<g.World().CompletedDay()
         <<R"(,"help":)"<<int(host.Helping()!=0)<<R"(,"position":)"<<v.Position<<R"(,"nodes":)";
-    strings(v.Nodes);
+    strings(cout,v.Nodes);
     cout<<R"(,"lines":)";
-    strings(v.Lines);
+    strings(cout,v.Lines);
     if (g.InCombat())
     {
         const auto& b=g.Board();
@@ -98,4 +98,20 @@ int main()
         cout<<R"(","hp":[)"<<b.Units[0].Hp<<','<<b.Units[1].Hp<<','<<b.Units[2].Hp<<']';
     }
     cout<<'}';
+    return 0;
+}
+
+int main()
+{
+    size_t size;
+    while (cin>>size && cin.get()=='\n' && size<=4194304)
+    {
+        string frame(size,' ');
+        if (!cin.read(frame.data(),size)) return 1;
+        istringstream input(frame);
+        ostringstream output;
+        int status=transition(input,output);
+        const string payload=output.str();
+        cout<<status<<' '<<payload.size()<<'\n'<<payload<<flush;
+    }
 }

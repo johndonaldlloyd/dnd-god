@@ -49,6 +49,9 @@ def dispatch(db, body, cookie):
         if op=="logout":
             sql("DELETE FROM sessions WHERE token=?", digest(cookie))
             return {}, ""
+        if op=="watch":
+            world = field(body,"id","[a-f0-9]{24}")
+            return db.access(sql,world,actor)[2], None
         if op=="list":
             rows = sql("SELECT id,version,lead FROM worlds WHERE lead=? OR guest=? ORDER BY id",
                        actor, actor)
@@ -98,6 +101,55 @@ def app(location):
     db = Store(location)
     limit = asyncio.Semaphore(12)
 
+    listeners = {}
+
+    async def live(request):
+        if request.headers.get("Origin")!=f"{request.scheme}://{request.host}":
+            raise web.HTTPForbidden()
+        world = request.match_info["world"]
+        cookie = request.cookies.get("seat","")
+        async def revision():
+            async with limit:
+                value, _ = await asyncio.to_thread(dispatch, db, {"op":"watch","id":world}, cookie)
+                return value
+        try:
+            await revision()
+        except (PermissionError,ValueError):
+            raise web.HTTPForbidden()
+        ws = web.WebSocketResponse(heartbeat=20, max_msg_size=256)
+        await ws.prepare(request)
+        event = asyncio.Event()
+        listeners.setdefault(world,set()).add(event)
+        event.set()
+        async def notify():
+            seen = -1
+            try:
+                while not ws.closed:
+                    try:
+                        await asyncio.wait_for(event.wait(),30)
+                    except asyncio.TimeoutError:
+                        pass
+                    event.clear()
+                    value = await revision()
+                    if value!=seen:
+                        await ws.send_json({"version":value})
+                        seen = value
+            except (PermissionError,web.HTTPUnauthorized):
+                await ws.close(code=4003)
+            except Exception:
+                await ws.close(code=1011)
+        task = asyncio.create_task(notify())
+        try:
+            async for _ in ws:
+                await ws.close(code=1008)
+        finally:
+            task.cancel()
+            await asyncio.gather(task,return_exceptions=True)
+            listeners[world].remove(event)
+            if not listeners[world]:
+                del listeners[world]
+        return ws
+
     async def api(request):
         if request.headers.get("X-Stillwater")!="1" or request.content_type!="application/json":
             raise web.HTTPForbidden()
@@ -113,6 +165,10 @@ def app(location):
             raise web.HTTPConflict()
         except ValueError:
             raise web.HTTPBadRequest()
+        if body["op"] in ("join","move"):
+            world = value.get("id",body.get("id"))
+            for event in listeners.get(world,()):
+                event.set()
         response = web.json_response(value, headers={"Cache-Control":"no-store"})
         if cookie:
             response.set_cookie("seat",cookie,httponly=True,samesite="Strict",max_age=86400,
@@ -130,6 +186,7 @@ def app(location):
         await asyncio.to_thread(db.close)
 
     service.on_cleanup.append(cleanup)
+    service.router.add_get("/live/{world}",live)
     service.router.add_post("/api",api)
     for path in FILES:
         service.router.add_get(path,static)
