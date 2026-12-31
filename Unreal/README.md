@@ -23,3 +23,16 @@ On Linux with a C++17 compiler run `sh Unreal/test-local.sh` from the repository
 Close the editor. With the prerequisites above installed, double-click BuildCheck.cmd from an extracted checkout. No generated solution is required. For automation run `Unreal\BuildCheck.cmd --no-pause` from cmd.exe at the repo root. Exit 0 requires both a successful build and the editor module DLL. The latest output replaces Saved/BuildCheck.log locally. Review paths before sharing logs.
 
 This compiles the project editor target against an installed engine. It does not rebuild Epic's engine from source, run standalone tests, launch a viewport or validate replication. After PASS use StartEditor.cmd and follow the playtest above.
+
+## Waterworks playtest
+
+Use one standalone editor player with the game viewport focused. The blockout uses the first town (Headwater) and second (Reedbank). Fly between the houses near ground level. Press I for a local report. Water crates and a market stall are temporary shapes. Markets close below three units.
+
+- N advances one day anywhere. Each town consumes two water. The damaged channel supplies three total, restored supplies four. Excess beyond eight spills.
+- F at Headwater switches between keeping all flow upstream and sending two units per day downstream.
+- R at Headwater spends two upstream water to repair the leak. H loads two units there or delivers them at Reedbank. Moving around costs no time.
+- From fresh saves press N three times. Inspect Reedbank for a closed market and one shortage day. Return upstream, press F, R, H. Deliver with H downstream. Repeat the haul once. Advance a day and verify Reedbank trades again. Restart Play and check both reserves. Compare with sharing on day zero without repairing.
+
+One writer only. Saved/Valley-0.txt and Valley-1.txt rotate on accepted orders. Shut down play and move both files together to a backup folder to start fresh. A corrupt slot falls back to its valid sibling. If both existing files fail validation, writes stop. This first journal supports 50,000 actions, uses an accidental-corruption check and trusts the local user. It stores the valley only. Browser saves are untouched. No multiplayer, network authority, real art, persistent NPC integration or offline time progression yet.
+
+Tested with sh Unreal/test-local.sh and node --test. Editor compilation, input, visual transitions and save rotation on Windows remain unverified.
