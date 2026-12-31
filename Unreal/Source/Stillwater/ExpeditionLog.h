@@ -57,7 +57,15 @@ namespace Expedition
             Lead=Choice;
             Seed=Random;
             History.clear();
-            Valley=StillwaterPeople::BackgroundWorld{};
+            Valley=StillwaterPeople::BackgroundWorld({{100,101,102},6,3,{"Scout","Warden"},true});
+            if (WithRoad)
+            {
+                auto* Cast=Valley.Commands();
+                Cast->Add(1,3,{2,true,false});
+                Cast->Name(1,"Miri");
+                Cast->Add(2,2,{2,true,false});
+                Cast->Name(2,"Finch");
+            }
             Valley.Enable(StillwaterPeople::Layer::Events);
             Valley.SetNeeds(1,{});
             Valley.SetNeeds(2,{0,1,0});

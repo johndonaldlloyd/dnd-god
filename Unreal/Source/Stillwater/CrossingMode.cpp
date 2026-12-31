@@ -55,7 +55,7 @@ void ACrossingMode::Logout(AController* Exiting)
 void ACrossingMode::OrderFrom(ACrossingController* Sender,int32 Version,int32 Action)
 {
     if (!bReady || !Sender || !Sender->Ticket || Version!=Match.State().Revision()) return;
-    if (Match.State().HasJourney() && ((Action>=20 && Action<=35) || (Action>=0 && Action<=10)))
+    if (Match.State().HasJourney() && ((Action>=20 && Action<=41) || (Action>=0 && Action<=10)))
     {
         auto Next=Match;
         const bool Accepted=Action>=20 ? Next.Travel(Sender->Ticket,Version,Action-20) :
@@ -124,7 +124,15 @@ void ACrossingMode::Publish()
             if (auto* Walker=Cast<AFieldWalker>(PC->GetPawn()))
             {
                 auto Look=Expedition::Figure::From(Run.Player());
-                if (!Match.IsLead(PC->Ticket)) Look={0,6,3,2};
+                if (!Match.IsLead(PC->Ticket))
+                {
+                    Look={0,6,3,2};
+                    if (Run.HasJourney())
+                    {
+                        const auto& Recruit=Run.World().People().Get(1);
+                        if (Recruit.CombatDuty) Look={0,6,1,Recruit.Loadout.Gear=="bow" ? 1 : 0};
+                    }
+                }
                 Walker->Dress(Look.Code());
             }
             PC->ReceiveBoard(Run.Revision(),Layout,FString::Printf(
@@ -165,9 +173,9 @@ void ACrossingController::PlayerTick(float DeltaTime)
     {
         if (!bCanTravel) return;
         const FKey Choices[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,
-            EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Q,EKeys::G,EKeys::T,EKeys::F,EKeys::L,EKeys::R,EKeys::H,EKeys::F5};
-        for (int32 I=0;I<17;++I)
-            if (WasInputKeyJustPressed(Choices[I])) { SendOrder(VersionSeen,I==16 ? 11 : 20+I); return; }
+            EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Q,EKeys::G,EKeys::T,EKeys::F,EKeys::L,EKeys::R,EKeys::H,EKeys::N,EKeys::P,EKeys::Z,EKeys::X,EKeys::V,EKeys::M,EKeys::F5};
+        for (int32 I=0;I<23;++I)
+            if (WasInputKeyJustPressed(Choices[I])) { SendOrder(VersionSeen,I==22 ? 11 : 20+I); return; }
         return;
     }
     const FKey Keys[]={EKeys::Left,EKeys::Right,EKeys::Up,EKeys::Down,EKeys::SpaceBar,
