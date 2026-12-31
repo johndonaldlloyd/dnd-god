@@ -55,7 +55,7 @@ void ACrossingMode::Logout(AController* Exiting)
 void ACrossingMode::OrderFrom(ACrossingController* Sender,int32 Version,int32 Action)
 {
     if (!bReady || !Sender || !Sender->Ticket || Version!=Match.State().Revision()) return;
-    if (Match.State().HasJourney() && ((Action>=20 && Action<=33) || (Action>=0 && Action<=10)))
+    if (Match.State().HasJourney() && ((Action>=20 && Action<=35) || (Action>=0 && Action<=10)))
     {
         auto Next=Match;
         const bool Accepted=Action>=20 ? Next.Travel(Sender->Ticket,Version,Action-20) :
@@ -165,9 +165,9 @@ void ACrossingController::PlayerTick(float DeltaTime)
     {
         if (!bCanTravel) return;
         const FKey Choices[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,
-            EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Q,EKeys::G,EKeys::T,EKeys::F,EKeys::L,EKeys::F5};
-        for (int32 I=0;I<15;++I)
-            if (WasInputKeyJustPressed(Choices[I])) { SendOrder(VersionSeen,I==14 ? 11 : 20+I); return; }
+            EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Q,EKeys::G,EKeys::T,EKeys::F,EKeys::L,EKeys::R,EKeys::H,EKeys::F5};
+        for (int32 I=0;I<17;++I)
+            if (WasInputKeyJustPressed(Choices[I])) { SendOrder(VersionSeen,I==16 ? 11 : 20+I); return; }
         return;
     }
     const FKey Keys[]={EKeys::Left,EKeys::Right,EKeys::Up,EKeys::Down,EKeys::SpaceBar,
@@ -233,5 +233,5 @@ void ACrossingHUD::DrawJourney(const ACrossingController& PC)
         DrawText(PC.Locations[I],Here ? RoadGold : Linked ? Jade : RoadIvory,Left+14*S,Top+18*S,nullptr,1.18f*S);
     }
     for (int I=0;I<PC.StoryLines.Num();++I)
-        DrawText(PC.StoryLines[I],I==0 ? RoadGold : I==1 ? Jade : RoadIvory,X+36*S,Y+(316+38*I)*S,nullptr,(I==0 ? 1.32f : 1.1f)*S);
+        DrawText(PC.StoryLines[I],I==0 ? RoadGold : I==1 ? Jade : RoadIvory,X+36*S,Y+(310+33*I)*S,nullptr,(I==0 ? 1.32f : 1.1f)*S);
 }
