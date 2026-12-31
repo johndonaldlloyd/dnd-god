@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stillwater • Story studio</title>
+<link rel="stylesheet" href="style.css">
+<header><strong>✧　STILLWATER</strong><button id="studio">Story studio</button></header>
+<main>
+<svg viewBox="0 0 880 230" role="img" aria-label="A ferry beneath a rising moon">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#122538"/><stop offset="1" stop-color="#bc7661"/></linearGradient>
+<linearGradient id="water" x2="0" y2="1"><stop stop-color="#446076"/><stop offset="1" stop-color="#101e2b"/></linearGradient>
+</defs>
+<path fill="url(#sky)" d="M0 0H880V230H0Z"/>
+<circle cx="600" cy="117" r="72" fill="#ffdda2"/>
+<path fill="#58465a" d="M0 68L130 121 281 66 389 124 437 95 535 143 700 141 816 64 880 85V180H0"/>
+<path fill="#203243" d="M0 37L92 109 142 94 345 153 640 155 757 116 780 120 880 44V180H0"/>
+<path fill="url(#water)" d="M0 154H880V230H0Z"/>
+<g stroke="#ffdaa1"><path d="M548 158h112m-94 6h67m-82 6h82m-48 7h59m-76 8h41m-21 10h34m-52 13h28m-3 14h15"/>
+<path d="M130 31h2m112 9h2m103-20h1m139 45h2m257-34h2M414 57h2M60 29h1"/></g>
+<path fill="#101e2b" d="M302 148l142 1-22 15h-101zM340 149v-25h60v25zm30-25V61l-52 58h52zm6-45v40h36zM0 165h194v8h-16v28h-8v-28H0zm148 0v-54h4v54z"/>
+<path stroke="#ffc170" stroke-width="8" stroke-dasharray="8 6" d="M349 136h47M150 113v9"/>
+</svg>
+<article>
+<small id="meta"></small><h1 id="heading" tabindex="-1"></h1>
+<p id="law"></p><p id="story"></p><div id="choices"></div>
+<details><summary>Journey log</summary><ol id="log"></ol></details>
+</article>
+<footer><button id="save">Save file</button><button id="load">Load file</button><button id="share">Export 00 prompt</button></footer>
+<input hidden type="file" id="file" accept=".json">
+<div role="status" id="status"></div>
+</main>
+<dialog id="editor">
+<form id="draft">
+<small>STORY STUDIO</small><h2>Build a crossing of your own</h2>
+<label>Adventure title<input id="title" required maxlength="100"></label>
+<label>One rule of this world<textarea id="rule" required></textarea></label>
+<label>Hero<input id="hero" required maxlength="40"></label>
+<label>Difficulty<select id="bonus"><option value="4">Gentle (+4)</option><option value="2">Standard (+2)</option><option value="0">Hard (+0)</option></select></label>
+<details><summary>Edit scenes and paths</summary>
+<p>Each destination is a scene number, starting at 0. Empty options end the story. For a check, include dc and fail. Use gain and need for earned paths.</p>
+<textarea id="source" rows="15" aria-label="Scenes JSON" spellcheck="false"></textarea></details>
+<div id="error" role="alert"></div>
+<button class="primary">Start new run</button>
+<button type="button" id="blank">Two-path template</button>
+<button type="button" id="reset">Original story</button>
+<button type="button" id="close">Cancel</button>
+</form>
+</dialog>
+<script src="engine.js"></script><script src="story.js"></script><script src="app.js"></script>
+</html>
