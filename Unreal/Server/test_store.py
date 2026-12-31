@@ -52,3 +52,17 @@ class NativeJourney(unittest.TestCase):
             self.assertIn(key,legal["legal"])
             save, view = simulate(prefix+key,save)
         self.assertIn("Day 7 completed Deliver three ore to rebuild the road",view["lines"])
+
+    def test_worker_reuse_and_replacement(self):
+        from engine import simulate, workers
+        command = "new 42 0 1 0 0 0 1 Sable"
+        expected = simulate(command)
+        worker = workers.get()
+        workers.put(worker)
+        simulate("new 17 1 2 2 0 0 1 Finn")
+        self.assertEqual(simulate(command), expected)
+        self.assertIs(workers.get(), worker)
+        worker.kill()
+        worker.wait()
+        workers.put(worker)
+        self.assertEqual(simulate(command), expected)

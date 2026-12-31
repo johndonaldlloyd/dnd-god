@@ -44,11 +44,21 @@ async def measure(location):
             print(size,"accounts",round(time.monotonic()-start,3),"s, p95",
                   round(samples[size*95//100]*1000),"ms including client queue",flush=True)
 
+        async def subscribe(i):
+            url = server.make_url("/live/"+worlds[i]["id"])
+            ws = await client.ws_connect(url, origin=str(url.origin()),
+                headers={"Cookie":"seat="+accounts[2*i+1]})
+            assert (await ws.receive_json(timeout=20))["version"]==1
+            return ws
+        sockets = await asyncio.gather(*(subscribe(i) for i in range(100)))
+
         async def advance(i):
             w = worlds[i]
             lead, guest = accounts[2*i:2*i+2]
             view = await call("read",lead,**w)
             await call("move",lead,**w,action=view["legal"][0],version=1,nonce=secrets.token_hex(16))
+            assert (await sockets[i].receive_json(timeout=30))["version"]==2
+            await sockets[i].close()
             assert (await call("read",guest,**w))["version"]==2
         start = time.monotonic()
         await asyncio.gather(*(advance(i) for i in range(100)))

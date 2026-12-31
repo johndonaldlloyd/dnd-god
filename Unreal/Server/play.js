@@ -14,6 +14,7 @@ async function api(op,data={}){
   return res.json();
 }
 function welcome(){
+  disconnect();
   state=null;
   nav.innerHTML="";
   main.innerHTML=`<small>Cooperative campaigns</small><h1>Beyond the crossing</h1>
@@ -22,6 +23,7 @@ function welcome(){
 }
 async function lobby(key){
   const {worlds}=await api("list");
+  disconnect();
   state=null;
   nav.innerHTML=button("logout","Sign out");
   const select=(label,items,selected=0)=>`<label>${label}<select>${items.map((s,i)=>
@@ -49,6 +51,7 @@ async function read(id,version=-1){
   const v=await api("read",{id,version});
   if(!v)return;
   state=v;
+  watch();
   document.body.className="r"+v.region;
   nav.innerHTML=button("home","Campaigns");
   const labels=v.tiles?{A:"Left",D:"Right",W:"Up",S:"Down",X:"Hit",G:"Guard",E:"End",U:"Open",T:"Disarm",K:"Smash",L:"Shade"}:{Y:"Assist"};
@@ -117,8 +120,38 @@ document.addEventListener("keydown",e=>{
   const k=e.key.toUpperCase();
   if(k.length===1&&state?.legal.includes(k))run("move:"+k);
 });
-setInterval(()=>{
-  if(!state||document.hidden||busy||refresh)return;
+let socket=null, retry=null, pending=false;
+function disconnect(){
+  clearTimeout(retry);
+  if(socket)socket.close();
+  socket=null;
+}
+function sync(){
+  if(!state||document.hidden)return;
+  if(busy||refresh){
+    if(!pending){
+      pending=true;
+      setTimeout(()=>{pending=false;sync();},100);
+    }
+    return;
+  }
   refresh=run("poll").finally(()=>{refresh=null;});
-},2000);
+}
+function watch(){
+  if(!state||socket)return;
+  const ws=new WebSocket(location.origin.replace(/^http/,"ws")+"/live/"+state.id);
+  socket=ws;
+  ws.onmessage=e=>{
+    if(socket===ws&&state&&JSON.parse(e.data).version>state.version)sync();
+  };
+  ws.onclose=()=>{
+    if(socket!==ws)return;
+    socket=null;
+    sync();
+    retry=setTimeout(watch,2500);
+  };
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){watch();sync();}});
+window.addEventListener("online",()=>{watch();sync();});
+setInterval(sync,60000);
 run("home");
