@@ -58,11 +58,16 @@ function preview(){
 function chapterPanel(v){
   const c=v.chapter;
   const choices=Object.entries(c.options).map(([k,label])=>button("move:"+k,escapeText(label))).join("");
-  return `<section class="episode"><small>The last fare · ${c.ending?"Epilogue":"River district"}</small>
+  return `<section class="episode"><div class="panorama ${c.place}" role="img" aria-label="${escapeText(c.title)}"><div></div></div><div class="prose"><small>The last fare · ${c.ending?"Epilogue":"River district"}</small>
   <h2>${escapeText(c.title)}</h2><p>${escapeText(c.text)}</p>
   ${c.log.length?`<blockquote>${escapeText(c.log.at(-1))}</blockquote>`:""}
-  <div class="actions">${choices}${button("tab:talk","Ask the DM")}</div>
+  ${companion(c)}<div class="actions">${choices}${button("tab:talk","Ask the DM")}</div>
   ${c.proof?"<p>◇ Signed manifest</p>":""}
   <details><summary>Travel journal</summary>${c.log.map(s=>`<p>${escapeText(s)}</p>`).join("")}</details>
-  </section>`;
+  </div></section>`;
+}
+function companion(c){
+  if(!c.bond)return "";
+  return `<article><small>Iona · Bond ${c.bond} · ${c.joined?"Ferryman in party":c.bond<0?"Estranged":"Listening"}</small>
+  <p>${c.ending?c.bond>0?"She keeps a place for you by the stove.":"The ferry house is closed.":c.bond<0?"She remembers the threat.":c.confided?"Safety line secured.":c.joined?"“Find the ledger before we go after him.”":"“Will you help me find my brother?”"}</p></article>`;
 }

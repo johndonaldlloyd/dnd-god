@@ -16,7 +16,7 @@ from store import Conflict, Store, digest
 
 ROOT = Path(__file__).resolve().parent
 FILES = {"/": ROOT/"index.html", "/story.js": ROOT/"story.js", "/play.js": ROOT/"play.js", "/play.css": ROOT/"play.css",
-         "/heroes.png": ROOT.parent/"Content/Creator/Heroes.png",
+         "/river.webp": ROOT/"river.webp", "/heroes.png": ROOT.parent/"Content/Creator/Heroes.png",
          "/worlds.jpg": ROOT.parent/"Content/Creator/Worlds.jpg"}
 
 

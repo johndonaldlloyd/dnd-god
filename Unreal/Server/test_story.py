@@ -50,3 +50,13 @@ class Adventure(unittest.TestCase):
         self.assertEqual(self.db.read(self.guest,self.world)["chapter"]["place"],"ferry")
         with self.assertRaises(Conflict):
             self.db.change(self.owner,self.world,0,"b","story_chapel")
+
+    def test_iona(self):
+        for key in ["ferry","listen","promise","bridge","signal"]:
+            c=self.step("story_"+key)
+        self.assertTrue(c["joined"])
+        self.assertGreater(c["bond"],2)
+        self.step("restore 1")
+        for key in ["pressure","bridge","unlock"]:
+            c=self.step("story_"+key)
+        self.assertEqual(c["bond"],-2)

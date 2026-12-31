@@ -138,7 +138,7 @@ function render(v){
     ${job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
     <div class="actions">${battle?button("tab:field","Return to battle"):orders||"No decisions available."}</div>
     ${local.history.slice(0,-1).map(h=>`<article>${h}</article>`).join("")}</section>
-    <section><small>Companions</small>${people}</section></div>
+    <section><small>Companions</small>${companion(v.chapter)}${people}</section></div>
     <div data-panel="pack" class="split"><section>${portrait(v.hero,v.chapter)}<small>Caravan supplies</small>
     <div class="stats"><div>Rations<b>${v.bag.rations}</b></div><div>Seals<b>${v.bag.seals||0}</b></div>
     <div>Ledger<b>${v.receipt?"Held":"Missing"}</b></div></div>

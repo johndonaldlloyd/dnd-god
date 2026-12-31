@@ -53,6 +53,17 @@ def options(c):
     moves={k:PLACES[k][0] for k in EXITS[place]}
     if place=="chapel" and not c.get("proof"):
         moves["search"]="Lift the stone · find the missing names"
+    if place=="ferry":
+        if not c.get("bond"):
+            moves.update(listen="Hear Iona’s story",pressure="Demand her key · lose Iona’s trust")
+        elif c["bond"]>0 and not c.get("joined"):
+            moves["promise"]="Promise to find her brother · recruit Iona"
+        if c.get("joined") and c.get("proof") and not c.get("confided"):
+            moves["confide"]="Show Iona her brother’s signature · earn loyalty"
+    if place=="bridge" and c.get("joined") and not c.get("proof"):
+        moves["signal"]="Trust Iona’s ferry signal · evacuate the bank"
+    if place=="bridge" and c.get("stolen"):
+        moves["unlock"]="Open the sluice · the ferry house will flood"
     if place=="bridge" and c.get("proof"):
         moves["testify"]="Read the names aloud · free the twelve"
     return moves
@@ -75,8 +86,29 @@ def advance(c,action):
     elif key=="search":
         c["proof"]=True
         line="You find the real manifest. The collector signed for all twelve fares last night."
+    elif key=="listen":
+        c["bond"]=2 if c["trait"]=="Patient" else 1
+        line="“I taught him to swim. Why do I keep thinking that ought to count for something?” Iona puts down the key."
+    elif key=="pressure":
+        c.update(bond=-1,stolen=True)
+        line="“Take it. But when the gate opens, remember whose house is downstream.” Iona bolts the door behind you."
+    elif key=="promise":
+        c.update(joined=True,bond=c["bond"]+1)
+        line="Iona shoulders a coil of rope. “Then we go together. You’ll need me on that bridge.”"
+    elif key=="confide":
+        c.update(confided=True,bond=c["bond"]+1)
+        line="“That flourish on the R. It’s his.” She ties a safety line to your belt. She will pull you back once if you fall."
+    elif key=="signal":
+        line="Two long whistles and one short. A boat pushes out through the reeds. Iona’s brother is at the oars. The collector slips away."
+        c.update(ending=line,bond=c["bond"]+1)
+    elif key=="unlock":
+        line="The sluice lifts. Twelve passengers escape. Downriver, the ferry house roof spins slowly in the foam."
+        c.update(ending=line,bond=-2)
     elif key=="testify":
         line="A voice answers each name. The collector drops his hook. Twelve soaked passengers cross in silence."
+        if c.get("joined"):
+            line+=" Iona and her brother are the last to leave."
+            c["bond"]+=1
         c["ending"]=line
     else:
         raise ValueError
