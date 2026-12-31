@@ -48,77 +48,91 @@ function pick(i){
   document.body.className="r"+i;
   main.querySelectorAll(".cards button").forEach((b,n)=>b.setAttribute("aria-pressed",String(i===n)));
 }
+let tab="field";
+const tabs=["field","talk","pack","party"];
+function showTab(next,scroll=true){
+  tab=next;
+  main.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==next);
+  main.querySelectorAll(".dock button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.op==="tab:"+next)));
+  if(scroll)window.scrollTo(0,0);
+}
+function commands(v){
+  if(v.tiles)return {A:"Left",D:"Right",W:"Up",S:"Down",X:"Strike",G:"Guard",E:"End turn",U:"Open gate",T:"Disarm",K:"Smash",L:"Shade"};
+  if(v.phase===1)return {Q:"Ask about convoy",G:"Show ledger",F:"Fight",T:"Pay 10",L:"Stand aside"};
+  if(v.panel===3)return {1:"Previous",2:"Next",3:"Equip / remove",4:"Rune",5:"Repair",6:"Sell",7:"Buy back",G:"Back"};
+  if(v.panel===1)return {1:"Hero",2:"Inventory",3:"Explore",4:"Social",5:"Notices",G:"Back"};
+  return {Y:"Assist"};
+}
+function render(v){
+  const local=v.nearby[0],job=v.bag.quest||v.offer,pass=v.passport;
+  const labels=commands(v);
+  const action=k=>button("move:"+k,`<kbd>${k}</kbd> ${labels[k]||""}`);
+  const moves=[...v.legal].map(action).join("")||(v.paired?"Waiting for the other seat.":"No further actions.");
+  const battle=v.tiles;
+  const tiles={".":"·","#":"Gate","!":"Wire",A:"Lead",B:"Ally",X:"Foe"};
+  const map=battle?[...battle].map(t=>tiles[t]):v.nodes;
+  const orders=v.choices.map(c=>button("move:"+c.key,c.label)).join("");
+  const report=v.civilians;
+  const role=v.seat?"Guest":v.paired?"Lead + guest":"Solo";
+  const title=battle?"The crossing":v.frontier?realms[v.region]:local.name;
+  const intro=v.phase===0?"Choose a lit destination":v.phase===1?"The captain awaits your answer":"Field map";
+  const people=v.council.map(a=>`<article><small>${a.name} · Bond ${a.bond}</small><p>${a.line}</p></article>`).join("");
+  main.innerHTML=`<div class="mast"><small>${realms[v.region]}　/　Day ${v.day}　/　Turn ${v.version}</small>
+    <h1>${title}</h1><div class="status">${v.hero} · ${role}　◇　${v.phase===0?v.watches+" watches":v.bag.rations+" rations"}</div></div>
+    <div class="dock" role="group" aria-label="Campaign panels">
+    ${tabs.map((t,i)=>button("tab:"+t,[battle?"Battle":"Map","Talk","Pack","Party"][i])).join("")}</div>
+    <div data-panel="field" class="split"><section>
+    ${battle?`<small>${["Lead","Ally","Foe"][v.turn]} acting · ${v.steps} steps</small>
+      <div class="stats">${v.hp.map((hp,i)=>`<div>${["Lead","Ally","Foe"][i]}<b>${hp} HP</b></div>`).join("")}</div>`:`<small>${intro}</small>`}
+    ${v.phase===0&&job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
+    <div class="map ${battle?"battle":""}">${map.map((n,i)=>{
+      const travel=v.phase===0&&v.legal.includes(String(i+1));
+      const text=v.phase===0?`<b>${i+1}</b>${v.towns[i]}${travel?`<i>−${v.costs[i]} watch${v.costs[i]>1?"es":""}</i>`:v.camp===i?"<i>Here</i>":""}`:n;
+      return travel?button("move:"+(i+1),text,"route"):`<span class="${battle?"unit"+(n==="·"?"Empty":n):v.position===i?"here":""}">${text}</span>`;
+    }).join("")}</div>
+    ${v.phase!==0?`<div class="actions">${moves}</div>`:button("tab:talk","Speak with "+local.resident+" →","primary")}
+    ${battle&&!v.paired?`<article><small>Ally orders · ${v.bag.stance||"advance"}</small><div class="row">${orders}</div></article>`:""}
+    </section><section id="journal"><small>Field notes</small></section></div>
+    <div data-panel="talk" class="split"><section><small>${local.trade} · Trust ${local.trust}</small>
+    <h2>${local.resident}</h2><p>“${v.greeting}”</p>
+    ${job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
+    <div class="actions">${battle?button("tab:field","Return to battle"):orders||"No decisions available."}</div>
+    ${local.history.slice(0,-1).map(h=>`<article>${h}</article>`).join("")}</section>
+    <section><small>Companions</small>${people}</section></div>
+    <div data-panel="pack" class="split"><section><small>Caravan supplies</small>
+    <div class="stats"><div>Rations<b>${v.bag.rations}</b></div><div>Seals<b>${v.bag.seals||0}</b></div>
+    <div>Ledger<b>${v.receipt?"Held":"Missing"}</b></div></div>
+    <article><small>Road passport</small><p>${pass.credits}/12 lessons · Survival +${pass.survival} ${pass.banner?"⚑ Pathfinder":""}</p></article></section>
+    <section><small>Equipment</small>
+    ${v.frontier?`<p>${v.coins} coins · ${v.ore} ore</p>`:""}
+    ${v.inventory.map((item,i)=>`<article class="${v.selected===i?"here":""}">${item}</article>`).join("")||"<p>No relics collected yet.</p>"}
+    ${v.panel===3?`<div class="actions">${moves}</div>`:v.panel===1&&v.legal.includes("2")?button("move:2","Open inventory"):"<p>Manage relics through the frontier menu.</p>"}
+    </section></div>
+    <div data-panel="party"><section><small>Party & checkpoints</small>
+    <p>${v.paired?`${v.visitor} · Visiting at level ${pass.level} ${v.seat?"(home "+v.home+")":""}`:"Solo expedition"}</p>
+    <p>World ${v.id.slice(0,6)} · Saved at turn ${v.version}</p>
+    ${v.paired?button("move:leave",v.seat?"Leave party":"Dismiss guest"):button("invite","Create invitation")}
+    <div id="code"></div>${v.seat?"":`<div class="row">${input("target","Earlier turn number")}${button("restore","Restore solo")}</div>`}</section>
+    <section><small>Nearby settlements</small>${v.nearby.map(r=>`<article>${r.name} · ${r.resident} · Trust ${r.trust}<br>${r.food} food · ${r.danger} threats · ${r.visits} visits</article>`).join("")}</section>
+    <section><small>Settlement watch</small><p>${report?"Day "+report.day+" · "+report.report:"Optional · Let towns forage, patrol and train every hour while away."}</p>
+    ${v.seat?"":button("move:clock",report?.running?"Pause watch":"Start watch")}
+    ${report?`<details><summary>Road reports · nearest first</summary>${report.towns.map(t=>`<p>${t.name} · ${t.food} food · ${t.danger} threats · ${t.trained} veterans</p>`).join("")}</details>`:""}</section></div>`;
+  const journal=document.getElementById("journal");
+  for(const line of [...v.lines.slice(v.phase===0?1:0),...(v.help?["Guest assistance ready."]:[])]){
+    const p=document.createElement("p");p.textContent=line;journal.append(p);
+  }
+  if(battle)journal.insertAdjacentHTML("beforeend",people);
+  showTab(tab,false);
+}
 async function read(id,version=-1){
   const v=await api("read",{id,version});
   if(!v)return;
+  if(!state||state.id!==id||v.phase!==state.phase){tab="field";window.scrollTo(0,0);}
   state=v;
   watch();
   document.body.className="r"+v.region;
   nav.innerHTML=button("home","Campaigns");
-  const labels=v.tiles?{A:"Left",D:"Right",W:"Up",S:"Down",X:"Hit",G:"Guard",E:"End",U:"Open",T:"Disarm",K:"Smash",L:"Shade"}:{Y:"Assist"};
-  const map=v.tiles?[...v.tiles].map(t=>({".":"·","#":"Gate","!":"Wire",A:"Lead",B:"Ally",X:"Foe"})[t]):v.nodes;
-  const action=k=>button("move:"+k,`<kbd>${k}</kbd> ${labels[k]||""}`);
-  main.innerHTML=`<small>Day ${v.day}　/　${v.hero}　/　${v.seat?"Guest":v.paired?"Lead + guest":"Solo"}　/　Turn ${v.version}</small>
-    <h1>${realms[v.region]}</h1><div class="split"><section>
-    ${v.tiles?`<h2>${["Lead","Ally","Foe"][v.turn]} · ${v.steps} steps</h2>HP　${v.hp.join(" / ")}`:"<small>Field map</small>"}
-    <div class="map ${v.tiles?"battle":""}">${map.map((n,i)=>!v.tiles&&v.legal.includes(String(i+1))?
-      button("move:"+(i+1),n):`<span class="${v.position===i?"here":""}">${n}</span>`).join("")}</div>
-    <div class="actions">${[...v.legal].map(action).join("")||(v.paired?"Waiting for your companion or end of journey.":"No further actions.")}</div></section>
-    <section id="journal"></section></div>
-    <details><summary>Party & checkpoints</summary><p>World ${id.slice(0,6)} · Saved at turn ${v.version}</p>
-    ${v.paired?button("move:leave",v.seat?"Leave party":"Dismiss guest"):button("invite","Create invitation")}
-    <div id="code"></div>${v.seat?"":`<div class="row">${input("target","Earlier turn number")}${button("restore","Restore solo")}</div>`}</details>`;
-  const journal=document.getElementById("journal");
-  for(const line of [...v.lines,...(v.help?["Guest assistance ready."]:[])]){
-    const p=document.createElement("p");p.textContent=line;journal.append(p);
-  }
-  const local=v.nearby[0];
-  const job=v.bag.quest||v.offer;
-  const dialogue=document.createElement("section");
-  dialogue.innerHTML=`<small>${local.resident} · ${local.trade} · Trust ${local.trust}</small>
-    <p>${v.greeting}</p>
-    ${job?`<p>${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}<div class="row">${v.choices.map(c=>button("move:"+c.key,c.label)).join("")}</div>`;
-  if(v.tiles){
-    dialogue.innerHTML=v.paired?"Ally controlled by guest":
-      `<small>Ally orders · ${v.bag.stance||"advance"}</small><div class="row">${v.choices.map(c=>button("move:"+c.key,c.label)).join("")}</div>`;
-  }
-  main.append(dialogue);
-  for(const adviser of v.council){
-    const p=document.createElement("p");
-    p.textContent=`${adviser.name} (${adviser.bond}) · ${adviser.line}`;
-    dialogue.append(p);
-  }
-  const road=document.createElement("details");
-  const title=document.createElement("summary");
-  title.textContent=local.name+" · Nearby settlements";
-  road.append(title);
-  for(const r of v.nearby){
-    const row=document.createElement("p");
-    row.textContent=`${r.name} · ${r.resident}, ${r.trade} · ${r.food} food · ${r.danger} threats · ${r.visits} visits · Trust ${r.trust} · ${r.history.join(" ")}`;
-    road.append(row);
-  }
-  main.append(road);
-  const c=v.civilians;
-  const watchPanel=document.createElement("section");
-  watchPanel.innerHTML=`<small>Settlement watch</small><p>${c?"Day "+c.day+" · "+c.report:"Optional · Let towns forage, patrol and train every hour while away."}</p>
-    ${v.seat?"":button("move:clock",c?.running?"Pause watch":"Start watch")}`;
-  if(c){
-    const towns=document.createElement("details");
-    towns.innerHTML="<summary>Road reports · nearest first</summary>";
-    for(const town of c.towns){
-      const row=document.createElement("p");
-      row.textContent=`${town.name} · ${town.food} food · ${town.danger} threats · ${town.trained} veterans`;
-      towns.append(row);
-    }
-    watchPanel.append(towns);
-  }
-  main.append(watchPanel);
-  const pass=v.passport;
-  const perks=document.createElement("p");
-  perks.textContent=(v.paired?`${v.visitor} · Visiting at level ${pass.level} ${v.seat?"(home "+v.home+")":""} · `:"")+
-    `Passport · ${pass.credits}/12 lessons ${pass.banner?"⚑ Pathfinder":""} · Survival +${pass.survival}`;
-  journal.append(perks);
-  if(v.tiles)journal.textContent+=" Lead and ally face the foe. Use the action keys to move or strike.";
+  render(v);
 }
 async function run(op){
   if(busy&&!refresh)return;
@@ -133,6 +147,7 @@ async function run(op){
   if(op!=="poll")note("");
   const [cmd,arg]=op.split(":");
   try{
+    if(cmd==="tab")showTab(arg);
     if(cmd==="home")await lobby();
     if(cmd==="register")await lobby((await api(cmd)).key);
     if(cmd==="login"){await api(cmd,{key:value("key")});await lobby();}
@@ -165,7 +180,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(b)ru
 document.addEventListener("keydown",e=>{
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target.matches("input,select"))return;
   const k=e.key.toUpperCase();
-  if(k.length===1&&state?.legal.includes(k))run("move:"+k);
+  if((tab==="field"||tab==="pack"&&state?.panel===3)&&k.length===1&&state?.legal.includes(k))run("move:"+k);
 });
 let socket=null, retry=null, pending=false;
 function disconnect(){

@@ -33,3 +33,41 @@ kbd{color:var(--gold);font-size:16px}
 footer{position:fixed;bottom:0;left:0;right:0;background:#142824;text-align:center;padding:10px;font-size:16px}
 footer:empty{display:none}
 @media(max-width:740px){.split,.cards{grid-template-columns:1fr}.cards button{padding:0}.art{float:left;width:30%;margin:0 12px 0 0;aspect-ratio:1.15;background-size:170% 300%}strong{font-size:20px}header{padding:12px 0}main{padding-top:18px}.split{gap:0}section{margin:8px 0}.map>*{min-height:55px}}
+[hidden]{display:none!important}
+.mast{background:linear-gradient(90deg,#091413ef,#09141330),url(/worlds.jpg) center top/100% auto;border:1px solid #ae9661;padding:clamp(16px,3vw,36px);isolation:isolate;position:relative;overflow:hidden}
+.mast:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#061110e8,#09141330),url(/worlds.jpg) center top/100% auto}
+.r1 .mast:before{background-position:center}
+.r2 .mast:before{background-position:center bottom}
+.mast h1{margin:6px 0;text-shadow:0 2px 8px #000}
+.status{font-size:16px;color:#ffedcc}
+.dock,.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.dock{position:sticky;top:0;z-index:2;background:#091413;padding:8px 0}
+.dock button{padding:10px 2px}
+.dock button[aria-pressed=true]{color:#ffe2ad;box-shadow:inset 0 -3px var(--gold)}
+.stats{grid-template-columns:repeat(3,1fr);text-align:center;margin:16px 0;font-size:15px}
+.stats b,.route i,.map i{display:block;color:var(--gold);font-style:normal}
+.stats b{font-size:20px;margin-top:4px}
+article,.objective{padding:12px 4px;border-top:1px solid #816f4b80;margin-top:14px}
+article p,#journal p,section>p{margin:9px 0}
+.objective{color:#f5d299;font-size:16px}
+.route{background:#22483f;border-color:#dabb7a}
+.map b{font-size:12px;color:#eec584}
+.map i{font-size:13px}
+.map .here{background:#513b23;border-color:#d8ac68}
+.unitLead,.unitAlly{background:#20584c;color:#c9fff3}
+.unitFoe{background:#6e2e25;color:#ffddd1}
+.unitGate,.unitWire{background:#463b30}
+.actions,.row{margin-top:12px}
+section{min-width:0}
+@media(max-width:740px){
+ .mast{padding:13px}.mast h1{font-size:36px}
+ .map>*{min-height:74px;font-size:14px}
+ .battle>*{min-height:52px}
+ .actions{gap:6px}.actions button{flex:1 0 auto}
+ .dock{padding:6px 0}
+ .split section{margin:4px 0}
+ .row input{min-width:0;flex-basis:100%}
+ .map .route{padding:5px 1px}
+ header{padding:8px 0}
+ header b{letter-spacing:1px}
+}
