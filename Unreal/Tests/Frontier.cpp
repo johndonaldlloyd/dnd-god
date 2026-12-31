@@ -95,4 +95,51 @@ int main()
     for(int I=0;I<12;++I) Bench.Salvage(1,true);
     for(int I:{6,6,7,7,7}) assert(Bench.Act(I));
     assert(!Bench.Act(6) && !Bench.Act(7));
+    Director DM;
+    SceneFacts Scene;
+    assert(DM.Select(Scene,{Beat::Victory,Beat::Loss,Beat(700)})==Beat::Still);
+    Scene.Miri=Scene.Rest=true;
+    DM.Resolve(Scene);
+    assert(DM.Last==Beat::SistersRoad);
+    Scene.Lethal=true;
+    assert(DM.Select(Scene,{Beat::Peace})==Beat::Warning);
+    Scene.Dead=true;
+    assert(DM.Select(Scene,{Beat::Victory})==Beat::Loss);
+    bool Fallen=false,Won=false;
+    for (int Seed=0;Seed<500 && !(Fallen && Won);++Seed)
+    {
+        auto R=Begin(Seed);
+        assert(R.Explore(3) && R.Explore(4) && R.Explore(5));
+        const auto& D=R.RegionWar().Dungeon;
+        std::vector<int> Path;
+        for (int At=8;At>0;)
+        {
+            Path.push_back(At);
+            int Parent=0;
+            while (Parent<At && !(D.Paths[At]&(1<<Parent))) ++Parent;
+            assert(Parent<At);
+            At=Parent;
+        }
+        for(auto I=Path.rbegin();I!=Path.rend() && !D.Dead;++I)
+        {
+            assert(R.Explore(*I));
+            while (D.Pending())
+            {
+                if (D.Hp<=D.Harm()) assert(R.RegionWar().Narrator.Last==Beat::Warning);
+                assert(R.Explore(9));
+            }
+        }
+        assert(Again.Load(R.Save()) && RoadView(R).Lines==RoadView(Again).Lines);
+        if (D.Dead)
+        {
+            Fallen=true;
+            assert(R.RegionWar().Narrator.Last==Beat::Loss && !R.Explore(0) && !Again.Explore(5));
+        }
+        else
+        {
+            Won=true;
+            assert(D.Wins==1 && R.RegionWar().Narrator.Last==Beat::Victory && R.RegionWar().Gear.Reputation==1);
+        }
+    }
+    assert(Fallen && Won);
 }
