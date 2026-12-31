@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import settlements
+from narrator import Director
 import os
 import re
 import secrets
@@ -119,6 +120,10 @@ def app(location):
         return await handler(request)
 
     db = Store(location)
+    director = Director()
+    revision = os.getenv("STILLWATER_REVISION","local")
+    if not re.fullmatch(r"local|[a-f0-9]{40}",revision):
+        raise ValueError("Invalid build revision")
     limit = asyncio.Semaphore(12)
 
     listeners = {}
@@ -177,8 +182,24 @@ def app(location):
             body = await request.json()
             if not isinstance(body,dict):
                 raise ValueError
+            if request.headers.get("X-Revision",revision)!=revision:
+                raise web.HTTPPreconditionFailed()
+            op=body.get("op")
+            token=request.cookies.get("seat","")
             async with limit:
-                value, cookie = await asyncio.to_thread(dispatch,db,body,request.cookies.get("seat",""))
+                if op=="narrate":
+                    current,_=await asyncio.to_thread(dispatch,db,dict(op="read",id=body.get("id")),token)
+                    if current["version"]!=body.get("version"):
+                        raise Conflict
+                    alias=field(body,"model",r"[A-Za-z0-9 ._-]{1,24}")
+                    value=await asyncio.to_thread(director.tell,current,alias)
+                    latest,cookie=await asyncio.to_thread(dispatch,db,dict(op="watch",id=current["id"]),token)
+                    if latest!=current["version"]:
+                        raise Conflict
+                else:
+                    value, cookie = await asyncio.to_thread(dispatch,db,body,token)
+                    if op=="read" and value:
+                        value["models"]=director.names
         except PermissionError:
             raise web.HTTPForbidden()
         except Conflict:
@@ -198,7 +219,11 @@ def app(location):
         return response
 
     async def static(request):
-        return web.FileResponse(FILES[request.path], headers={
+        if request.path=="/":
+            html=FILES["/"].read_text().replace("__BUILD__",revision)
+            return web.Response(text=html,content_type="text/html",headers={"Cache-Control":"no-store",
+                "Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
+        return web.FileResponse(FILES[request.path], headers={"Cache-Control":"no-store",
             "Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
 
     service = web.Application(client_max_size=4096,middlewares=[private_origin])

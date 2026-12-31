@@ -53,6 +53,11 @@ with sync_playwright() as p:
     turn(10)
     tap("move:warden")
     turn(11)
+    tap("tab:talk")
+    tap("tell")
+    page.locator("#story").filter(has_text="offline").wait_for()
+    assert page.locator("#build").inner_text()
+    tap("tab:realm")
     assert "Under your command" in page.locator('[data-panel="realm"]').inner_text()
     assert not errors,errors
     print(page.locator(".mast small").inner_text())
