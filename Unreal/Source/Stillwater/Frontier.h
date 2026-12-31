@@ -1,6 +1,7 @@
 #pragma once
 #include "Vault.h"
 #include "Forge.h"
+#include "Director.h"
 
 namespace Expedition
 {
@@ -12,6 +13,7 @@ namespace Expedition
         Companions Party;
         Vault Dungeon;
         Forge Gear;
+        Director Narrator;
         int Day=0,Truce=0,Changes=0,Last=-1;
         bool Active() const { return !Orders.empty(); }
         static bool Ready(const Homecoming& Camp)
@@ -66,6 +68,9 @@ namespace Expedition
         bool Act(int Key,const Atlas& Map,const Homecoming& Camp,StillwaterPeople::BackgroundWorld& W,std::uint32_t Seed,int Risk)
         {
             if (Dungeon.Dead || Orders.size()>=2048) return false;
+            const bool WasInside=Dungeon.Inside;
+            const int Health=Dungeon.Hp,Flags=Changes,Clears=Dungeon.Wins,Retreats=Dungeon.Escapes;
+            const int Upgrades=Gear.Blade+Gear.Mail;
             if (!Active())
             {
                 if (Key!=26 || !Ready(Camp)) return false;
@@ -116,6 +121,23 @@ namespace Expedition
                 else if (Key!=0) return false;
                 Advance(Map,Key==1);
             }
+            SceneFacts Scene;
+            Scene.Climate=Map.Climate;
+            Scene.Underground=Dungeon.Inside;
+            Scene.Dead=Dungeon.Dead;
+            Scene.Lethal=Dungeon.Pending() && Dungeon.Hp<=Dungeon.Harm();
+            Scene.Wounded=WasInside && Health>Dungeon.Hp;
+            Scene.Won=Clears<Dungeon.Wins;
+            Scene.Escaped=Retreats<Dungeon.Escapes;
+            Scene.Lost=Changes>Flags;
+            Scene.Rest=!Dungeon.Inside && !Scene.Lost;
+            Scene.Quiet=Truce && Scene.Rest;
+            Scene.Raided=W.Metrics().Raids>0;
+            Scene.Miri=Party.Miri.Confided;
+            Scene.Finch=Party.Finch.Confided;
+            Scene.Confided=!WasInside && (Key==3 || Key==4);
+            Scene.BetterGear=Upgrades<Gear.Blade+Gear.Mail;
+            Narrator.Resolve(Scene);
             Orders.push_back(Key);
             return true;
         }

@@ -38,6 +38,7 @@ namespace Expedition
                     }
                 }
                 Lines=War.Describe(M);
+                Lines.push_back(War.Narrator.Line);
                 return;
             }
             const auto& Here=M.Sites[Position];

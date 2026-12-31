@@ -1,4 +1,5 @@
 # The road home
+After camp, continue with [Beyond the Grain Road](FRONTIER.md).
 
 Start with [The Grain Road](FIRST-JOURNEY.md). On returning, use B to toggle between the field and the map. On the map, the lead commits orders. In the field, walk east from the original village to the camp, market and pass. Their sites are always 1, 5 and 9. Each has open-front shops and static residents. Town layout uses the site name, climate and elevation. The walk is a presentation of three places, independent of regional travel and its costs.
 
