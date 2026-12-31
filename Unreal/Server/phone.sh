@@ -1,6 +1,7 @@
 #!/bin/sh
 # Fail closed on a stale, diverged or modified checkout. Never discard local edits.
 set -eu
+umask 077
 cd "$(dirname "$0")"
 if [ "${STILLWATER_LOCAL:-0}" != 1 ]; then
     [ "$(git branch --show-current)" = main ] || { echo 'Phone testing needs a checkout on main.' >&2; exit 1; }
@@ -36,6 +37,7 @@ if [ -n "${CODESPACE_NAME:-}" ] && [ -n "${GITHUB_CODESPACES_PORT_FORWARDING_DOM
     export STILLWATER_ORIGIN="https://${CODESPACE_NAME}-8787.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}"
     printf 'Keep port 8787 private. Open %s after startup.\n' "$STILLWATER_ORIGIN"
 fi
+export STILLWATER_CHATGPT="${STILLWATER_CHATGPT:-0}"
 export DATABASE_URL="$PWD/phone.sqlite"
 printf 'Phone build %s\n' "$STILLWATER_REVISION"
 exec python server.py

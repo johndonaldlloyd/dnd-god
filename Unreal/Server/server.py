@@ -2,7 +2,8 @@
 import asyncio
 import logging
 import settlements
-from narrator import Director
+from narrator import Director, scene
+from chatgpt_link import Accounts, LinkError
 import os
 import re
 import secrets
@@ -49,6 +50,8 @@ def dispatch(db, body, cookie):
         if not row:
             raise web.HTTPUnauthorized()
         actor = row[0]
+        if op=="identity":
+            return actor,None
         if op=="logout":
             sql("DELETE FROM sessions WHERE token=?", digest(cookie))
             return {}, ""
@@ -115,12 +118,13 @@ def app(location):
         if not origin and request.url.host not in ("localhost","127.0.0.1","::1"):
             raise web.HTTPForbidden()
         expected = origin or f"{request.scheme}://{request.host}"
-        if request.headers.get("Origin",expected)!=expected:
+        if request.path!="/auth/callback" and request.headers.get("Origin",expected)!=expected:
             raise web.HTTPForbidden()
         return await handler(request)
 
     db = Store(location)
     director = Director()
+    accounts = Accounts() if not origin and os.getenv("STILLWATER_CHATGPT")=="1" and not os.getenv("CODESPACES") else None
     revision = os.getenv("STILLWATER_REVISION","local")
     if not re.fullmatch(r"local|[a-f0-9]{40}",revision):
         raise ValueError("Invalid build revision")
@@ -187,7 +191,28 @@ def app(location):
             op=body.get("op")
             token=request.cookies.get("seat","")
             async with limit:
-                if op=="narrate":
+                if op in ("account","link","finish","models","probe","plan_scene","unlink"):
+                    if accounts is None or request.host!="127.0.0.1:8787":
+                        raise web.HTTPForbidden()
+                    actor,_=await asyncio.to_thread(dispatch,db,dict(op="identity"),token)
+                    context=None
+                    if op=="plan_scene":
+                        current,_=await asyncio.to_thread(dispatch,db,dict(op="read",id=body.get("id")),token)
+                        if current["version"]!=body.get("version"):
+                            raise Conflict
+                        context=scene(current)
+                    try:
+                        value=await asyncio.to_thread(accounts.run,actor,digest(token),body,context)
+                    except LinkError as error:
+                        value={"problem":str(error)}
+                    except Exception:
+                        value={"problem":"ChatGPT connection failed. Check the network and sign in again."}
+                    cookie=None
+                    if context:
+                        latest,_=await asyncio.to_thread(dispatch,db,dict(op="watch",id=current["id"]),token)
+                        if latest!=current["version"]:
+                            raise Conflict
+                elif op=="narrate":
                     current,_=await asyncio.to_thread(dispatch,db,dict(op="read",id=body.get("id")),token)
                     if current["version"]!=body.get("version"):
                         raise Conflict
@@ -219,9 +244,11 @@ def app(location):
         return response
 
     async def static(request):
-        if request.path=="/":
-            html=FILES["/"].read_text().replace("__BUILD__",revision)
-            return web.Response(text=html,content_type="text/html",headers={"Cache-Control":"no-store",
+        if request.path in ("/","/auth/callback"):
+            if request.path!="/" and (accounts is None or request.host!="127.0.0.1:8787"):
+                raise web.HTTPNotFound()
+            html=FILES["/"].read_text().replace("__BUILD__",revision).replace("__LINK__", "yes" if accounts and request.host=="127.0.0.1:8787" else "no")
+            return web.Response(text=html,content_type="text/html",headers={"Cache-Control":"no-store","Referrer-Policy":"no-referrer",
                 "Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
         return web.FileResponse(FILES[request.path], headers={"Cache-Control":"no-store",
             "Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
@@ -253,6 +280,7 @@ def app(location):
 
     service.cleanup_ctx.append(schedule)
     service.on_cleanup.append(cleanup)
+    service.router.add_get("/auth/callback",static)
     service.router.add_get("/live/{world}",live)
     service.router.add_post("/api",api)
     for path in FILES:
@@ -261,4 +289,4 @@ def app(location):
 
 
 if __name__=="__main__":
-    web.run_app(app(os.getenv("DATABASE_URL",str(ROOT/"worlds.sqlite"))),host="127.0.0.1",port=8787)
+    web.run_app(app(os.getenv("DATABASE_URL",str(ROOT/"worlds.sqlite"))),host="127.0.0.1",port=8787,access_log=None)

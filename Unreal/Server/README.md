@@ -123,3 +123,33 @@ On subsequent launches the script fetches main itself. It refuses divergent bran
 Open Talk and tap Narrate scene. Offline narration works without credentials. To test another model, set STILLWATER_MODELS to the absolute path of a private JSON profile file before launch. See ../Narration/models.example.json for the shape. Replace placeholders with verified endpoint and model values. Store credentials in environment variables only. The browser receives aliases, never endpoint credentials.
 
 Each explicit provider request sends a small summary of the scene and possible narrative lines to the selected endpoint. The model can select an authored line by index. It cannot submit a turn, grant rewards or write new facts. Requests recheck membership and turn before displaying a response. The service falls back to offline narration on invalid responses, contention, provider errors or after 100 uncached requests per process. This is a bounded scene narrator, not a free-form referee.
+
+## Local ChatGPT account test on Android
+
+This opt-in path uses OpenAI's [direct local client flow](https://developers.openai.com/siwc/token-sharing-open-source/sign-in). Confirm eligibility before distribution. Hosted and commercial deployments require separate review. Keep the server and browser on the same trusted device. Codespaces and forwarded origins disable linking. The normal offline and provider buttons remain separate.
+
+Install Termux from F-Droid. Run these in Termux, using private application storage.
+
+```sh
+pkg update && pkg install -y proot-distro
+proot-distro install debian:bookworm --name stillwater
+proot-distro login stillwater
+```
+
+In the Debian shell run
+
+```sh
+apt update && apt install -y git ca-certificates python3 python3-venv g++
+cd ~
+git clone --depth 1 https://github.com/johndonaldlloyd/dnd-god.git
+cd dnd-god
+STILLWATER_CHATGPT=1 sh Unreal/Server/phone.sh
+```
+
+Leave Termux running. In Chrome open http://127.0.0.1:8787 exactly. Create a game account, save the private game key, enter Highvale and open Talk. Choose Continue with ChatGPT, review the permissions and approve in that same browser. Returning to Talk should show the connected identity. If Android stops Termux, restart the launcher and begin a new sign-in.
+
+Tap Refresh models. Only models listed by the connected account are offered. Select a model and tap Test selected model once. Check Ready and compare Requested and Returned. An absent model or a different returned identifier is not confirmation of that model. Narrate with ChatGPT sends the current scene summary and three authored lines for selection. Both buttons use plan limits or credits. Neither advances a turn or retries with another provider. A stale turn can still consume usage. No live request is made by the automated tests.
+
+One ChatGPT link belongs to one local game account across saves. Anyone with that game key can use the link on that installation. Credentials are stored as restricted plaintext files under ~/.config/stillwater/chatgpt, outside saves. Do not sync this folder. Sign out of the game to end a browser session. Choose Disconnect in Talk to remove the link. If revocation is unconfirmed, disconnect the app in ChatGPT settings too. Disconnect before deleting the installation.
+
+For later sessions run `proot-distro login stillwater` in Termux, then `cd ~/dnd-god && STILLWATER_CHATGPT=1 sh Unreal/Server/phone.sh` inside Debian.

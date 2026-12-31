@@ -20,6 +20,7 @@ async function api(op,data={}){
 function welcome(){
   disconnect();
   selectedModel="offline";
+  resetPlan();
   state=null;
   nav.innerHTML="";
   main.innerHTML=`<small>Cooperative campaigns</small><h1>Beyond the crossing</h1>
@@ -124,6 +125,7 @@ function render(v){
     ${battle&&!v.paired?`<article><small>Ally orders · ${v.bag.stance||"advance"}</small><div class="row">${orders}</div></article>`:""}
     </section><section id="journal"><small>Field notes</small></section></div>
     <div data-panel="talk" class="split">
+    ${planPanel()}
     <section class="dm"><label>Dungeon Master<select id="model">${v.models.map(m=>`<option ${m===selectedModel?"selected":""}>${m}</option>`).join("")}</select></label>
     <p>Offline stays local. Choosing a provider sends scene details when you ask.</p>
     ${button("tell","Narrate scene")}<p role="status" id="story"></p></section><section><small>${local.trade} · Trust ${local.trust}</small>
@@ -156,12 +158,15 @@ function render(v){
     const p=document.createElement("p");p.textContent=line;journal.append(p);
   }
   if(battle)journal.insertAdjacentHTML("beforeend",people);
+  fillPlan();
   showTab(tab,false);
 }
 async function read(id,version=-1){
   const v=await api("read",{id,version});
   if(!v)return;
   if(!state||state.id!==id||v.phase!==state.phase){tab="field";window.scrollTo(0,0);}
+  if(canLink&&!plan)plan=await api("account");
+  if(state&&(v.version!==state.version||v.id!==state.id))receipt="";
   state=v;
   watch();
   document.body.className="r"+v.region;
@@ -181,6 +186,7 @@ async function run(op){
   if(op!=="poll")note("");
   const [cmd,arg]=op.split(":");
   try{
+    if(["link","models","unlink","probe","plan_scene"].includes(cmd))await planAction(cmd);
     if(cmd==="tab")showTab(arg);
     if(cmd==="tell"){
       selectedModel=value("model");
@@ -211,7 +217,10 @@ async function run(op){
       if(action==="leave"&&state.seat)await lobby();else await read(state.id);
     }
   }catch(e){
-    if(e===401)welcome();
+    if(e instanceof Error && document.getElementById("planResult")){
+      receipt=e.message;
+      document.getElementById("planResult").textContent=receipt;
+    }else if(e===401)welcome();
     else if(e===403&&state){state=null;await lobby();note("Party access ended.");}
     else if(e===409){await read(state.id);note("The turn changed. Choose again.");}
     else note(e===400?"Check the action or hero name (2–12 letters).":e===403?"Check your sign-in key or invitation.":"Connection interrupted. Retrying active games.");
@@ -257,4 +266,83 @@ function watch(){
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){watch();sync();}});
 window.addEventListener("online",()=>{watch();sync();});
 setInterval(sync,60000);
-run("home");
+const canLink=document.querySelector('meta[name="account-link"]').content==="yes";
+const usage='<a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage</a>';
+let plan=null, catalog=[], chosen="", receipt="";
+function resetPlan(){
+  plan=null;catalog=[];chosen="";receipt="";
+}
+function planPanel(){
+  if(!canLink)return '<p>ChatGPT linking requires the local Android or desktop launcher.</p>';
+  return `<section class="dm"><small>Personal connection</small><h2>ChatGPT</h2>
+    <p id="identity"></p>
+    ${plan?.linked?`<div class="row">${button("models","Refresh models")}${button("link","Reconnect")}${button("unlink","Disconnect")}</div>
+    <p>Using ChatGPT plan · ${usage}</p>
+    <label>Account models<select id="catalog"></select></label>
+    <p>Each button below sends one request using your plan or credits. Test sends a short prompt. Narrate sends scene details, memories and candidate lines.</p>
+    <div class="actions">${button("probe","Test selected model","primary")}${button("plan_scene","Narrate with ChatGPT")}</div>`:
+    `<p>Connect an eligible account to use your ChatGPT plan or credits. Only this game account can request narration with it. Keep your game key private.</p>
+    ${button("link","Continue with ChatGPT","primary")}`}
+    <p role="status" id="planResult"></p></section>`;
+}
+function fillPlan(){
+  const box=document.getElementById("identity");
+  if(!box)return;
+  box.textContent=plan?.label||"";
+  const result=document.getElementById("planResult");
+  result.textContent=receipt;
+  const select=document.getElementById("catalog");
+  if(!select)return;
+  select.add(new Option("Choose a model",""));
+  for(const m of catalog)select.add(new Option(m.name,m.slug));
+  select.value=chosen;
+  select.onchange=()=>{chosen=select.value;result.textContent="";receipt="";};
+}
+async function planCall(op,payload={}){
+  const r=await api(op,payload);
+  if(r.problem)throw new Error(r.problem);
+  return r;
+}
+async function planAction(cmd){
+  if(cmd==="link"){
+    const r=await planCall("link");
+    sessionStorage.setItem("returnWorld",state.id);
+    location.assign(r.url);
+    return;
+  }
+  if(cmd==="unlink"){
+    const r=await planCall("unlink");
+    resetPlan();
+    receipt=r.revoked?"Disconnected.":"Removed locally. Confirm revocation in ChatGPT Settings.";
+  }else if(cmd==="models"){
+    chosen="";catalog=[];
+    catalog=(await planCall("models")).models;
+    receipt=catalog.length?"Select a model from your account.":"No eligible models returned.";
+  }else{
+    const m=catalog.find(m=>m.slug===chosen);
+    if(!m){note("Refresh models and choose one first.");return;}
+    document.getElementById("planResult").textContent="Waiting for ChatGPT…";
+    const r=await planCall(cmd,{slug:chosen,id:state.id,version:state.version});
+    receipt=`${r.line} · Requested ${chosen} · Returned ${r.model}`;
+  }
+  render(state);
+}
+async function start(){
+  if(location.pathname!=="/auth/callback")return run("home");
+  const q=new URLSearchParams(location.search);
+  history.replaceState(null,"","/");
+  const world=sessionStorage.getItem("returnWorld");
+  sessionStorage.removeItem("returnWorld");
+  let message;
+  try{
+    const r=await planCall("finish",{code:q.get("code"),state:q.get("state"),client_id:q.get("client_id"),error:q.get("error")});
+    if(r.first)alert("You’re using your ChatGPT plan. Eligible requests use your plan or credits. Manage usage in ChatGPT Settings.");
+    message="Connected. Refresh models to check Astra availability.";
+  }catch(e){message=e.message||"Sign-in failed. Return to the same browser and reconnect.";}
+  if(world){
+    await run("open:"+world);
+    if(state){showTab("talk");receipt=message;fillPlan();return;}
+  }
+  await run("home");note(message);
+}
+start();
