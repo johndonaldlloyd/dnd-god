@@ -127,7 +127,7 @@ class Store:
             seat = int(actor != lead)
             _, view = simulate(f"step {int(bool(guest))} {help_flag} {seat} -", save)
             regions.describe(sql,world,view,civilians)
-            if seat:
+            if seat or (guest and view["phase"]==2):
                 view["choices"]=[]
         home = visitor[1] if visitor and seat else view["level"]
         _, passport = simulate(f"passport {home} {view['level']} {marks}")
@@ -161,7 +161,10 @@ class Store:
                 if (action=="clock" or action in regions.ACTIONS) and seat:
                     raise PermissionError
                 key = "-" if action=="clock" or action in regions.ACTIONS else action
-                command = f"step {int(bool(guest))} {flag} {seat} {key}"
+                if guest and action in regions.STANCES:
+                    raise PermissionError
+                plan=regions.party(sql,world).get("stance","advance")
+                command = f"tactics {regions.STANCES.index(plan)} {int(bool(guest))} {flag} {seat} {key}"
             save, view = simulate(command, save)
             if view["arrived"]:
                 regions.arrive(sql,world,view["camp"])

@@ -73,10 +73,21 @@ async function read(id,version=-1){
     const p=document.createElement("p");p.textContent=line;journal.append(p);
   }
   const local=v.nearby[0];
+  const job=v.bag.quest||v.offer;
   const dialogue=document.createElement("section");
   dialogue.innerHTML=`<small>${local.resident} · ${local.trade} · Trust ${local.trust}</small>
-    <p>${v.greeting}</p><div class="row">${v.choices.map(c=>button("move:"+c.key,c.label)).join("")}</div>`;
-  if(!v.tiles)main.append(dialogue);
+    <p>${v.greeting}</p>
+    ${job?`<p>${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}<div class="row">${v.choices.map(c=>button("move:"+c.key,c.label)).join("")}</div>`;
+  if(v.tiles){
+    dialogue.innerHTML=v.paired?"Ally controlled by guest":
+      `<small>Ally orders · ${v.bag.stance||"advance"}</small><div class="row">${v.choices.map(c=>button("move:"+c.key,c.label)).join("")}</div>`;
+  }
+  main.append(dialogue);
+  for(const adviser of v.council){
+    const p=document.createElement("p");
+    p.textContent=`${adviser.name} (${adviser.bond}) · ${adviser.line}`;
+    dialogue.append(p);
+  }
   const road=document.createElement("details");
   const title=document.createElement("summary");
   title.textContent=local.name+" · Nearby settlements";

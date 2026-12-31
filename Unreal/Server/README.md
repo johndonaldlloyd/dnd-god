@@ -78,3 +78,9 @@ The watch uses actual road links from the adventure map. It updates the party's 
 The browser requests a moving window of detailed road records, consisting of the current town and its directly connected neighbors. The nine-site route graph and settlement summaries remain available for navigation. Each view replaces the previous detail window. This streams gameplay data only, without UE terrain or texture loading.
 
 During travel the lead may share a ration or seize one once per settlement. The resident remembers and tells one directly connected neighbor. Listen for news when arriving and check the nearby settlements panel for the last five memories. The caravan and town histories are world records like the civilian watch. Restoring a hero checkpoint cannot replenish them or farm a second gift. Existing worlds start recording from their next interaction.
+
+## Requests and road companions
+
+During travel, friendly or neutral residents offer one reachable job at a time. Food deficits and threats determine the highest priority. Relief reserves one ration and adds four food on delivery. A patrol clears the destination threat. A completed job awards a seal and changes trust at both ends. Abandoning refunds the packed ration and costs trust. Resolving a request records the resulting stock without enabling offline time. Each source can sponsor one job per world. Native commissions remain separate.
+
+Lark cares about sharing food, while Tarn wants to protect the provision reserve. Their reactions depend on supplies, past choices and active requests. Lark contributes one ration once at bond two. In solo crossing combat, try Hold and end your turn, then compare with Advance from the same checkpoint. Cautious makes a badly wounded ally brace instead of advancing. Guests retain direct control. Companion bonds and orders persist with the caravan.

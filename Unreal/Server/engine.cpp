@@ -43,7 +43,7 @@ int transition(istream& cin,ostream& cout)
 {
     Host host;
     string mode,save;
-    int paired=0,help=0,seat=0;
+    int paired=0,help=0,seat=0,plan=0;
     char key='-';
     if (!(cin>>mode)) return 2;
     if (mode=="passport")
@@ -69,11 +69,17 @@ int transition(istream& cin,ostream& cout)
     }
     else
     {
+        if (mode=="tactics")
+        {
+            if (!(cin>>plan) || plan<0 || plan>2) return 2;
+            mode="step";
+        }
         if (mode!="step" || !(cin>>paired>>help>>seat>>key) || cin.get()!='\n') return 2;
         save.assign(istreambuf_iterator<char>(cin),{});
     }
     if (!host.Restore(save)) return 3;
     int lead=host.Connect(0,true), guest=paired ? host.Connect(1,true) : 0;
+    if (!host.Direct(lead,Stance(plan))) return 2;
     host.ResumeSeats();
     const auto& g=host.State();
     if (help && !host.Assist(guest,g.Revision())) return 3;
@@ -101,6 +107,9 @@ int transition(istream& cin,ostream& cout)
     for (const auto& site:g.Road().Map.Sites) towns.push_back(site.Name);
     cout<<R"(,"camp":)"<<g.Road().Position<<R"(,"towns":)";
     strings(cout,towns);
+    cout<<R"(,"costs":[)";
+    for(int i=0;i<9;++i) cout<<(i ? "," : "")<<g.Road().Map.Cost(g.Road().Position,i);
+    cout<<']';
     cout<<R"(,"roads":[)";
     for (int i=0;i<9;++i) cout<<(i ? "," : "")<<g.Road().Map.Sites[i].Roads;
     cout<<']';
