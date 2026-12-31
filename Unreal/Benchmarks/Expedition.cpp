@@ -14,11 +14,13 @@
 using namespace Expedition;
 int main(int argc,char** argv)
 {
-    const int Stage=argc>1 ? std::stoi(argv[1]) : 21;
-    if (Stage<0 || Stage>21) return 12;
+    const int Stage=argc>1 ? std::stoi(argv[1]) : 22;
+    if (Stage<0 || Stage>22) return 12;
     Trial T;
     if (!T.Seed(5)) return 1;
     View V;
+    Chronicle Census;
+    if (Stage>=22) Census.Found(42,Count);
     volatile int Sum=0;
     const auto Start=Clock::now();
     for(int Day=1;Day<=Days;++Day)
@@ -136,6 +138,10 @@ int main(int argc,char** argv)
         if (Created.RegionWar().Dungeon.Pending() && !Created.Explore(9)) return 33;
         if (!Restored.Load(Created.Save()) || RoadView(Created).Lines!=RoadView(Restored).Lines) return 34;
         Sum+=int(Restored.RegionWar().Narrator.Line.size());
+        if (Stage==21) continue;
+        Census.Tick();
+        if (!Invite.Explore(23) || !Invite.Explore(26) || !Invite.Explore(10) || !Invite.Explore(0)) return 35;
+        Sum+=Census.Living()+Invite.RegionWar().Record.Living();
     }
     auto Elapsed=std::chrono::duration<double>(Clock::now()-Start).count();
     std::cout << Stage << ',' << Elapsed << ',' << Sum << ',';
