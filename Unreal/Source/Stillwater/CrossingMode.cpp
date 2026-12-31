@@ -189,7 +189,7 @@ void ACrossingHUD::DrawHUD()
     const FLinearColor Ink(0.96f,0.86f,0.64f);
     if (!PC->bShowBoard || PC->Cells.Len()!=15)
     {
-        DrawText(TEXT("WASD   Walk       Tab   Camera       B   Crossing"),Ink,24,24);
+        DrawText(TEXT("WASD   Walk       Tab   Camera       B   Crossing     |     East beyond the village   Camp  -  Market  -  Pass"),Ink,24,24);
         return;
     }
     if (PC->StoryLines.Num()) { DrawJourney(*PC); return; }

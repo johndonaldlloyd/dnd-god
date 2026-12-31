@@ -1,4 +1,5 @@
 #include "VillageMode.h"
+#include "Settlement.h"
 #include "Route.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -236,5 +237,42 @@ void AVillageMode::Tick(float DeltaSeconds)
         PC->ClientMessage(FString::Printf(TEXT("Next dawn at current flow: %d/8 water, market %s%s"),
             Tomorrow.Water,Tomorrow.Trading() ? TEXT("open") : TEXT("closed"),
             Tomorrow.ShortageDays>Valley.Towns[At].ShortageDays ? TEXT(", one more shortage day") : TEXT("")));
+    }
+}
+
+
+void AVillageMode::BuildDistricts(const Expedition::Atlas& Layout)
+{
+    if (!Cube || !Sphere) return;
+    auto Piece=[this](UStaticMesh* Mesh,double X,double Y,double Z,double W,double D,double H)
+    {
+        auto* Actor=GetWorld()->SpawnActor<AStaticMeshActor>(FVector(X,Y,Z),FRotator::ZeroRotator);
+        if (!Actor) return;
+        auto* Shape=Actor->GetStaticMeshComponent();
+        Shape->SetMobility(EComponentMobility::Movable);
+        Shape->SetStaticMesh(Mesh);
+        Actor->SetActorScale3D(FVector(W,D,H)/100.);
+        Actor->SetReplicates(true);
+        Shape->SetIsReplicated(true);
+    };
+    for (const auto& Town:Expedition::Settlement::Build(Layout))
+    {
+        const auto& Site=Layout.Sites[Town.SiteId];
+        Piece(Cube,Town.Center,0,-50,Expedition::Settlement::Length,2800,100);
+        Piece(Cube,Town.Center,0,1,Expedition::Settlement::Length,390,2);
+        for (const auto& Lot:Town.Lots)
+        {
+            const int Side=Lot.Y>0 ? 1 : -1;
+            // Three walls and a roof. Open shop fronts face the main street.
+            Piece(Cube,Lot.X,Lot.Y+Side*265,Lot.Height*.5,Lot.Width,30,Lot.Height);
+            for (int Edge:{-1,1})
+                Piece(Cube,Lot.X+Edge*(Lot.Width*.5-15),Lot.Y,Lot.Height*.5,30,530,Lot.Height);
+            Piece(Cube,Lot.X,Lot.Y,Lot.Height+12,Lot.Width+40,600,24);
+            if (Layout.Climate!=1) Piece(Cube,Lot.X+140,Lot.Y,Lot.Height+52,62,62,98);
+            const int Y=Lot.Y-Side*370;
+            Piece(Cube,Lot.X,Y,63,46,60,126);
+            Piece(Sphere,Lot.X,Y,149,50,50,50);
+            Piece(Cube,Lot.X,Y,176,55+Site.Faction*14,62,8+Lot.Resident%3*7);
+        }
     }
 }
