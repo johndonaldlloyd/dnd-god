@@ -13,8 +13,8 @@
 using namespace Expedition;
 int main(int argc,char** argv)
 {
-    const int Stage=argc>1 ? std::stoi(argv[1]) : 13;
-    if (Stage<0 || Stage>13) return 12;
+    const int Stage=argc>1 ? std::stoi(argv[1]) : 14;
+    if (Stage<0 || Stage>14) return 12;
     Trial T;
     if (!T.Seed(5)) return 1;
     View V;
@@ -95,6 +95,10 @@ int main(int argc,char** argv)
         Sum+=int(RoadView(Restored).Lines.back().size());
         if (Stage==12) continue;
         for (const auto& Town:Settlement::Build(Restored.Road().Map)) Sum+=int(Town.Lots.size());
+        if (Stage==13) continue;
+        for (int I:{16,18,20,20,20,17,21}) if (!Created.Explore(I)) return 18;
+        if (!Restored.Load(Created.Save())) return 19;
+        Sum+=int(Restored.World().People().Roster(9,false,false).size());
     }
     auto Elapsed=std::chrono::duration<double>(Clock::now()-Start).count();
     std::cout << Stage << ',' << Elapsed << ',' << Sum << ',';

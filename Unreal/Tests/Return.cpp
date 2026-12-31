@@ -42,4 +42,14 @@ int main()
             }
         }
     }
+    assert(Raid.Explore(15) && !Raid.Explore(16));
+    assert(!Safe.Explore(17) && Safe.Explore(16) && !Safe.Explore(16));
+    assert(!Safe.Explore(20) && Safe.Explore(18) && Safe.Explore(19));
+    for(int I=0;I<3;++I) assert(Safe.Explore(20));
+    assert(!Safe.Explore(20) && Safe.World().People().Get(1).VeteranCR==6);
+    assert(!Safe.Explore(21) && Safe.Explore(17) && Safe.Explore(21) && !Safe.Explore(21));
+    assert(Copy.Load(Safe.Save()));
+    const auto& M=Copy.World().People().Get(1);
+    assert(!M.ActiveCR() && M.Classes.size()==2 && M.Loadout.Gear=="bow");
+    assert(Copy.World().People().Roster(9,false,false).size()==2);
 }
