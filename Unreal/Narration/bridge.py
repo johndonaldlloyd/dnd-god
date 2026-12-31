@@ -41,7 +41,7 @@ def validate(models):
     return models
 
 
-def infer(spec, prompt):
+def infer(spec, prompt, tokens=8):
     mode = spec["format"]
     headers = {"Content-Type": "application/json"}
     if spec.get("key_env"):
@@ -54,9 +54,9 @@ def infer(spec, prompt):
             headers["Authorization"] = "Bearer " + key
     body = {"model": spec["model"], "messages": [{"role": "user", "content": prompt}]}
     if mode == "ollama":
-        body.update(stream=False, options={"num_predict": 8})
+        body.update(stream=False, options={"num_predict": tokens})
     else:
-        body["max_tokens"] = 8
+        body["max_tokens"] = tokens
     if mode == "messages":
         headers["anthropic-version"] = "2023-06-01"
     req = urllib.request.Request(spec["endpoint"], json.dumps(body).encode(), headers)
@@ -67,6 +67,15 @@ def infer(spec, prompt):
     if mode == "messages":
         return payload["content"][0]["text"]
     return payload["message"]["content"]
+
+
+def valid_line(facts, choice):
+    if not re.fullmatch(r"[S123]\|[A-Za-z ,.!?'\-]{5,58}", choice) or not re.search("[a-z]", choice):
+        return False
+    if facts.startswith("SPEAK "):
+        return choice.startswith("S|")
+    return (facts.startswith("PITCH ") and choice[0] in "123" and
+            bool(re.search(r"\b" + choice[0] + r" (Scout trail|Clear a new vault|Deliver three ore)", facts.split("Day ")[0])))
 
 
 class Worker:
@@ -85,12 +94,23 @@ class Worker:
         if self.remaining <= 0:
             return "-"
         self.remaining -= 1
-        prompt = ("Choose one grounded fantasy narration line. Honor relationships and pacing. "
-                  "Reply with only its single index digit.\n" + facts + "\n" +
-                  "\n".join(f"{i} {line}" for i, line in enumerate(lines)))
-        choice = infer(model, prompt).strip()
-        if choice not in [str(i) for i in range(len(lines))]:
-            return "-"
+        if facts.startswith(("SPEAK ", "PITCH ")):
+            task = ("Write one first-person line in the envoy's voice, reflecting the relationship. "
+                    "Prefix S|. " if facts.startswith("SPEAK ") else
+                    "Choose an available job and write one in-world hook for it. Prefix the job number and |. ")
+            prompt = (task + "Use only English letters, spaces and simple punctuation after the prefix, "
+                      "5 to 58 characters. No new facts, outcomes, game commands or rewards. "
+                      "Do not decide player feelings. Return the prefixed line alone.\n" + facts)
+            choice = infer(model, prompt, 48).strip()
+            if not valid_line(facts, choice):
+                return "-"
+        else:
+            prompt = ("Choose one grounded fantasy narration line. Honor relationships and pacing. "
+                      "Reply with only its single index digit.\n" + facts + "\n" +
+                      "\n".join(f"{i} {line}" for i, line in enumerate(lines)))
+            choice = infer(model, prompt).strip()
+            if choice not in [str(i) for i in range(len(lines))]:
+                return "-"
         self.cache[text] = choice
         return choice
 

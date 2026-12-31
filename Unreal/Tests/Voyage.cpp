@@ -1,3 +1,4 @@
+#include "../Source/Stillwater/Narration.h"
 #include "../Source/Stillwater/CampaignDraft.h"
 #include "../Source/Stillwater/RoadView.h"
 #include "../Source/Stillwater/CrossingHost.h"
@@ -62,4 +63,24 @@ int main()
     assert(E.Explore(0) && !E.Explore(2) && E.Explore(0) && E.Explore(5) && !E.Explore(5));
     assert(E.Explore(6) && !E.Explore(6) && !D.Friendly(0,1) && !D.People[0].Married);
     assert(Copy.Load(E.Save()) && Copy.RegionWar().Diplomacy.Memory==D.Memory);
+    auto Q=Journal();
+    Narration N;
+    N.Switch("mock");
+    assert(Q.Explore(4));
+    assert(N.Request(Q.RegionWar(),Q.Revision()).find("PITCH")!=std::string::npos);
+    auto Before=Q.Save();
+    assert(!N.Accept(N.Ticket,Q.Revision(),"3|<unsafe>") && N.Accept(N.Ticket,Q.Revision(),"3|Our road needs iron."));
+    assert(Q.Save()==Before && Q.Explore(2) && !Q.Explore(3));
+    for(int K:{10,10,9}) assert(Q.Explore(K));
+    assert(Q.Explore(11) && Q.Explore(2) && Q.Explore(1));
+    if(Q.RegionWar().Build.Levels[1]) assert(Q.Explore(11)); else assert(Q.Explore(9));
+    assert(Q.Explore(10) && Q.Explore(4) && Q.Explore(3) && !Q.Explore(3) && !Q.Explore(2));
+    assert(Copy.Load(Q.Save()) && Copy.RegionWar().Jobs.Completed==4);
+    N.Switch("next");
+    assert(N.Request(Copy.RegionWar(),Copy.Revision()).find("completed")!=std::string::npos);
+    assert(!N.Accept(N.Ticket,Copy.Revision(),"3|New job here."));
+    assert(E.Explore(0) && E.Explore(0));
+    N.Switch("next"); // A separate campaign starts a fresh presentation session.
+    assert(N.Request(E.RegionWar(),E.Revision()).find("betrayed")!=std::string::npos);
+    assert(N.Accept(N.Ticket,E.Revision(),"S|I remember the price of your oath."));
 }

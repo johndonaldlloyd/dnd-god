@@ -61,7 +61,7 @@ void ACrossingMode::PollNarrator()
     }
     if (!Files.FileExists(*Reply)) return;
     FString Choice;
-    const bool Read=Files.FileSize(*Reply)==1 && FFileHelper::LoadFileToString(Choice,*Reply);
+    const bool Read=Files.FileSize(*Reply)>0 && Files.FileSize(*Reply)<=60 && FFileHelper::LoadFileToString(Choice,*Reply);
     Files.Delete(*Reply);
     PendingCue.Reset();
     if (Read && Storyteller.Accept(Storyteller.Ticket,Match.State().Revision(),TCHAR_TO_UTF8(*Choice))) Publish();
