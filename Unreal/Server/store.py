@@ -1,0 +1,129 @@
+"""One writer per world on Postgres. SQLite is for local single-host development."""
+import hashlib
+import json
+import secrets
+import sqlite3
+import time
+from contextlib import contextmanager
+
+from engine import simulate
+
+SCHEMA = (
+    "CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY, credential TEXT UNIQUE NOT NULL)",
+    """CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, account TEXT NOT NULL
+       REFERENCES accounts(id), expires BIGINT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS worlds(id TEXT PRIMARY KEY, lead TEXT NOT NULL
+       REFERENCES accounts(id), guest TEXT REFERENCES accounts(id), invite TEXT UNIQUE,
+       version INTEGER NOT NULL, CHECK(lead<>guest))""",
+    """CREATE TABLE IF NOT EXISTS events(world TEXT REFERENCES worlds(id), version INTEGER,
+       actor TEXT NOT NULL REFERENCES accounts(id), nonce TEXT NOT NULL, action TEXT NOT NULL,
+       snapshot TEXT NOT NULL, checksum TEXT NOT NULL, created BIGINT NOT NULL,
+       PRIMARY KEY(world,version), UNIQUE(world,actor,nonce))""",
+    "CREATE INDEX IF NOT EXISTS owned ON worlds(lead)",
+    "CREATE INDEX IF NOT EXISTS visiting ON worlds(guest)",
+)
+
+
+def digest(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+class Conflict(Exception):
+    pass
+
+
+class Store:
+    def __init__(self, location):
+        self.location = location
+        self.pg = location.startswith(("postgres://", "postgresql://"))
+        with self.transaction() as sql:
+            for statement in SCHEMA:
+                sql(statement)
+
+    @contextmanager
+    def transaction(self, write=True):
+        if self.pg:
+            import psycopg
+            db = psycopg.connect(self.location, connect_timeout=5)
+        else:
+            db = sqlite3.connect(self.location, timeout=20)
+        try:
+            if not self.pg:
+                db.execute("PRAGMA foreign_keys=ON")
+                db.execute("PRAGMA journal_mode=WAL")
+                db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            yield lambda q, *args: db.execute(q.replace("?", "%s") if self.pg else q, args)
+            db.commit()
+        finally:
+            db.close()
+
+    def append(self, sql, world, version, actor, nonce, action, save, help_flag):
+        data = json.dumps([1, save, help_flag])
+        sql("INSERT INTO events VALUES(?,?,?,?,?,?,?,?)", world, version, actor,
+            nonce, action, data, digest(data), int(time.time()))
+        sql("UPDATE worlds SET version=? WHERE id=?", version, world)
+
+    def checkpoint(self, sql, world, version):
+        row = sql("SELECT snapshot,checksum FROM events WHERE world=? AND version=?",
+                  world, version).fetchone()
+        if not row:
+            raise ValueError("Missing checkpoint")
+        if digest(row[0]) != row[1]:
+            raise RuntimeError("Damaged checkpoint")
+        schema, save, help_flag = json.loads(row[0])
+        if schema != 1:
+            raise RuntimeError("Unsupported checkpoint")
+        return save, help_flag
+
+    def create(self, actor, command):
+        world = secrets.token_hex(12)
+        save, view = simulate(command)
+        with self.transaction() as sql:
+            sql("INSERT INTO worlds VALUES(?,?,NULL,NULL,0)", world, actor)
+            self.append(sql, world, 0, actor, "start", command, save, view["help"])
+        return world
+
+    def access(self, sql, world, actor, lock=False):
+        suffix = " FOR UPDATE" if self.pg and lock else ""
+        row = sql("SELECT lead,guest,version FROM worlds WHERE id=?"+suffix, world).fetchone()
+        if not actor or not row or actor not in row[:2]:
+            raise PermissionError
+        return row
+
+    def read(self, actor, world, since=-1):
+        with self.transaction(False) as sql:
+            lead, guest, version = self.access(sql, world, actor)
+            if since == version:
+                return None
+            save, help_flag = self.checkpoint(sql, world, version)
+        seat = int(actor != lead)
+        _, view = simulate(f"step {int(bool(guest))} {help_flag} {seat} -", save)
+        return dict(view, id=world, version=version, seat=seat, paired=bool(guest))
+
+    def change(self, actor, world, version, nonce, action):
+        with self.transaction() as sql:
+            lead, guest, current = self.access(sql, world, actor, True)
+            old = sql("SELECT action,version FROM events WHERE world=? AND actor=? AND nonce=?",
+                      world, actor, nonce).fetchone()
+            if old:
+                if old != (action, version+1):
+                    raise Conflict
+                return old[1]
+            if current != version:
+                raise Conflict
+            seat = int(actor != lead)
+            if action=="leave" or action.startswith("restore "):
+                if not guest and action=="leave":
+                    raise Conflict
+                if action!="leave" and seat:
+                    raise PermissionError
+                target = current if action=="leave" else int(action.split()[1])
+                save, _ = self.checkpoint(sql, world, target)
+                sql("UPDATE worlds SET guest=NULL,invite=NULL WHERE id=?", world)
+                command = "step 0 0 0 -"
+            else:
+                save, flag = self.checkpoint(sql, world, current)
+                command = f"step {int(bool(guest))} {flag} {seat} {action}"
+            save, view = simulate(command, save)
+            self.append(sql, world, current+1, actor, nonce, action, save, view["help"])
+            return current+1
