@@ -54,4 +54,12 @@ int main()
     }
     int Day=Wild.RegionWar().Day;
     assert(Wild.Explore(0) && Wild.RegionWar().Day==Day+1 && Wild.Explore(8));
+    auto E=Journal();
+    assert(E.Explore(3) && !E.Explore(3) && !E.Explore(2));
+    for (int K:{1,2,1,3,4}) assert(E.Explore(K));
+    auto& D=E.RegionWar().Diplomacy;
+    assert(D.People[0].Married && D.Friendly(1,0) && D.People[1].State()=="Rival");
+    assert(E.Explore(0) && !E.Explore(2) && E.Explore(0) && E.Explore(5) && !E.Explore(5));
+    assert(E.Explore(6) && !E.Explore(6) && !D.Friendly(0,1) && !D.People[0].Married);
+    assert(Copy.Load(E.Save()) && Copy.RegionWar().Diplomacy.Memory==D.Memory);
 }
