@@ -1,6 +1,7 @@
 #pragma once
 #include "Reputation.h"
 #include <string>
+#include <optional>
 
 namespace StillwaterPeople
 {
@@ -9,9 +10,27 @@ namespace StillwaterPeople
     {
         std::string Look, Role, Gear, Tactics;
     };
+    using ClassBuild = std::map<std::string,int>;
+    struct CareerRules
+    {
+        // World-authored event IDs. Only the primary actor earns the milestone.
+        std::set<int> Milestones;
+        int VeteranCeiling = 0;
+        int CompanionLevels = 0;
+        std::set<std::string> AllowedClasses;
+        bool AllowMulticlass = false;
+    };
     struct Person
     {
         int OriginCR = 0;
+        int VeteranCR = 0;
+        ClassBuild Classes;
+        // An empty rating selects the class sheet exclusively.
+        std::optional<int> ActiveCR() const
+        {
+            if (!Classes.empty()) return std::nullopt;
+            return VeteranCR;
+        }
         StillwaterReputation::Observer Outlook{};
         std::string Name;
         Kit Loadout;
@@ -31,16 +50,19 @@ namespace StillwaterPeople
     // Owned by one world's trusted simulation. IDs are stable through every career change.
     class Population
     {
+        CareerRules Rules;
         int Day = 0;
         std::map<int,Person> People;
         std::set<int> Completed;
     public:
+        Population() = default;
+        explicit Population(const CareerRules& Config) : Rules(Config) {}
         StillwaterReputation::Ledger News;
         bool Add(int Id, int CR, StillwaterReputation::Observer Outlook)
         {
             if (Id<=0 || CR<0 || People.count(Id)) return false;
             auto& P=People[Id];
-            P.OriginCR=CR;
+            P.OriginCR=P.VeteranCR=CR;
             P.Outlook=Outlook;
             return true;
         }
@@ -68,6 +90,8 @@ namespace StillwaterPeople
             if (!People.count(Id) || Partner==Id || (Partner && !People.count(Partner))
                 || Event<=0 || !Completed.insert(Event).second) return false;
             auto& A=People.at(Id);
+            if (A.Classes.empty() && A.VeteranCR<Rules.VeteranCeiling && Rules.Milestones.count(Event))
+                ++A.VeteranCR;
             if (!Partner) { ++A.Practice[Skill]; return true; }
             auto& B=People.at(Partner);
             const int Gap=A.Mastery(Skill)-B.Mastery(Skill);
@@ -118,6 +142,24 @@ namespace StillwaterPeople
             P.Promoted=Day;
             return true;
         }
+        // Validate before enlisting or promoting. Existing full recruits may opt in too.
+        bool AdoptClasses(int Id, int Leader, const ClassBuild& Build)
+        {
+            if (!People.count(Id) || Leader<=0 || Build.empty() ||
+                (!Rules.AllowMulticlass && Build.size()>1)) return false;
+            auto& P=People.at(Id);
+            if (!P.Classes.empty() || (P.Commander && P.Commander!=Leader)) return false;
+            int Remaining=Rules.CompanionLevels;
+            for (const auto& Choice : Build)
+            {
+                if (Choice.first.empty() || !Rules.AllowedClasses.count(Choice.first) ||
+                    Choice.second<=0 || Choice.second>Remaining) return false;
+                Remaining-=Choice.second;
+            }
+            if (Remaining || (!P.FullRecruit && !Promote(Id,Leader))) return false;
+            P.Classes=Build;
+            return true;
+        }
         std::vector<int> Roster(int Leader, bool FullOnly, bool CombatOnly) const
         {
             std::vector<int> Result;
@@ -138,3 +180,4 @@ namespace StillwaterPeople
         }
     };
 }
+
