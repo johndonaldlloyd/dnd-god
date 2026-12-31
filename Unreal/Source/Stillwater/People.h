@@ -17,6 +17,9 @@ namespace StillwaterPeople
         Kit Loadout;
         int Commander = 0;
         int Joined = -1;
+        bool FullRecruit = false;
+        bool CombatDuty = false;
+        int Promoted = -1;
         std::map<Craft,int> Practice;
         std::map<int,int> Bonds;
         int Mastery(Craft Skill) const
@@ -55,7 +58,7 @@ namespace StillwaterPeople
         }
         bool Name(int Id, const std::string& Value)
         {
-            if (!People.count(Id) || Value.empty() || Value.size()>80) return false;
+            if (!People.count(Id) || Value.find_first_not_of(" \t\r\n")==std::string::npos || Value.size()>80) return false;
             People.at(Id).Name=Value;
             return true;
         }
@@ -87,9 +90,48 @@ namespace StillwaterPeople
             P.Joined=Day;
             return true;
         }
+        // Orders for enlisted NPCs. Gear is descriptive until inventory integration.
+        bool Equip(int Id, int Leader, const std::string& Gear)
+        {
+            if (!People.count(Id) || Leader<=0 || Get(Id).Commander!=Leader) return false;
+            People.at(Id).Loadout.Gear=Gear;
+            return true;
+        }
+        bool AssignCombat(int Id, int Leader, bool OnDuty)
+        {
+            if (!People.count(Id) || Leader<=0 || Get(Id).Commander!=Leader) return false;
+            People.at(Id).CombatDuty=OnDuty;
+            return true;
+        }
+        // Direct named recruitment and later promotion share one transition.
+        bool Promote(int Id, int Leader, const std::string& ChosenName = {})
+        {
+            if (!People.count(Id) || Leader<=0 || Leader==Id) return false;
+            auto& P=People.at(Id);
+            const auto& Label=ChosenName.empty() ? P.Name : ChosenName;
+            if (P.FullRecruit || Label.size()>80 || Label.find_first_not_of(" \t\r\n")==std::string::npos)
+                return false;
+            if (P.Commander && P.Commander!=Leader) return false;
+            if (!P.Commander && !Enlist(Id,Leader)) return false;
+            P.Name=Label;
+            P.FullRecruit=true;
+            P.Promoted=Day;
+            return true;
+        }
+        std::vector<int> Roster(int Leader, bool FullOnly, bool CombatOnly) const
+        {
+            std::vector<int> Result;
+            for (const auto& Entry : People)
+            {
+                const auto& P=Entry.second;
+                if (Leader>0 && P.Commander==Leader && (!FullOnly || P.FullRecruit)
+                    && (!CombatOnly || P.CombatDuty)) Result.push_back(Entry.first);
+            }
+            return Result;
+        }
         bool Customize(int Id, int Leader, const Kit& Choice)
         {
-            if (!People.count(Id) || Leader<=0 || Get(Id).Commander!=Leader || Get(Id).Name.empty())
+            if (!People.count(Id) || Leader<=0 || Get(Id).Commander!=Leader)
                 return false;
             People.at(Id).Loadout=Choice;
             return true;
