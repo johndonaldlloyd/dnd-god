@@ -1,0 +1,70 @@
+#include "../Source/Stillwater/CrossingHost.h"
+#include "../Source/Stillwater/ExpeditionLog.h"
+#include "../Source/Stillwater/Origin.h"
+#include "../Source/Stillwater/Tactics.h"
+#include "../Source/Stillwater/Crossing.h"
+#include "Trial.h"
+#include "../Source/Stillwater/FieldView.h"
+using namespace Expedition;
+int main(int argc,char** argv)
+{
+    const int Stage=argc>1 ? std::stoi(argv[1]) : 7;
+    if (Stage<0 || Stage>7) return 12;
+    Trial T;
+    if (!T.Seed(5)) return 1;
+    View V;
+    volatile int Sum=0;
+    const auto Start=Clock::now();
+    for(int Day=1;Day<=Days;++Day)
+    {
+        if (!T.RunDay(Day)) return 2;
+        if (!Stage) continue;
+        for (int i=0;i<600;++i)
+        {
+            V.Tactical=i%120<60;
+            V.Update(1.f/60);
+            Sum+=int(V.Distance());
+        }
+        if (Stage==1) continue;
+        Crossing C;
+        C.Begin(Day);
+        if (!C.Act(Move::East) || !C.Act(Move::East) || !C.Act(Move::Brace)
+            || !C.Act(Move::Wait) || !C.Act(Move::West) || !C.Act(Move::Strike,0)) return 4;
+        Sum+=C.Units[0].Hp;
+        if (Stage==2) continue;
+        Crossing Gate;
+        Gate.Begin(Day);
+        Gate.Gate=Gate.Wire=true;
+        if (!Gate.Act(Move::Disarm) || !Gate.Act(Move::Shade) || !Gate.Act(Move::Wait)
+            || !Gate.Act(Move::East) || !Gate.Act(Move::Unlock)) return 5;
+        Sum+=Gate.Lit+Gate.Round;
+        if (Stage==3) continue;
+        for (int I=0;I<24 && !C.Over();++I)
+        {
+            auto Aim=Decide(C,Stance::Advance);
+            if (!C.Act(Aim.Action,Aim.Target)) return 6;
+        }
+        Sum+=C.Units[2].Hp;
+        if (Stage==4) continue;
+        Hero H{"Reed",Kin::Elf,Calling::Scout,Past::Courier,Day%16,Day%8};
+        Crossing Fight;
+        if (!H.Create(Fight,Day)) return 7;
+        Sum+=Fight.Units[0].Speed;
+        if (Stage==5) continue;
+        Run Saved,Restored;
+        if (!Saved.Start(H,Day) || !Saved.Apply({Move::Disarm}) ||
+            !Restored.Load(Saved.Save()) || Restored.Save()!=Saved.Save()) return 8;
+        Sum+=Restored.Revision();
+        if (Stage==6) continue;
+        Host Server;
+        if (!Server.Open(H,Day)) return 9;
+        int Owner=Server.Connect(0),Guest=Server.Connect(1);
+        if (!Server.Submit(Owner,0,Move::Disarm) || Server.Submit(Owner,0,Move::Wait)) return 10;
+        Server.Disconnect(Guest);
+        if (!Server.Connect(1) || Server.Submit(Guest,Server.State().Revision(),Move::Wait)) return 11;
+        Sum+=Server.State().Revision();
+    }
+    auto Elapsed=std::chrono::duration<double>(Clock::now()-Start).count();
+    std::cout << Stage << ',' << Elapsed << ',' << Sum << ',';
+    return T.Print(5) ? 0 : 3;
+}

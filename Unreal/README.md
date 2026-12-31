@@ -1,10 +1,10 @@
 # Stillwater village study
 
-UE 5.6 desktop C++ prototype. The two stops are side-by-side previews of a recurring guide. Both use the same world-local appearance record. The block buildings and guide are temporary engine primitives. There is no AI, save integration or character animation yet. Browser saves are unchanged.
+UE 5.6 desktop C++ prototype. The two stops are side-by-side previews of a recurring guide. Both use the same world-local appearance record. The block buildings and guide are temporary engine primitives. The [Crossing playtest](EXPEDITION.md) adds a walking pawn and a tactical HUD with server-side commands and encounter saves. Character animation remains pending. Browser saves are unchanged.
 
 On Windows install UE 5.6 via Epic Games Launcher and Visual Studio 2022 17.14 with Game development with C++, MSVC v143 and a Windows SDK. Right-click Stillwater.uproject and generate Visual Studio project files. Open the solution, build StillwaterEditor using Development Editor / Win64, then open the project.
 
-The Entry map starts empty. Press Play in Selected Viewport and click inside. Use the mouse and WASD to fly forward down the street. Expect four buildings, then six. Compare the two figures on your right. Both should have round heads and the same broad hat. Escape stops play. Check the Output Log for errors. This editor test is pending.
+The Entry map starts empty. Press Play in Selected Viewport and click inside. Use the mouse and WASD to walk down the street. Tab changes perspective and B opens the encounter. Expect four buildings, then six. Compare the two figures on your right. Both should have round heads and the same broad hat. Escape stops play. Check the Output Log for errors. This editor test is pending.
 
 For an independent model test from Unreal/ run
 ```
