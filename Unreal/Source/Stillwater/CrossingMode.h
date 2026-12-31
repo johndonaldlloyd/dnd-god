@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerController.h"
 #include "CrossingHost.h"
 #include "LocalTheme.h"
+#include "Narration.h"
 #include "CrossingMode.generated.h"
 
 UCLASS()
@@ -74,6 +75,12 @@ public:
     void OrderFrom(ACrossingController* Sender,int32 Version,int32 Action);
 private:
     Expedition::Host Match;
+    Expedition::Narration Storyteller;
+    FString PendingCue;
+    double CueStart=0,PollAfter=0;
+    void CycleNarrator();
+    void PollNarrator();
+    void RequestCue();
     TArray<TWeakObjectPtr<ACrossingController>> Players;
     bool bReady=false;
     FString Slot,LastSaved;

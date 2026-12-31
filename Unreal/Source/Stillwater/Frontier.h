@@ -207,7 +207,7 @@ namespace Expedition
             Scene.Raided=W.Metrics().Raids>0;
             Scene.Miri=Party.Miri.Confided;
             Scene.Finch=Party.Finch.Confided;
-            Scene.Confided=!WasInside && (Key==3 || Key==4);
+            Scene.Confided=!AtCourt && !WasInside && (Key==3 || Key==4);
             Scene.BetterGear=Upgrades<Gear.Blade+Gear.Mail;
             Narrator.Resolve(Scene);
             Orders.push_back(Key);

@@ -1,3 +1,4 @@
+#include "../Source/Stillwater/Narration.h"
 #include "../Source/Stillwater/RoadPassport.h"
 #include "../Source/Stillwater/Settlement.h"
 #include "../Source/Stillwater/RoadView.h"
@@ -14,8 +15,8 @@
 using namespace Expedition;
 int main(int argc,char** argv)
 {
-    const int Stage=argc>1 ? std::stoi(argv[1]) : 25;
-    if (Stage<0 || Stage>25) return 12;
+    const int Stage=argc>1 ? std::stoi(argv[1]) : 26;
+    if (Stage<0 || Stage>26) return 12;
     Trial T;
     if (!T.Seed(5)) return 1;
     View V;
@@ -154,6 +155,12 @@ int main(int argc,char** argv)
         if (Stage==24) continue;
         for(int Key:{3,1,4,6}) if (!Invite.Explore(Key)) return 39;
         Sum+=Invite.RegionWar().Estate.Treasury;
+        if (Stage==25) continue;
+        Narration Channel;
+        Channel.Switch("fixture");
+        auto Prompt=Channel.Request(Invite.RegionWar(),Invite.Revision());
+        if (Prompt.empty() || !Channel.Accept(Channel.Ticket,Invite.Revision(),"1")) return 40;
+        Sum+=int(Channel.Line.size());
     }
     auto Elapsed=std::chrono::duration<double>(Clock::now()-Start).count();
     std::cout << Stage << ',' << Elapsed << ',' << Sum << ',';

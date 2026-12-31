@@ -1,4 +1,5 @@
 # Beyond the Grain Road
+Continue with [the chronicle, court and model selector](REALM.md).
 
 Finish or decline the [camp contract](CAMP.md). Finish recruitment before pressing U to leave. The council and vault use the same keyboard commands on the Unreal board and in the portable build.
 

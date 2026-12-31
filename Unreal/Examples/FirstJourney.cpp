@@ -2,9 +2,10 @@
 #include "../Source/Stillwater/CrossingHost.h"
 #include "../Source/Stillwater/RoadView.h"
 #include <iostream>
+#include "VisitorNarrator.h"
 #include "../Source/Stillwater/RoadPassport.h"
 
-int main()
+int main(int argc,char** argv)
 {
     using namespace Expedition;
     Draft D;
@@ -16,14 +17,21 @@ int main()
     int Guest=0;
     RoadPassport Book;
     std::string Key;
+    VisitorNarrator Bridge;
+    const bool Models=argc==2 && std::string(argv[1])=="--bridge";
     while (true)
     {
         const auto& Game=Server.State();
-        const RoadView V(Game);
+        RoadView V(Game);
+        if (Models)
+        {
+            Bridge.Present(Game,V);
+            std::cout<<"O   Narrator   "<<(Bridge.Channel.Model.empty()?"Offline":Bridge.Channel.Model)<<'\n';
+        }
         for (int I=0;I<int(V.Nodes.size());++I)
             std::cout<<std::left<<std::setw(24)<<V.Nodes[I]<<(I%3==2 ? "\n" : " ");
         for (const auto& Line:V.Lines) std::cout<<Line<<'\n';
-        if (Game.RegionWar().Dungeon.Dead) return 0;
+        if (!Game.RegionWar().Duel.Life || Game.RegionWar().Dungeon.Dead) return 0;
         if (Game.RegionWar().Dungeon.Inside && !Game.RegionWar().Dungeon.Pending())
         {
             std::cout<<"Exits ";
@@ -52,6 +60,7 @@ int main()
             std::cout<<"\nADWS (A left, D right, W up, S down), X hit, G guard, E end, U open, T disarm, K smash, L shade\n";
         }
         if (!(std::cin>>Key)) return 0;
+        if (Models && Key=="O") { Bridge.Cycle(); continue; }
         if (Key=="Y" && Game.Road().Finished())
         {
             if (!Guest) Guest=Server.Connect(1);
