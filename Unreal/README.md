@@ -11,3 +11,9 @@ For an independent model test from Unreal/ run
 g++ -std=c++17 Tests/Route.cpp -o route && ./route
 ```
 This checks changes across towns, independent world copies and a different guide. It does not compile Unreal or check rendered pixels.
+
+## Local development
+
+No AWS account, hosted database, game server or API keys are required for this scene. After installing the Windows prerequisites above, double-click StartEditor.cmd to build and launch. For custom installs set UE_ROOT to the folder containing Engine first. Press Play after the editor opens.
+
+On Linux with a C++17 compiler run `sh Unreal/test-local.sh` from the repository root. This runs the route and 1,000-world isolation tests in temporary storage. These are sequential in-memory tests. They do not measure concurrent player capacity, persistence or GPU performance.
