@@ -51,6 +51,11 @@ def dispatch(db, body, cookie):
         if op=="logout":
             sql("DELETE FROM sessions WHERE token=?", digest(cookie))
             return {}, ""
+        if op=="read":
+            v=body.get("version",-1)
+            if type(v)!=int or not -1<=v<=2147483647:
+                raise ValueError
+            return db.read_in(sql,actor,field(body,"id","[a-f0-9]{24}"),v), None
         if op=="watch":
             world = field(body,"id","[a-f0-9]{24}")
             return db.access(sql,world,actor)[2], None
@@ -92,11 +97,9 @@ def dispatch(db, body, cookie):
     v = body.get("version",-1)
     if type(v)!=int or v < -1 or v>2147483647:
         raise ValueError
-    if op=="read":
-        return db.read(actor,world,v), None
     if op=="move":
         nonce = field(body,"nonce","[a-f0-9]{32}")
-        action = field(body,"action","[A-Z1-9]|advance|hold|cautious|accept|resolve|abandon|share|take|clock|leave|restore [0-9]{1,9}")
+        action = field(body,"action","[A-Z1-9]|dawn|mediate|advance|hold|cautious|accept|resolve|abandon|share|take|clock|leave|restore [0-9]{1,9}")
         return {"version":db.change(actor, world, v, nonce, action)}, None
     raise ValueError
 

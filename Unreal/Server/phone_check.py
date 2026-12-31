@@ -42,6 +42,11 @@ with sync_playwright() as p:
     page.set_viewport_size({"width":1280,"height":820})
     page.keyboard.press("1")
     turn(6)
+    tap("tab:realm")
+    tap("move:mediate")
+    turn(7)
+    tap("move:dawn")
+    turn(8)
     assert not errors,errors
     print(page.locator(".mast small").inner_text())
     browser.close()

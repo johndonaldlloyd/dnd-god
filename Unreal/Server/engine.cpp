@@ -118,6 +118,9 @@ int transition(istream& cin,ostream& cout)
     cout<<R"(,"costs":[)";
     for(int i=0;i<9;++i) cout<<(i ? "," : "")<<g.Road().Map.Cost(g.Road().Position,i);
     cout<<']';
+    cout<<R"(,"factions":[)";
+    for(int i=0;i<9;++i) cout<<(i ? "," : "")<<g.Road().Map.Sites[i].Faction;
+    cout<<']';
     cout<<R"(,"roads":[)";
     for (int i=0;i<9;++i) cout<<(i ? "," : "")<<g.Road().Map.Sites[i].Roads;
     cout<<']';

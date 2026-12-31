@@ -26,6 +26,7 @@ SCHEMA = (
     """CREATE TABLE IF NOT EXISTS lessons(account TEXT REFERENCES accounts(id),
        challenge INTEGER CHECK(challenge BETWEEN 1 AND 12), source TEXT REFERENCES worlds(id),
        PRIMARY KEY(account,challenge))""",
+    "CREATE INDEX IF NOT EXISTS expiry ON sessions(expires)",
     "CREATE INDEX IF NOT EXISTS owned ON worlds(lead)",
     "CREATE INDEX IF NOT EXISTS visiting ON worlds(guest)",
 )
@@ -117,21 +118,31 @@ class Store:
 
     def read(self, actor, world, since=-1):
         with self.transaction(False) as sql:
-            lead, guest, version = self.access(sql, world, actor)
-            if since == version:
-                return None
-            save, help_flag = self.checkpoint(sql, world, version)
-            civilians = settlements.status(sql,world)
-            visitor = sql("SELECT hero,level FROM visitors WHERE world=?",world).fetchone()
-            marks = sum(1<<(c-1) for c, in sql("SELECT challenge FROM lessons WHERE account=?",actor))
-            seat = int(actor != lead)
-            _, view = simulate(f"step {int(bool(guest))} {help_flag} {seat} -", save)
-            regions.describe(sql,world,view,civilians)
-            if seat or (guest and view["phase"]==2):
-                view["choices"]=[]
-        home = visitor[1] if visitor and seat else view["level"]
-        _, passport = simulate(f"passport {home} {view['level']} {marks}")
-        view.update(civilians=settlements.summary(civilians,view),passport=passport, visitor=visitor[0] if visitor else "Ally", home=home)
+            return self.read_in(sql, actor, world, since)
+
+    def read_in(self, sql, actor, world, since):
+        row = sql("""SELECT w.lead,w.guest,w.version,s.data,v.hero,v.level,
+                    (SELECT SUM(1 << (challenge-1)) FROM lessons WHERE account=?)
+                    FROM worlds w LEFT JOIN settlements s ON s.world=w.id
+                    LEFT JOIN visitors v ON v.world=w.id
+                    WHERE w.id=? AND (w.lead=? OR w.guest=?)""",
+                  actor,world,actor,actor).fetchone()
+        if not row:
+            raise PermissionError
+        lead,guest,version,data,hero,level,marks = row
+        if since==version:
+            return None
+        save, help_flag = self.checkpoint(sql, world, version)
+        civilians = json.loads(data) if data else None
+        seat = int(actor != lead)
+        _, view = simulate(f"step {int(bool(guest))} {help_flag} {seat} -", save)
+        regions.describe(sql,world,view,civilians)
+        if seat or (guest and view["phase"]==2):
+            view["choices"]=[]
+            view["worldActions"]=[]
+        home = level if level and seat else view["level"]
+        _, passport = simulate(f"passport {home} {view['level']} {marks or 0}")
+        view.update(civilians=settlements.summary(civilians,view),passport=passport, visitor=hero or "Ally", home=home)
         return dict(view, id=world, version=version, seat=seat, paired=bool(guest))
 
     def change(self, actor, world, version, nonce, action):

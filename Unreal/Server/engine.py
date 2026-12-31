@@ -1,5 +1,6 @@
 """Bounded native worker pool. Only the transaction store retains world state."""
 import atexit
+from functools import lru_cache
 import json
 import subprocess
 from pathlib import Path
@@ -61,7 +62,13 @@ def exchange(frame):
     return body
 
 
+# Cache immutable responses only. Decode a fresh view per caller before enrichment.
+projection = lru_cache(maxsize=512)(exchange)
+
+
 def simulate(command, save=""):
-    size, data = exchange((command+"\n"+save).encode()).split(b"\n", 1)
+    readonly = command.startswith("passport ") or (command.startswith("step ") and command.endswith(" -"))
+    worker = projection if readonly else exchange
+    size, data = worker((command+"\n"+save).encode()).split(b"\n", 1)
     n = int(size)
     return data[:n].decode(), json.loads(data[n:])

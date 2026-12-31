@@ -95,3 +95,9 @@ The sticky navigation keeps four panels within reach.
 - **Party** contains guest invitations, checkpoint restoration, nearby reports and the independent settlement clock.
 
 For a short playtest, create a Highvale campaign, share a ration in Talk, accept a patrol, travel to site 4 and resolve it in Talk. Check Pack for the seal. Test battle separately at site 9 by choosing Fight. Keyboard command shortcuts are active on the map and battle screens and in the opened native inventory.
+
+## Realm simulation
+
+Open Realm to review each faction's territory and diplomatic status. Civilian control starts from native road ownership. It evolves separately from the frontier war. Each watch day, neighboring factions evaluate food, threat and prior relations. Wars can transfer unprotected border towns. Mediation consumes a caravan ration to suspend war for two civilian days. The owner can advance a day manually to playtest without waiting an hour. Neither action spends an adventure turn.
+
+Read optimization caches up to 512 immutable native projections. Seat, aid state and native save form part of the key. Session, membership and world records are checked afresh. Each request receives a freshly decoded view.

@@ -49,7 +49,7 @@ function pick(i){
   main.querySelectorAll(".cards button").forEach((b,n)=>b.setAttribute("aria-pressed",String(i===n)));
 }
 let tab="field";
-const tabs=["field","talk","pack","party"];
+const tabs=["field","talk","pack","realm","party"];
 function showTab(next,scroll=true){
   tab=next;
   main.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==next);
@@ -62,6 +62,18 @@ function commands(v){
   if(v.panel===3)return {1:"Previous",2:"Next",3:"Equip / remove",4:"Rune",5:"Repair",6:"Sell",7:"Buy back",G:"Back"};
   if(v.panel===1)return {1:"Hero",2:"Inventory",3:"Explore",4:"Social",5:"Notices",G:"Back"};
   return {Y:"Assist"};
+}
+function realmPanel(v){
+  const s=v.society;
+  const labels={dawn:"Advance one day",mediate:"Mediate · 1 ration"};
+  return `<div data-panel="realm">
+    <section><small>Civilian day ${s.day} · ${s.peace?"Ceasefire · "+s.peace+" days":"Council"}</small>
+    <h2>Relations</h2>${s.relations.map(r=>`<article>${r.pair} · <b>${r.status}</b></article>`).join("")}
+    <p>The settlement clock leaves your adventure turns untouched.</p>
+    <div class="actions">${v.worldActions.map(k=>button("move:"+k,labels[k])).join("")}</div></section>
+    <section><small>Territories</small>${s.banners.map((b,i)=>`<article>${b}<br>${v.towns.filter((_,j)=>s.owners[j]===i).join(" · ")}</article>`).join("")}</section>
+    <section><small>Recent events</small>${s.history.slice().reverse().map(h=>`<p>${h}</p>`).join("")||"<p>The council has yet to meet.</p>"}</section>
+  </div>`;
 }
 function render(v){
   const local=v.nearby[0],job=v.bag.quest||v.offer,pass=v.passport;
@@ -80,7 +92,7 @@ function render(v){
   main.innerHTML=`<div class="mast"><small>${realms[v.region]}　/　Day ${v.day}　/　Turn ${v.version}</small>
     <h1>${title}</h1><div class="status">${v.hero} · ${role}　◇　${v.phase===0?v.watches+" watches":v.bag.rations+" rations"}</div></div>
     <div class="dock" role="group" aria-label="Campaign panels">
-    ${tabs.map((t,i)=>button("tab:"+t,[battle?"Battle":"Map","Talk","Pack","Party"][i])).join("")}</div>
+    ${tabs.map((t,i)=>button("tab:"+t,[battle?"Battle":"Map","Talk","Pack","Realm","Party"][i])).join("")}</div>
     <div data-panel="field" class="split"><section>
     ${battle?`<small>${["Lead","Ally","Foe"][v.turn]} acting · ${v.steps} steps</small>
       <div class="stats">${v.hp.map((hp,i)=>`<div>${["Lead","Ally","Foe"][i]}<b>${hp} HP</b></div>`).join("")}</div>`:`<small>${intro}</small>`}
@@ -108,6 +120,7 @@ function render(v){
     ${v.inventory.map((item,i)=>`<article class="${v.selected===i?"here":""}">${item}</article>`).join("")||"<p>No relics collected yet.</p>"}
     ${v.panel===3?`<div class="actions">${moves}</div>`:v.panel===1&&v.legal.includes("2")?button("move:2","Open inventory"):"<p>Manage relics through the frontier menu.</p>"}
     </section></div>
+    ${realmPanel(v)}
     <div data-panel="party"><section><small>Party & checkpoints</small>
     <p>${v.paired?`${v.visitor} · Visiting at level ${pass.level} ${v.seat?"(home "+v.home+")":""}`:"Solo expedition"}</p>
     <p>World ${v.id.slice(0,6)} · Saved at turn ${v.version}</p>
