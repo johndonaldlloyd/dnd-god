@@ -6,6 +6,7 @@
 #include "Skirmish.h"
 #include "Regiment.h"
 #include "Domain.h"
+#include "HeroBook.h"
 
 namespace Expedition
 {
@@ -17,6 +18,17 @@ namespace Expedition
         Companions Party;
         Vault Dungeon;
         Forge Gear;
+        HeroBook Build;
+        enum class Panel { Closed, Menu, Character };
+        Panel Page=Panel::Closed;
+        bool Manage(int Key,const Atlas&)
+        {
+            if (Key==10) Page=Page==Panel::Menu ? Panel::Closed : Panel::Menu;
+            else if (Page==Panel::Menu && Key==0) Page=Panel::Character;
+            else if (Page==Panel::Character) return Build.Choose(Key);
+            else return false;
+            return true;
+        }
         Director Narrator;
         Chronicle Record;
         bool AtCourt=false;
@@ -79,7 +91,7 @@ namespace Expedition
             Party.Night(Truce>0,Fortified,Changes-Previous);
             if (Truce) --Truce;
         }
-        bool Act(int Key,const Atlas& Map,const Homecoming& Camp,StillwaterPeople::BackgroundWorld& W,std::uint32_t Seed,int Risk)
+        bool Act(int Key,const Atlas& Map,const Homecoming& Camp,StillwaterPeople::BackgroundWorld& W,std::uint32_t Seed,int Risk,int Role)
         {
             if (Dungeon.Dead || !Duel.Life || Orders.size()>=2048) return false;
             const bool WasInside=Dungeon.Inside;
@@ -90,13 +102,32 @@ namespace Expedition
                 if (Key!=26 || !Ready(Camp)) return false;
                 Begin(Map,W);
                 Record.Found(Seed);
+                Build.Begin(Role,Camp.Task.Status==Commission::State::Done);
+            }
+            else if (Page!=Panel::Closed)
+            {
+                if (!Manage(Key,Map)) return false;
+            }
+            else if (!AtCourt && !Dungeon.Inside && Key==11)
+            {
+                Page=Panel::Menu;
             }
             else if (Dungeon.Inside)
             {
                 int Before=Dungeon.Clear;
-                if (!Dungeon.Act(Key,Party,Supply[0])) return false;
+                if (Key>=12 && Key<=14)
+                {
+                    if (!(Build.Spells&(1<<(Key-12))) || !Build.Mana) return false;
+                    if (Key==12 && Dungeon.Hp<16) Dungeon.Hp=std::min(16,Dungeon.Hp+4);
+                    else if (Key==13 && Dungeon.Mail<6) ++Dungeon.Mail;
+                    else if (Key==14 && Dungeon.Blade<6) ++Dungeon.Blade;
+                    else return false;
+                    --Build.Mana;
+                }
+                else if (!Dungeon.Act(Key,Party,Supply[0])) return false;
                 if (Before!=Dungeon.Clear && Dungeon.Room[Dungeon.Here]!=Vault::Kind::Spring)
                     Gear.Salvage(Dungeon.Here,Dungeon.Here==8);
+                if (Dungeon.Wins>Clears) Build.Earn(200);
                 Advance(Map,false);
             }
             else if (Estate.Open)
@@ -121,6 +152,7 @@ namespace Expedition
                     Advance(Map,false);
                     if (Army.Won)
                     {
+                        Build.Earn(150);
                         Owner[Army.Target]=0;
                         Guard[Army.Target]=5;
                         Last=Army.Target;
@@ -140,7 +172,7 @@ namespace Expedition
                 if (!Duel.Playing)
                 {
                     Advance(Map,false);
-                    if (!Duel.Foe) Gear.Salvage(1,false);
+                    if (!Duel.Foe) { Gear.Salvage(1,false); Build.Earn(100); }
                 }
             }
             else if (AtCourt && Key==1)
@@ -158,8 +190,9 @@ namespace Expedition
             }
             else if (Key==5)
             {
-                Dungeon.Blade=Gear.Blade;
-                Dungeon.Mail=Gear.Mail;
+                Build.Mana=Build.Capacity();
+                Dungeon.Blade=Gear.Blade+Build.Attack();
+                Dungeon.Mail=Gear.Mail+Build.Armor();
                 Dungeon.Open(Seed,Risk);
             }
             else if (Key>=6 && Key<=9)
@@ -207,7 +240,7 @@ namespace Expedition
             Scene.Raided=W.Metrics().Raids>0;
             Scene.Miri=Party.Miri.Confided;
             Scene.Finch=Party.Finch.Confided;
-            Scene.Confided=!AtCourt && !WasInside && (Key==3 || Key==4);
+            Scene.Confided=Page==Panel::Closed && !AtCourt && !WasInside && (Key==3 || Key==4);
             Scene.BetterGear=Upgrades<Gear.Blade+Gear.Mail;
             Narrator.Resolve(Scene);
             Orders.push_back(Key);
@@ -216,11 +249,14 @@ namespace Expedition
         std::vector<std::string> Describe(const Atlas& Map) const
         {
             using std::to_string;
+            if (Page==Panel::Menu) return {"Adventure journal","1   Character     G   Return to council"};
+            if (Page==Panel::Character) return Build.Report();
             if (Dungeon.Dead) return {"You fell in the vault. Your journey ends here.", "Last d20 "+to_string(Dungeon.Roll)+"   /   HP 0"};
             if (Dungeon.Inside)
             {
                 auto Lines=Dungeon.Display(Party,Supply[0]);
                 Lines.push_back(Gear.Summary());
+                if (Build.Spells) Lines.push_back("F Mend   L Ward   R Flare   One mana per learned spell   Mana "+to_string(Build.Mana));
                 return Lines;
             }
             if (!Duel.Life) return {"The ridge claimed your life. This campaign has ended."};
@@ -246,7 +282,7 @@ namespace Expedition
                 !Party.Voice.empty() ? Party.Voice : Last<0 ? "No flags changed at last light." : Map.Sites[Last].Name+" fell to the "+Map.Banner(Owner[Last])+".",
                 "1   Wait     2   Fortify (-"+to_string(Party.Finch.Advisor()?1:2)+")     3   Truce (-"+to_string(Party.Miri.Advisor()?4:6)+")",
                 "4   "+Party.Miri.Card(), "5   "+Party.Finch.Card()+"    Bond "+to_string(Party.Bond),
-                "6   Vault    G   Chronicle    /    Cleared "+to_string(Dungeon.Wins)+"    Retreated "+to_string(Dungeon.Escapes),
+                "6 Vault   G Chronicle   T Journal    /    Cleared "+to_string(Dungeon.Wins)+"    Retreated "+to_string(Dungeon.Escapes),
                 Gear.Summary(),
                 "7   Blade   8   Mail   (2 ore + 1 gold, +1 each tier)     9   Sell "+to_string(Gear.Bid())+"    Q   Buy "+to_string(Gear.Price())};
         }

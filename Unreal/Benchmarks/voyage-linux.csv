@@ -1,0 +1,2 @@
+stage,elapsed_s,checksum,world_layer,work,world_cpu_s,world_wall_s,p95_us,p99_us,max_us,foraged,sheltered,meals,jobs,gifts,lessons,trades,raids,opened,closed
+27,4.774,61705182,5,6012000,4.67265,4.67581,186.362,1590.27,42711.1,636102,200109,1363898,1325432,4565,24593,2000,1486,110,94

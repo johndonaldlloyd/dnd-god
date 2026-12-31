@@ -89,7 +89,7 @@ namespace Expedition
             {
                 if (Choice==26 || Border.Active())
                 {
-                    if (!Border.Act(Choice,Story.Map,Camp,Valley,Seed,Difficulty)) return false;
+                    if (!Border.Act(Choice,Story.Map,Camp,Valley,Seed,Difficulty,int(Lead.Role))) return false;
                     while (Valley.CompletedDay()<Border.Day) Dawn();
                     return true;
                 }
