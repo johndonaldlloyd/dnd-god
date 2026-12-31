@@ -2,6 +2,8 @@
 import asyncio
 import logging
 import settlements
+import dm
+import chapter
 from narrator import Director, scene
 from chatgpt_link import Accounts, LinkError
 import os
@@ -14,7 +16,8 @@ from aiohttp import web
 from store import Conflict, Store, digest
 
 ROOT = Path(__file__).resolve().parent
-FILES = {"/": ROOT/"index.html", "/play.js": ROOT/"play.js", "/play.css": ROOT/"play.css",
+FILES = {"/": ROOT/"index.html", "/story.js": ROOT/"story.js", "/play.js": ROOT/"play.js", "/play.css": ROOT/"play.css",
+         "/river.webp": ROOT/"river.webp", "/heroes.png": ROOT.parent/"Content/Creator/Heroes.png",
          "/worlds.jpg": ROOT.parent/"Content/Creator/Worlds.jpg"}
 
 
@@ -66,7 +69,9 @@ def dispatch(db, body, cookie):
         if op=="list":
             rows = sql("SELECT id,version,lead FROM worlds WHERE lead=? OR guest=? ORDER BY id",
                        actor, actor)
-            return {"worlds":[dict(id=w, version=v, seat=int(a!=actor)) for w,v,a in rows]}, None
+            return {"worlds":[dict(id=w, version=v, seat=int(a!=actor),
+                                   title=chapter.load(sql,w,v)["campaign"]["title"])
+                              for w,v,a in rows.fetchall()]}, None
     if op=="create":
         name = field(body,"name","[A-Za-z]{2,12}")
         choices = body.get("choices")
@@ -74,7 +79,7 @@ def dispatch(db, body, cookie):
                 type(v)!=int or not 0<=v<limit for v,limit in zip(choices,[3,3,3,4,4,3])):
             raise ValueError
         command = "new "+str(secrets.randbelow(2147483646)+1)+" "+" ".join(map(str,choices))+" "+name
-        return {"id":db.create(actor,command)}, None
+        return {"id":db.create(actor,command,body.get("draft"))}, None
     if op=="join":
         invite = digest(field(body,"invite",r"[\w-]{32}"))
         with db.transaction() as sql:
@@ -103,7 +108,7 @@ def dispatch(db, body, cookie):
         raise ValueError
     if op=="move":
         nonce = field(body,"nonce","[a-f0-9]{32}")
-        action = field(body,"action","[A-Z1-9]|recruit|warden|steward|buy|sell|dawn|mediate|advance|hold|cautious|accept|resolve|abandon|share|take|clock|leave|restore [0-9]{1,9}")
+        action = field(body,"action","story_[a-z]+|[A-Z1-9]|recruit|warden|steward|buy|sell|dawn|mediate|advance|hold|cautious|accept|resolve|abandon|share|take|clock|leave|restore [0-9]{1,9}")
         return {"version":db.change(actor, world, v, nonce, action)}, None
     raise ValueError
 
@@ -191,16 +196,21 @@ def app(location):
             op=body.get("op")
             token=request.cookies.get("seat","")
             async with limit:
-                if op in ("account","link","finish","models","probe","plan_scene","unlink"):
+                if op=="ask" and not body.get("slug"):
+                    current,cookie=await asyncio.to_thread(dispatch,db,dict(op="read",id=body.get("id")),token)
+                    if current["version"]!=body.get("version"):
+                        raise Conflict
+                    value=dm.local(dm.prepare(current,body))
+                elif op in ("ask","account","link","finish","models","probe","plan_scene","unlink"):
                     if accounts is None or request.host!="127.0.0.1:8787":
                         raise web.HTTPForbidden()
                     actor,_=await asyncio.to_thread(dispatch,db,dict(op="identity"),token)
                     context=None
-                    if op=="plan_scene":
+                    if op in ("plan_scene","ask"):
                         current,_=await asyncio.to_thread(dispatch,db,dict(op="read",id=body.get("id")),token)
                         if current["version"]!=body.get("version"):
                             raise Conflict
-                        context=scene(current)
+                        context=dm.prepare(current,body) if op=="ask" else scene(current)
                     try:
                         value=await asyncio.to_thread(accounts.run,actor,digest(token),body,context)
                     except LinkError as error:
@@ -253,7 +263,7 @@ def app(location):
         return web.FileResponse(FILES[request.path], headers={"Cache-Control":"no-store",
             "Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
 
-    service = web.Application(client_max_size=4096,middlewares=[private_origin])
+    service = web.Application(client_max_size=16384,middlewares=[private_origin])
     async def cleanup(_):
         await asyncio.to_thread(db.close)
 

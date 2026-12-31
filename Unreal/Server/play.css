@@ -74,3 +74,30 @@ section{min-width:0}
 .dock{grid-template-columns:repeat(5,minmax(0,1fr))}
 .dm{grid-column:1/-1}.dm p{font-size:16px}#build{font-size:10px;letter-spacing:1px}@media(max-width:480px){#build{order:3;width:100%}}
 .dm a{color:var(--gold)}#planResult,#identity{overflow-wrap:anywhere}.dm select{min-width:0}
+textarea{display:block;width:100%;min-height:86px;border:1px solid #aa956b;background:#061312;color:#fff5d6;font:17px/1.4 Georgia;padding:12px;margin-top:8px}
+#exchange article{overflow-wrap:anywhere;white-space:pre-wrap}
+#exchange button{display:block;margin-top:10px}
+.portrait{display:grid;grid-template-columns:44% 1fr;gap:4%;align-items:center;overflow-wrap:anywhere;border-bottom:1px solid var(--gold);margin-bottom:15px;background:radial-gradient(ellipse at 18% 70%,var(--aura),transparent 70%)}
+.dye0{--aura:#326355}.dye1{--aura:#986432}.dye2{--aura:#98324f}.dye3{--aura:#627788}
+.figure{width:min(100%,190px);aspect-ratio:1/2;background:url(/heroes.png) left top/300% 100% no-repeat;margin:auto}
+.kin1 .figure{background-position:center}.kin2 .figure{background-position:right}
+.portrait h2{font-size:clamp(23px,4vw,45px);margin:10px 0}
+.episode{grid-column:1/-1;overflow-wrap:anywhere}
+.episode h2{font-size:clamp(27px,4vw,44px);margin:8px 0}
+blockquote{border-left:2px solid var(--gold);margin:10px 0;padding:6px 12px;font-style:italic;color:#efd1a3}
+.episode details{margin-bottom:0}
+.episode{padding:0;display:grid;grid-template-columns:40% minmax(0,1fr);overflow:hidden;background:linear-gradient(125deg,#172d2b,#061313)}
+.prose{padding:clamp(15px,3vw,30px)}
+.panorama{overflow:hidden;position:relative;min-height:250px;background:#071514;display:grid;place-items:center;container-type:size}
+.panorama>div{width:max(100cqw,100cqh);aspect-ratio:1;position:absolute;background:url(/river.webp) left top/200% 200%;animation:reveal 500ms ease-out}
+.chapel>div{background-position:right top}.ferry>div{background-position:left bottom}.bridge>div{background-position:right bottom}
+@keyframes reveal{from{opacity:.45;transform:scale(1.04)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.panorama>div{animation:none}}
+@media(max-width:740px){.episode{display:block}.panorama{height:clamp(145px,26vh,265px);min-height:0}.episode .actions button{flex:1 1 135px}.prose p{margin-bottom:8px}.mast h1{font-size:29px}}
+.lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center;margin:12px 0}
+.lanes div{background:#224e40;padding:7px;font-size:16px}
+.lanes .danger{background:#6a2b20}
+.ferry>div,.bridge>div{top:0}
+.episode .actions button{white-space:normal;overflow-wrap:anywhere}
+.episode .prose{min-width:0}
+@media(min-width:741px){.episode{grid-template-columns:42% minmax(0,1fr)}.panorama{max-height:510px}}
