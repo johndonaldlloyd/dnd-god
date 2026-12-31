@@ -58,3 +58,34 @@ footer{z-index:10}
  .explore .episode .ferry>div{top:-4%}
  .roads{margin-top:0}
 }
+.explore .episode{grid-column:auto;scroll-margin-top:45px}
+.backMap{display:none}
+.maptools .primary{background:#f3d394;color:#14201f}
+.spanScene,.nativeBoard{position:relative;isolation:isolate;background:linear-gradient(#060b16aa,transparent 34%,#06121b61),url(/span.webp) center/cover;border:1px solid #b2925e;align-self:start}
+.spanScene{width:min(100%,76vh);aspect-ratio:1;margin:auto}
+.nativeBoard{aspect-ratio:53/35;margin:12px auto}
+.spanScene canvas,.nativeBoard canvas{width:100%;height:100%;position:absolute;top:0;left:0;pointer-events:none;z-index:1}
+.duel,.threat,.targets{position:absolute;left:0;right:0;font:600 clamp(12px,1.3vw,16px) system-ui;color:#fff9dc}
+.duel{display:flex;justify-content:space-between;background:#061112dc;padding:10px 12px}
+.duel span+span{color:#ffbc9d}
+.threat{top:37%;padding:6px;text-align:center;background:linear-gradient(90deg,transparent,#2c0808e8 20% 80%,transparent);text-shadow:0 1px 2px black;z-index:2}
+.targets{inset:49% 10% 3%;display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.targets>*{border:1px solid #ffd29699;display:flex;align-items:end;justify-content:center;padding:0;text-align:center;border-radius:4px;font:600 clamp(11px,1.2vw,15px) system-ui}
+.targets .unsafe{background:repeating-linear-gradient(120deg,#bc30295c 0 9px,#8a171786 9px 12px)}
+.targets .safe{background:#12805e71}
+.targets span{color:#fff1d2;padding:7px 0;background:#0e1111de;width:100%}
+.targets button{border:2px solid #ffe190}
+.targets button:hover,.targets button:focus-visible{border-color:white;filter:brightness(1.35)}
+.nativeBoard .stepTile{position:absolute;transform:translate(-50%,-50%);width:14%;min-height:35px;z-index:2;padding:0;background:transparent;color:white;text-shadow:0 1px 3px #000;border:none}
+.nativeBoard .stepTile:hover{background:#efffdd5c}
+.fighting .panorama,.fighting h2,.fighting .prose>small,.fighting .prose>p{display:none}
+.fighting .prose{display:flex;flex-direction:column}
+.fighting blockquote{margin-top:0;font-size:16px}
+.fighting .actions{order:1}.fighting article,.fighting details{order:2}
+.fighting .actions button{flex:1 1 43%;font-size:15px;padding:9px}
+@media(max-width:740px){
+ .backMap{float:right;display:block;border:none;color:var(--gold);background:none;min-height:35px;padding:3px 7px;font-size:14px}
+ .fighting .prose{padding-top:8px}
+ .fighting .actions{margin-top:0}
+ .maptools button{padding:4px 10px}
+}

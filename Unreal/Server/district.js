@@ -1,7 +1,7 @@
 "use strict";
 // Walkable paving in the painted plate's 530 x 662 coordinate space.
 // A waypoint never spends a turn. Landmark commands go through the normal move API.
-const sites={chapel:[148,282],bridge:[300,253],quay:[222,352],ferry:[333,422]};
+const sites={chapel:[148,282],bridge:[294,260],quay:[222,352],ferry:[333,422]};
 const siteNames={chapel:"Chapel",bridge:"Bridge",quay:"Quay",ferry:"Ferry house"};
 const paving=[[125,285],[194,275],[271,243],[329,266],[316,286],[353,322],[321,374],[318,397],[350,425],[272,462],[241,489],[262,606],[189,606],[197,485],[92,418],[134,354],[109,312]];
 const length2d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -34,7 +34,7 @@ function fieldMap(v){
   return `<div class="stage"><div class="plate ${c.campaign.tone.toLowerCase()}">
     <canvas width="1060" height="1324" aria-label="The ferry district. Tap cobbles to walk or use the named destinations."></canvas>
     ${markers}
-    </div><div class="maptools">${button("roads","Roads ↗")}${button("focus","◎ Centre")}</div>
+    </div><div class="maptools">${button("roads","Roads")}${button("focus","Centre")}${button("inspect",({ferry:"Talk to Iona",chapel:"Investigate",bridge:"Face collector",quay:"Journal"})[c.place],"primary")}</div>
     <div class="travelTip">${v.seat?"Following the party leader":c.dead?"Fallen":c.ending?"Take the road onward":"Tap the path to walk · Names to travel"}</div></div>`;
 }
 const art={};
@@ -68,7 +68,10 @@ function stopField(){
 function mountField(v){
   stopField();
   const el=document.querySelector(".plate canvas");
-  if(!el||tab!=="field")return;
+  if(tab!=="field")return;
+  const arena=document.querySelector(".nativeBoard canvas,.spanScene canvas");
+  if(arena)return mountBattle(v,arena);
+  if(!el)return;
   const c=v.chapter, reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   const g=el.getContext("2d");
   g.setTransform(2,0,0,2,0,0);
@@ -126,7 +129,7 @@ function mountField(v){
     if(v.paired)actors.push(["ally",x+30,y+16,65]);
     if(!c.ending)actors.push(["guard",326,213,70]);
     const u=(Math.sin(t*.46)+1)/2;
-    actors.push(["local",139+142*u,402+28*u,56,!1,Math.cos(t*.46)>0]);
+    actors.push(["local",139+142*u,402+28*u,56,false,Math.cos(t*.46)>0]);
     actors.sort((a,b)=>a[2]-b[2]).forEach(args=>figure(g,...args));
     for(let i=0;i<33;i++){
       const a=(i*111+t*9)%530,b=(i*43+t*15)%662;
@@ -142,4 +145,77 @@ function mountField(v){
     }
   }
   draw(performance.now());
+}
+
+// A distinct battle view for each ruleset. Only server-offered actions get hit targets.
+function bridgeView(v){
+  const c=v.chapter;
+  const turn=(c.round-1)%3,hot=[[1],[0,2],[1,2]][turn];
+  const lanes=["Cover","Span","Cargo"].map((name,i)=>{
+    const key=i<c.lane?"story_left":"story_right";
+    const possible=Math.abs(i-c.lane)===1&&c.options[key];
+    const text=`<span>${name}<br>${hot.includes(i)?"Hit":"Safe"}${i===c.lane?" · Here":""}</span>`;
+    return possible?button("move:"+key,text,hot.includes(i)?"unsafe":"safe"):
+        `<div class="${hot.includes(i)?"unsafe":"safe"}">${text}</div>`;
+  }).join("");
+  return `<div class="spanScene">
+    <canvas width="1000" height="1000" aria-label="Collector opposite your party on the bridge"></canvas>
+    <div class="duel"><span>${v.hero} · ${c.hp} HP</span><span>Collector · ${c.enemy} HP</span></div>
+    <div class="threat">${["Sweep across center","Hook both sides","Volley outside cover"][turn]} · ${4+c.risk} damage</div>
+    <div class="targets">${lanes}</div></div>`;
+}
+function nativeView(v){
+  return '<div class="nativeBoard"><canvas width="1060" height="700" aria-label="Five by three crossing"></canvas></div>';
+}
+function cell(i){
+  const x=i%5,y=Math.floor(i/5);
+  return [212+53*(x-y),78+27*(x+y)];
+}
+function drawNative(v,canvas,g){
+  const board=canvas.parentNode;
+  const active=v.tiles.indexOf("ABX"[v.turn]);
+  const offsets={W:-5,S:5,A:-1,D:1};
+  const actions={};
+  for(const [k,n] of Object.entries(offsets))if(v.legal.includes(k))actions[active+n]=k;
+  for(const [i,t] of [...v.tiles].entries()){
+    const [x,y]=cell(i);
+    const key=t==="X"&&v.legal.includes("X")?"X":actions[i];
+    g.beginPath();g.moveTo(x-52,y);g.lineTo(x,y-26);g.lineTo(x+52,y);g.lineTo(x,y+26);g.closePath();
+    g.fillStyle=key?"#369c88b8":i===active?"#bc9c50bf":"#05191d82";g.fill();
+    g.strokeStyle=key?"#acffeb":"#d2be88";g.stroke();
+    if(t==="#"||t==="!"){
+      g.fillStyle="#ffd499";g.textAlign="center";g.font="bold 16px Georgia";
+      g.fillText(t==="#"?"Gate":"Wire",x,y+4);
+    }
+    if(key&&!board.querySelector('[data-op="move:'+key+'"]')){
+      const b=document.createElement("button");
+      b.className="stepTile";
+      b.dataset.op="move:"+key;
+      b.setAttribute("aria-label",commands(v)[key]);
+      b.textContent=key;
+      b.style.left=x/530*100+"%";b.style.top=y/350*100+"%";
+      board.append(b);
+    }
+  }
+  for(const [i,t] of [...v.tiles].entries()){
+    if(!"ABX".includes(t))continue;
+    const [x,y]=cell(i);
+    figure(g,({A:v.chapter.kin,B:"ally",X:"guard"})[t],x,y+4,68,i===active?"#ecc565":"");
+  }
+}
+function mountBattle(v,canvas){
+  const g=canvas.getContext("2d");
+  g.setTransform(2,0,0,2,0,0);
+  const c=v.chapter;
+  function paint(){
+    if(!canvas.isConnected)return;
+    g.clearRect(0,0,530,500);
+    if(v.tiles)return drawNative(v,canvas,g);
+    figure(g,"guard",250,176,113,"#b73133ae");
+    if(c.joined)figure(g,"iona",75,242,84);
+    if(v.paired)figure(g,"ally",413,241,88,c.aid?"#e3b64d":"");
+    figure(g,c.kin,[118,250,382][c.lane],380,129,"#1d8e84c9");
+  }
+  paint();
+  for(const img of Object.values(art))if(!img.complete)img.addEventListener("load",paint,{once:true});
 }

@@ -58,9 +58,9 @@ function preview(){
 function chapterPanel(v){
   const c=v.chapter;
   const world=c.campaign;
-  const choices=Object.entries(c.options).filter(([k])=>!(k.slice(6) in sites)).map(([k,label])=>button("move:"+k,escapeText(label))).join("");
+  const choices=Object.entries(c.options).filter(([k])=>!(k.slice(6) in sites)&&!["story_left","story_right"].includes(k)).map(([k,label])=>button("move:"+k,escapeText(label))).join("");
   return `<section class="episode"><div class="panorama ${c.place}" role="img" aria-label="${escapeText(c.title)}"><div></div></div><div class="prose"><small>${escapeText(world.title)} · ${c.ending?"Epilogue":world.tone}</small>
-  <h2>${escapeText(c.title)}</h2>${!c.log.length?`<p>${escapeText(world.premise)}</p>`:""}<p>${escapeText(c.text)}</p>
+  ${c.fighting?"":button("tab:field","Back to map","backMap")}<h2>${escapeText(c.title)}</h2>${!c.log.length?`<p>${escapeText(world.premise)}</p>`:""}<p>${escapeText(c.text)}</p>
   ${c.ending&&!c.dead?`<p>Vow ${c.fulfilled?"kept":"unfulfilled"} · ${escapeText(c.vow)}</p>`:""}
   ${world.law==="Rising water"&&!c.flooded&&!c.ending?`<small>Flood in ${6-(c.tide||0)} journeys · lose up to 3 HP</small>`:""}
   ${c.log.length&&c.log.at(-1)!==c.title&&c.log.at(-1)!==c.ending?`<blockquote>${escapeText(c.log.at(-1))}</blockquote>`:""}
@@ -76,11 +76,8 @@ function companion(c){
 }
 function battlefield(c){
   if(!c.fighting)return "";
-  const turn=(c.round-1)%3,hot=[[1],[0,2],[1,2]][turn];
-  return `<article><small>You · ${c.hp} HP　/　Collector · ${c.enemy} HP</small>
-  <div class="lanes">${["Cover","Span","Cargo"].map((s,i)=>`<div class="${hot.includes(i)?"danger":""}">${s}<br>${i===c.lane?"◆ You":"–"}<br>${hot.includes(i)?"Hit":"Safe"}</div>`).join("")}</div>
-  <p>${["Sweep across center","Hook both sides","Volley outside cover"][turn]} · ${4+c.risk} damage after your action. Zero HP can kill you.</p>
-  <small>${c.charges} skill uses · ${c.aid?"Guest distraction +2":"Your move"}</small></article>`;
+  return `<article><small>${c.charges} skill uses · ${c.aid?"Guest distraction +2":"Lethal combat"}</small>
+  <p>Step to an adjacent lane or use a skill. The collector attacks after your action. Zero HP can kill you.</p></article>`;
 }
 const tones=["Heroic","Uneasy","Dread"], laws=["Sanctuary","Blood toll","Rising water"];
 function sessionZero(){

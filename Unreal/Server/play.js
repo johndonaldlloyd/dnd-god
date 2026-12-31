@@ -122,17 +122,17 @@ function render(v){
     <div class="dock" role="group" aria-label="Campaign panels">
     ${tabs.map((t,i)=>button("tab:"+t,[battle?"Battle":"Map","Talk","Pack","Realm","Party"][i])).join("")}</div>
     <div data-panel="field" class="field">
-    ${v.phase===0?`<div class="explore">${!v.chapter.fighting?fieldMap(v):""}${chapterPanel(v)}</div>
+    ${v.phase===0?`<div class="explore ${v.chapter.fighting?"fighting":""}">${v.chapter.fighting?bridgeView(v):fieldMap(v)}${chapterPanel(v)}</div>
     <details class="roads"><summary>Regional roads · ${local.name} · ${v.watches} watches</summary>`:""}
     <div class="split"><section>
     ${battle?`<small>${["Lead","Ally","Foe"][v.turn]} acting · ${v.steps} steps</small>
       <div class="stats">${v.hp.map((hp,i)=>`<div>${["Lead","Ally","Foe"][i]}<b>${hp} HP</b></div>`).join("")}</div>`:`<small>${intro}</small>`}
     ${v.phase===0&&job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
-    <div class="map ${battle?"battle":""}">${map.map((n,i)=>{
+    ${battle?nativeView(v):`<div class="map">${map.map((n,i)=>{
       const travel=v.phase===0&&v.legal.includes(String(i+1));
       const text=v.phase===0?`<b>${i+1}</b>${v.towns[i]}${travel?`<i>−${v.costs[i]} watch${v.costs[i]>1?"es":""}</i>`:v.camp===i?"<i>Here</i>":""}`:n;
       return travel?button("move:"+(i+1),text,"route"):`<span class="${battle?"unit"+(n==="·"?"Empty":n):v.position===i?"here":""}">${text}</span>`;
-    }).join("")}</div>
+    }).join("")}</div>`}
     ${v.phase!==0?`<div class="actions">${moves}</div>`:button("tab:talk","Speak with "+local.resident+" →","primary")}
     ${battle&&!v.paired?`<article><small>Ally orders · ${v.bag.stance||"advance"}</small><div class="row">${orders}</div></article>`:""}
     </section><section id="journal"><small>Field notes</small></section></div>${v.phase===0?"</details>":""}</div>
@@ -201,6 +201,7 @@ async function run(op){
   if(op!=="poll")note("");
   const [cmd,arg]=op.split(":");
   try{
+    if(cmd==="inspect")document.querySelector(".episode").scrollIntoView({block:"start"});
     if(cmd==="roads"){
       const roads=document.querySelector(".roads");
       roads.open=true;
@@ -236,8 +237,13 @@ async function run(op){
       const action=cmd==="restore"?"restore "+value("target"):arg;
       if(cmd==="restore"&&!confirm("Return to this checkpoint and dismiss any guest?"))return;
       await api("move",{id:state.id,version:state.version,action,nonce:crypto.randomUUID().replaceAll("-","")});
-      if(action.startsWith("story_"))showTab("field");
+      if(action.startsWith("story_"))tab="field";
       if(action==="leave"&&state.seat)await lobby();else await read(state.id);
+      if(action.startsWith("story_")&&state){
+        if(!state.chapter.fighting&&!sites[action.slice(6)]&&action!=="story_retreat"){
+          document.querySelector(".episode")?.scrollIntoView({block:"start"});
+        }else window.scrollTo(0,0);
+      }
     }
   }catch(e){
     if(e instanceof Error && document.getElementById("planResult")){
