@@ -9,6 +9,7 @@
 #include "HeroBook.h"
 #include "Satchel.h"
 #include "Wilds.h"
+#include "Embassy.h"
 
 namespace Expedition
 {
@@ -23,7 +24,8 @@ namespace Expedition
         HeroBook Build;
         Satchel Pack;
         Wilds Land;
-        enum class Panel { Closed, Menu, Character, Inventory, Explore };
+        Embassy Diplomacy;
+        enum class Panel { Closed, Menu, Character, Inventory, Explore, Social };
         Panel Page=Panel::Closed;
         bool Manage(int Key,const Atlas& Map)
         {
@@ -38,6 +40,8 @@ namespace Expedition
             else if (Page==Panel::Menu && Key==0) Page=Panel::Character;
             else if (Page==Panel::Menu && Key==1) Page=Panel::Inventory;
             else if (Page==Panel::Menu && Key==2) Page=Panel::Explore;
+            else if (Page==Panel::Menu && Key==3) Page=Panel::Social;
+            else if (Page==Panel::Social) return Diplomacy.Act(Key,Gear,Day,Truce);
             else if (Page==Panel::Inventory) return Pack.Choose(Key,Gear);
             else if (Page==Panel::Character) return Build.Choose(Key);
             else return false;
@@ -83,7 +87,7 @@ namespace Expedition
                 for (int I=0;I<9;++I)
                 {
                     if (Owner[I]==F) { Income+=1+(Map.Sites[I].Stores>=5); continue; }
-                    if (I%4==0 || Truce) continue;
+                    if (I%4==0 || Truce || Diplomacy.Friendly(F,Owner[I])) continue;
                     int Friends=0;
                     for (int J=0;J<9;++J) if (Owner[J]==F && Map.Linked(I,J)) ++Friends;
                     int Score=Friends*3+Map.Sites[I].Stores-Guard[I]*2;
@@ -184,7 +188,7 @@ namespace Expedition
             {
                 int Target=-1;
                 for (int I=1;I<8;++I)
-                    if (I!=4 && Owner[I]!=0 && (Target<0 || Guard[I]<Guard[Target])) Target=I;
+                    if (I!=4 && Owner[I]!=0 && !Diplomacy.Friendly(0,Owner[I]) && (Target<0 || Guard[I]<Guard[Target])) Target=I;
                 if (Truce || !Army.Muster(Target,Supply[0],Party.Finch.Loyal())) return false;
             }
             else if (Duel.Playing)
@@ -271,7 +275,8 @@ namespace Expedition
         std::vector<std::string> Describe(const Atlas& Map) const
         {
             using std::to_string;
-            if (Page==Panel::Menu) return {"Adventure journal","1   Character    2   Pack    3   Wilds    G   Return to council"};
+            if (Page==Panel::Menu) return {"Adventure journal","1   Character    2   Pack    3   Wilds   4   Envoys    G   Return to council"};
+            if (Page==Panel::Social) return Diplomacy.Report(Gear,Supply);
             if (Page==Panel::Explore) return Land.Report(Build,Gear);
             if (Page==Panel::Inventory) return Pack.Report(Gear);
             if (Page==Panel::Character) return Build.Report();
