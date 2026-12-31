@@ -1,6 +1,6 @@
 # Stillwater village study
 
-UE 5.6 desktop C++ prototype. The two stops are side-by-side previews of a recurring guide. Both use the same world-local appearance record. The block buildings and guide are temporary engine primitives. There is no AI, save integration or character animation yet. Browser saves are unchanged.
+UE 5.6 desktop C++ prototype. The two stops are side-by-side previews of a recurring guide. Both use the same world-local appearance record. The block buildings and guide are temporary engine primitives. Only the standalone waterworks persist. There is no AI or character animation yet. Browser saves are unchanged.
 
 On Windows install UE 5.6 via Epic Games Launcher and Visual Studio 2022 17.14 with Game development with C++, MSVC v143 and a Windows SDK. Right-click Stillwater.uproject and generate Visual Studio project files. Open the solution, build StillwaterEditor using Development Editor / Win64, then open the project.
 
@@ -26,13 +26,20 @@ This compiles the project editor target against an installed engine. It does not
 
 ## Waterworks playtest
 
-Use one standalone editor player with the game viewport focused. The blockout uses the first town (Headwater) and second (Reedbank). Fly between the houses near ground level. Press I for a local report. Water crates and a market stall are temporary shapes. Markets close below three units.
+Use one standalone editor player with the game viewport focused. The blockout uses the first town (Headwater) and second (Reedbank). Fly between the houses near ground level. Press I for a local report and next-dawn forecast. Emptying the last two units feeds everyone that day. A shortage begins when fewer than two are available before consumption. Water crates and a market stall are temporary shapes. Markets close below three units.
 
 - N advances one day anywhere. Each town consumes two water. The damaged channel supplies three total, restored supplies four. Excess beyond eight spills.
 - F at Headwater switches between keeping all flow upstream and sending two units per day downstream.
 - R at Headwater spends two upstream water to repair the leak. H loads two units there or delivers them at Reedbank. Moving around costs no time.
+- At Headwater, look just past the crates on the right. F should raise the gate for sharing and lower it for diversion. R fills the gap facing the road. Restart Play and check that both changes remain. Inspect before and after F to compare tomorrow’s local reserves without advancing time.
 - From fresh saves press N three times. Inspect Reedbank for a closed market and one shortage day. Return upstream, press F, R, H. Deliver with H downstream. Repeat the haul once. Advance a day and verify Reedbank trades again. Restart Play and check both reserves. Compare with sharing on day zero without repairing.
 
-One writer only. Saved/Valley-0.txt and Valley-1.txt rotate on accepted orders. Shut down play and move both files together to a backup folder to start fresh. A corrupt slot falls back to its valid sibling. If both existing files fail validation, writes stop. This first journal supports 50,000 actions, uses an accidental-corruption check and trusts the local user. It stores the valley only. Browser saves are untouched. No multiplayer, network authority, real art, persistent NPC integration or offline time progression yet.
+One writer only. Saved/Valley-0.txt and Valley-1.txt rotate on accepted orders. Shut down play and move both files together to a backup folder to start fresh. A torn or damaged v1 slot falls back to its valid sibling. The next accepted order replaces the damaged copy. This first journal supports 50,000 actions, uses an accidental-corruption check and trusts the local user. It stores the valley only. Browser saves are untouched. No multiplayer, network authority, real art, persistent NPC integration or offline time progression yet.
+
+### Move or recover a valley
+
+Stop Play on both machines. Back up each machine’s existing slots separately, then copy the source slots together into an empty Saved slot pair, keeping their exact names and bytes. A first action creates only Valley-1.txt. No conversion is needed for valley-v1. Do not combine snapshots from different sessions. Two valid slots must contain consecutive turns of the same history with even revisions in slot 0.
+
+Unknown formats, unreadable or oversized files, mismatched pairs and damage without a valid sibling block play orders. Preserve both originals before restoring a known good pair or a single verified slot in its original position. If a file changes during play or a write cannot be verified, restart Play and inspect with I before retrying. An unverified action may already have landed. This check does not lock files against concurrent writers.
 
 Tested with sh Unreal/test-local.sh and node --test. Editor compilation, input, visual transitions and save rotation on Windows remain unverified.

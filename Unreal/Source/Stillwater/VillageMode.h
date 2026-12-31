@@ -1,7 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
-#include "Waterworks.h"
+#include "ValleyJournal.h"
 #include "VillageMode.generated.h"
 
 UCLASS()
@@ -13,14 +13,13 @@ public:
     virtual void StartPlay() override;
     virtual void Tick(float DeltaSeconds) override;
 private:
-    StillwaterValley::Valley Valley;
+    StillwaterValley::Journal Saves;
     TArray<TWeakObjectPtr<AActor>> Stalls;
     TArray<TWeakObjectPtr<AActor>> Stores;
+    TWeakObjectPtr<AActor> Gate;
+    TWeakObjectPtr<AActor> Patch;
     bool Ready = false;
-    bool Recovery = false;
-    void RefreshMarket();
-    void LoadValley();
-    bool CommitValley(const StillwaterValley::Valley& Next);
+    void RefreshWaterworks();
     UPROPERTY()
     TObjectPtr<UStaticMesh> Cube;
     UPROPERTY()

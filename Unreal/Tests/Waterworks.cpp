@@ -6,6 +6,19 @@ int main()
 {
     Valley Left, Right;
     auto Apply=[](Valley& V, Order O,int At=0) { assert(V.Apply(O,At,V.Revision())==Result::Applied); };
+    // Exactly enough to drink closes trade but is not a missed ration.
+    Valley Forecast;
+    const auto Original=Forecast.Save();
+    assert(Forecast.AtDawn(1).Water==2 && !Forecast.AtDawn(1).Trading());
+    assert(Forecast.Save()==Original && Forecast.Day==0);
+    Apply(Forecast,Order::Rest);
+    assert(Forecast.AtDawn(1).Water==0 && Forecast.AtDawn(1).ShortageDays==0);
+    Apply(Forecast,Order::Rest);
+    assert(Forecast.AtDawn(1).ShortageDays==1);
+    Apply(Forecast,Order::Share);
+    assert(Forecast.AtDawn(1).ShortageDays==0 && Forecast.AtDawn(0).Water==5);
+    Apply(Forecast,Order::Restore);
+    assert(Forecast.AtDawn(0).Water==4);
     for (int i=0;i<3;++i) Apply(Left,Order::Rest,-1);
     assert(Left.Towns[1].ShortageDays==1 && !Left.Towns[1].Trading());
     assert(Left.Towns[1].Price()>Left.Towns[0].Price());
@@ -39,7 +52,12 @@ int main()
         {
             const auto Before=A.Save();
             const auto Move=Moves[Dice()%6];
+            const Town Predicted[]={A.AtDawn(0),A.AtDawn(1)};
             const auto ResultCode=A.Apply(Move,Dice()%2,A.Revision());
+            if (Move==Order::Rest)
+                for (int I=0;I<2;++I)
+                    assert(Predicted[I].Water==A.Towns[I].Water &&
+                           Predicted[I].ShortageDays==A.Towns[I].ShortageDays);
             if (ResultCode!=Result::Applied) assert(Before==A.Save());
             for (auto T:A.Towns) assert(T.Water>=0 && T.Water<=8);
         }

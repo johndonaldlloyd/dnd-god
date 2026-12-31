@@ -27,22 +27,31 @@ namespace StillwaterValley
         void Dawn()
         {
             ++Day;
-            const int Flow = Repaired ? 4 : 3;
-            const int Lower = Diverted ? 0 : 2;
-            for (int I=0; I<2; ++I)
-            {
-                auto& Place=Towns[I];
-                const int Available=Place.Water+(I==0 ? Flow-Lower : Lower);
-                if (Available<2) ++Place.ShortageDays;
-                Place.Water=Available<2 ? 0 : Available-2;
-                if (Place.Water>8) Place.Water=8;
-            }
+            for (int I=0; I<2; ++I) Towns[I]=AtDawn(I);
         }
     public:
         Town Towns[2];
         int Day=0;
         bool Repaired=false, Diverted=true, Carrying=false;
+        // Inspection and actual settlement use the same consumption and spill rules.
+        Town AtDawn(int Index) const
+        {
+            Town Place=Towns[Index];
+            const int Flow=Repaired ? 4 : 3;
+            const int Lower=Diverted ? 0 : 2;
+            const int Available=Place.Water+(Index==0 ? Flow-Lower : Lower);
+            if (Available<2) ++Place.ShortageDays;
+            Place.Water=Available<2 ? 0 : Available-2;
+            if (Place.Water>8) Place.Water=8;
+            return Place;
+        }
         int Revision() const { return static_cast<int>(History.size()); }
+        static constexpr int MaxBytes = Limit+32;
+        bool IsSuccessorOf(const Valley& Previous) const
+        {
+            return Revision()==Previous.Revision()+1 &&
+                History.compare(0,Previous.History.size(),Previous.History)==0;
+        }
         Result Apply(Order Action, int At, int Expected)
         {
             if (Expected!=Revision()) return Result::Stale;
@@ -87,7 +96,7 @@ namespace StillwaterValley
         bool Load(const std::string& Data)
         {
             const std::string Prefix="valley-v1:";
-            if (Data.size()>Limit+32 || Data.compare(0,Prefix.size(),Prefix)!=0) return false;
+            if (Data.size()>MaxBytes || Data.compare(0,Prefix.size(),Prefix)!=0) return false;
             const auto End=Data.find('#');
             if (End==std::string::npos || End-Prefix.size()>Limit) return false;
             if (Data.substr(End+1)!=std::to_string(Checksum(Data.substr(0,End)))) return false;

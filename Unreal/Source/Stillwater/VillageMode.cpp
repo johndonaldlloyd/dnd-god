@@ -13,6 +13,53 @@
 #include "GameFramework/PlayerController.h"
 #include "UObject/ConstructorHelpers.h"
 
+namespace
+{
+    struct FValleyFiles
+    {
+        static FString Path(int Index)
+        {
+            return FPaths::Combine(FPaths::ProjectSavedDir(),FString::Printf(TEXT("Valley-%d.txt"),Index));
+        }
+
+        StillwaterValley::Slot Read(int Index) const
+        {
+            using StillwaterValley::FileState;
+            const FString Name=Path(Index);
+            auto& Files=IFileManager::Get();
+            if (!Files.FileExists(*Name)) return {};
+            const int64 Size=Files.FileSize(*Name);
+            TArray<uint8> Data;
+            if (Size<0 || Size>StillwaterValley::Valley::MaxBytes ||
+                !FFileHelper::LoadFileToArray(Data,*Name) || Data.Num()!=Size)
+                return {FileState::Unreadable,{}};
+            if (Size==0) return {FileState::Present,{}};
+            return {FileState::Present,std::string(reinterpret_cast<const char*>(Data.GetData()),Data.Num())};
+        }
+
+        bool Write(int Index, const std::string& Bytes) const
+        {
+            return FFileHelper::SaveStringToFile(UTF8_TO_TCHAR(Bytes.c_str()),*Path(Index),
+                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+        }
+    };
+
+    const TCHAR* ValleyWarning(StillwaterValley::Recovery State)
+    {
+        using StillwaterValley::Recovery;
+        switch (State)
+        {
+            case Recovery::Fallback: return TEXT("Recovered one valley slot. Next action replaces the damaged copy.");
+            case Recovery::Changed: return TEXT("Valley files changed. Writes stopped. Restart Play.");
+            case Recovery::Unverified: return TEXT("Save uncertain. Writes stopped. Restart Play to check the last action.");
+            case Recovery::Conflict: return TEXT("Valley saves disagree. Writes stopped. Restore a matching pair.");
+            case Recovery::Incompatible: return TEXT("Unknown valley format. Writes stopped. Check the game version.");
+            case Recovery::Unreadable: return TEXT("Valley file unreadable or too large. Writes stopped. Check both files.");
+            default: return TEXT("No valid valley save. Writes stopped. Back up both files before recovery.");
+        }
+    }
+}
+
 AVillageMode::AVillageMode()
 {
     PrimaryActorTick.bCanEverTick = true;
@@ -71,7 +118,12 @@ void AVillageMode::StartPlay()
     }
 
     if (GetNetMode()!=NM_Standalone) return;
-    LoadValley();
+    FValleyFiles Disk;
+    Saves.Open(Disk);
+    if (Saves.State()!=StillwaterValley::Recovery::Ready)
+        if (auto* PC=Scene->GetFirstPlayerController()) PC->ClientMessage(ValleyWarning(Saves.State()));
+    Ready=true;
+    if (!Saves.Writable()) return;
     for (const auto& Stop : Plan.Stops)
     {
         const double X=Stop.Center;
@@ -82,51 +134,26 @@ void AVillageMode::StartPlay()
         for (int I=0;I<8;++I)
             Stores.Add(TWeakObjectPtr<AActor>(Place(Cube,{X-145+42.0*I,255,20},{38,38,40})));
     }
-    RefreshMarket();
-    Ready=true;
-}
-
-namespace
-{
-    FString ValleySlot(int Index)
+    // A raised sluice beside the upstream crates. Leave a break in the
+    // street-facing wall until the player pays for the repair.
+    const double X=Plan.Stops[0].Center+400.0;
+    Place(Cube,{X,255,35},{320,125,70});
+    Place(Cube,{X,312,100},{320,12,60});
+    for (double Side : {-1.0,1.0})
     {
-        return FPaths::Combine(FPaths::ProjectSavedDir(),FString::Printf(TEXT("Valley-%d.txt"),Index));
+        Place(Cube,{X+Side*100,198,100},{120,12,60});
+        Place(Cube,{X+100,255+Side*73,140},{18,18,280});
     }
+    Place(Cube,{X+100,255,290},{26,170,20});
+    Patch=Place(Cube,{X,198,100},{80,12,60});
+    Gate=Place(Cube,{X+100,255,120},{14,100,100});
+    if (Gate.IsValid()) Gate->SetActorEnableCollision(false);
+    RefreshWaterworks();
 }
 
-void AVillageMode::LoadValley()
+void AVillageMode::RefreshWaterworks()
 {
-    bool Found=false;
-    for (int Slot=0;Slot<2;++Slot)
-    {
-        FString Data;
-        const auto Path=ValleySlot(Slot);
-        if (!IFileManager::Get().FileExists(*Path)) continue;
-        Found=true;
-        StillwaterValley::Valley Candidate;
-        if (FFileHelper::LoadFileToString(Data,*Path) && Candidate.Load(TCHAR_TO_UTF8(*Data))
-            && Candidate.Revision()%2==Slot && Candidate.Revision()>Valley.Revision())
-            Valley=Candidate;
-    }
-    Recovery=Found && Valley.Revision()==0;
-}
-
-bool AVillageMode::CommitValley(const StillwaterValley::Valley& Next)
-{
-    const auto Path=ValleySlot(Next.Revision()%2);
-    const auto Encoded=Next.Save();
-    FString Data;
-    if (!FFileHelper::SaveStringToFile(UTF8_TO_TCHAR(Encoded.c_str()),*Path,
-            FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
-        || !FFileHelper::LoadFileToString(Data,*Path) || Encoded!=TCHAR_TO_UTF8(*Data))
-        return false;
-    Valley=Next;
-    RefreshMarket();
-    return true;
-}
-
-void AVillageMode::RefreshMarket()
-{
+    const auto& Valley=Saves.View();
     auto Visible=[](TWeakObjectPtr<AActor> Part,bool Show)
     {
         if (AActor* Actor=Part.Get())
@@ -135,6 +162,13 @@ void AVillageMode::RefreshMarket()
             Actor->SetActorEnableCollision(Show);
         }
     };
+    Visible(Patch,Valley.Repaired);
+    if (AActor* Panel=Gate.Get())
+    {
+        FVector Position=Panel->GetActorLocation();
+        Position.Z=Valley.Diverted ? 120.0 : 225.0;
+        Panel->SetActorLocation(Position);
+    }
     for (int I=0;I<Stalls.Num();++I) Visible(Stalls[I],Valley.Towns[I/4].Trading());
     for (int I=0;I<Stores.Num();++I) Visible(Stores[I],I%8<Valley.Towns[I/8].Water);
 }
@@ -147,15 +181,16 @@ void AVillageMode::Tick(float DeltaSeconds)
     if (!PC || !PC->GetPawn()) return;
     using StillwaterValley::Order;
     using StillwaterValley::Result;
+    const auto& Valley=Saves.View();
     Order Action=Order::Rest;
     const bool Inspect=PC->WasInputKeyJustPressed(EKeys::I);
     if (PC->WasInputKeyJustPressed(EKeys::R)) Action=Order::Restore;
     else if (PC->WasInputKeyJustPressed(EKeys::F)) Action=Valley.Diverted ? Order::Share : Order::Divert;
     else if (PC->WasInputKeyJustPressed(EKeys::H)) Action=Valley.Carrying ? Order::Deliver : Order::Haul;
     else if (!Inspect && !PC->WasInputKeyJustPressed(EKeys::N)) return;
-    if (Recovery)
+    if (!Saves.Writable())
     {
-        PC->ClientMessage(TEXT("No valid valley save. Back up the Valley files before recovery. Writes disabled."));
+        PC->ClientMessage(ValleyWarning(Saves.State()));
         return;
     }
     const FVector Pos=PC->GetPawn()->GetActorLocation();
@@ -168,15 +203,18 @@ void AVillageMode::Tick(float DeltaSeconds)
         const auto Outcome=Next.Apply(Action,At,Valley.Revision());
         if (Outcome!=Result::Applied)
         {
-            PC->ClientMessage(Outcome==Result::OutOfReach ? TEXT("Out of reach of this waterworks.") :
+            PC->ClientMessage(Outcome==Result::JournalFull ? TEXT("Valley journal full. Back up both files.") :
+                Outcome==Result::OutOfReach ? TEXT("Out of reach of this waterworks.") :
                 TEXT("No change. Check the works, water supply and space for cargo."));
             return;
         }
-        if (!CommitValley(Next))
+        FValleyFiles Disk;
+        if (!Saves.Commit(Disk,Next))
         {
-            PC->ClientMessage(TEXT("Save failed. Action cancelled."));
+            PC->ClientMessage(ValleyWarning(Saves.State()));
             return;
         }
+        RefreshWaterworks();
     }
     FString Report=FString::Printf(TEXT("Day %d | Cargo %d"),Valley.Day,Valley.Carrying ? 2 : 0);
     if (At>=0)
@@ -189,4 +227,11 @@ void AVillageMode::Tick(float DeltaSeconds)
             Valley.Diverted?TEXT("diverted"):TEXT("sharing"));
     }
     PC->ClientMessage(Report);
+    if (Inspect && At>=0)
+    {
+        const auto Tomorrow=Valley.AtDawn(At);
+        PC->ClientMessage(FString::Printf(TEXT("Next dawn at current flow: %d/8 water, market %s%s"),
+            Tomorrow.Water,Tomorrow.Trading() ? TEXT("open") : TEXT("closed"),
+            Tomorrow.ShortageDays>Valley.Towns[At].ShortageDays ? TEXT(", one more shortage day") : TEXT("")));
+    }
 }
