@@ -1,0 +1,14 @@
+{
+  "parts": [
+    {"id":"willow","slot":"body","rig":"tall"},
+    {"id":"granite","slot":"body","rig":"compact"},
+    {"id":"longcoat","slot":"armor","rig":"tall"},
+    {"id":"shortcoat","slot":"armor","rig":"compact"},
+    {"id":"stride","slot":"animation","rig":"tall"},
+    {"id":"march","slot":"animation","rig":"compact"}
+  ],
+  "characters": [
+    {"id":"elf-scout","body":"willow","armor":"longcoat","animation":"stride"},
+    {"id":"dwarf-warden","body":"granite","armor":"shortcoat","animation":"march"}
+  ]
+}
