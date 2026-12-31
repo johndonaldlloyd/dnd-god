@@ -1,3 +1,4 @@
+#include "../Source/Stillwater/Settlement.h"
 #include "../Source/Stillwater/RoadView.h"
 #include "../Source/Stillwater/Atlas.h"
 #include "../Source/Stillwater/Figure.h"
@@ -12,8 +13,8 @@
 using namespace Expedition;
 int main(int argc,char** argv)
 {
-    const int Stage=argc>1 ? std::stoi(argv[1]) : 12;
-    if (Stage<0 || Stage>12) return 12;
+    const int Stage=argc>1 ? std::stoi(argv[1]) : 13;
+    if (Stage<0 || Stage>13) return 12;
     Trial T;
     if (!T.Seed(5)) return 1;
     View V;
@@ -92,6 +93,8 @@ int main(int argc,char** argv)
         if (Stage==11) continue;
         if (!Created.Explore(14) || !Created.Explore(15) || !Restored.Load(Created.Save())) return 17;
         Sum+=int(RoadView(Restored).Lines.back().size());
+        if (Stage==12) continue;
+        for (const auto& Town:Settlement::Build(Restored.Road().Map)) Sum+=int(Town.Lots.size());
     }
     auto Elapsed=std::chrono::duration<double>(Clock::now()-Start).count();
     std::cout << Stage << ',' << Elapsed << ',' << Sum << ',';

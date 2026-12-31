@@ -90,6 +90,7 @@ void ACrossingMode::StartFrom(ACrossingController* Sender,int32 Resume,const TAr
     }
     else { Offer(TEXT("Invalid campaign request.")); return; }
     if (!Match.Restore(Chosen.Save())) { Offer(TEXT("Could not restore encounter.")); return; }
+    if (Chosen.HasJourney()) BuildDistricts(Chosen.Road().Map);
     bReady=true;
     for (int32 I=0;I<Players.Num();++I)
         if (auto* PC=Players[I].Get())

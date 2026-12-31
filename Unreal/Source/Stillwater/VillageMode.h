@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "ValleyJournal.h"
+#include "Atlas.h"
 #include "VillageMode.generated.h"
 
 UCLASS()
@@ -12,6 +13,8 @@ public:
     AVillageMode();
     virtual void StartPlay() override;
     virtual void Tick(float DeltaSeconds) override;
+protected:
+    void BuildDistricts(const Expedition::Atlas& Layout);
 private:
     StillwaterValley::Journal Saves;
     TArray<TWeakObjectPtr<AActor>> Stalls;
@@ -25,3 +28,4 @@ private:
     UPROPERTY()
     TObjectPtr<UStaticMesh> Sphere;
 };
+
