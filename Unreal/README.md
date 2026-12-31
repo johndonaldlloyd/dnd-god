@@ -1,12 +1,12 @@
 # Stillwater village study
 
-Start with the [campaign creator](CREATOR.md) and [implementation plan](IMPLEMENTATION.md). New sessions now open the creator before entering the village.
+Start with the [campaign creator](CREATOR.md) and [implementation plan](IMPLEMENTATION.md). New sessions now open the creator before starting [The Grain Road](FIRST-JOURNEY.md).
 
-UE 5.6 desktop C++ prototype. The two stops are side-by-side previews of a recurring guide. Both use the same world-local appearance record. The block buildings and guide are temporary engine primitives. The [Crossing playtest](EXPEDITION.md) adds an encounter with AI and separate saves. Character animation remains pending. Browser saves are unchanged.
+UE 5.6 desktop C++ prototype. The two stops are side-by-side previews of a recurring guide. Both use the same world-local appearance record. The block buildings and guide are temporary engine primitives. The [Crossing playtest](EXPEDITION.md) adds an encounter with AI and separate saves. Field figures use procedural limb swings. Browser saves are unchanged.
 
 On Windows install UE 5.6 via Epic Games Launcher and Visual Studio 2022 17.14 with Game development with C++, MSVC v143 and a Windows SDK. Right-click Stillwater.uproject and generate Visual Studio project files. Open the solution, build StillwaterEditor using Development Editor / Win64, then open the project.
 
-The Entry map starts empty. Press Play in Selected Viewport and click inside. Use the mouse and WASD to walk down the street. Tab changes perspective and B opens the tactical board. Expect four buildings, then six. Compare the two figures on your right. Both should have round heads and the same broad hat. Escape stops play. Check the Output Log for errors. This editor test is pending.
+The Entry map starts empty. Press Play in Selected Viewport and click inside. Close the regional map with B. Use the mouse and WASD to walk down the street. Tab changes perspective and B opens the regional or tactical board. Expect four buildings, then six. Compare the two figures on your right. Both should have round heads and the same broad hat. Escape stops play. Check the Output Log for errors. This editor test is pending.
 
 For an independent model test from Unreal/ run
 ```
@@ -45,3 +45,4 @@ Stop Play on both machines. Back up each machine’s existing slots separately, 
 Unknown formats, unreadable or oversized files, mismatched pairs and damage without a valid sibling block play orders. Preserve both originals before restoring a known good pair or a single verified slot in its original position. If a file changes during play or a write cannot be verified, restart Play and inspect with I before retrying. An unverified action may already have landed. This check does not lock files against concurrent writers.
 
 Tested with sh Unreal/test-local.sh and node --test. Editor compilation, input, visual transitions and save rotation on Windows remain unverified.
+
