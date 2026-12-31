@@ -34,4 +34,17 @@ int main()
         int Lead=H.Connect(0),Guest=H.Connect(1);
         assert(!H.Travel(Guest,R.Revision(),0) && H.Travel(Lead,R.Revision(),0) && !H.Travel(Lead,R.Revision(),0));
     }
+    auto C=Begin();
+    assert(C.Explore(3) && !C.Explore(3) && C.Explore(4));
+    assert(C.RegionWar().Day==4 && C.RegionWar().Party.Miri.Confided);
+    assert(C.Explore(2) && C.Explore(0));
+    assert(C.RegionWar().Party.Miri.Fulfilled && C.RegionWar().Party.Bond==3);
+    Run Again;
+    assert(Again.Load(C.Save()) && RoadView(Again).Lines==RoadView(C).Lines);
+    Companions Solo;
+    assert(!Solo.Talk(3) && !Solo.Talk(4));
+    Solo.Finch.Joined=true;
+    Solo.Night(false,true,0);
+    Solo.Night(false,true,1);
+    assert(Solo.Finch.Fulfilled && Solo.Finch.Loyal() && !Solo.Miri.Fulfilled);
 }

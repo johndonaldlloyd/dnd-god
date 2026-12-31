@@ -14,8 +14,8 @@
 using namespace Expedition;
 int main(int argc,char** argv)
 {
-    const int Stage=argc>1 ? std::stoi(argv[1]) : 17;
-    if (Stage<0 || Stage>17) return 12;
+    const int Stage=argc>1 ? std::stoi(argv[1]) : 18;
+    if (Stage<0 || Stage>18) return 12;
     Trial T;
     if (!T.Seed(5)) return 1;
     View V;
@@ -120,6 +120,9 @@ int main(int argc,char** argv)
         if (!Created.Explore(26)) return 25;
         for (int K=0;K<12;++K) if (!Created.Explore(0)) return 26;
         Sum+=Created.RegionWar().Changes;
+        if (Stage==17) continue;
+        if (!Created.Explore(3) || !Created.Explore(4) || !Restored.Load(Created.Save())) return 27;
+        Sum+=int(Restored.RegionWar().Party.Miri.Card().size());
     }
     auto Elapsed=std::chrono::duration<double>(Clock::now()-Start).count();
     std::cout << Stage << ',' << Elapsed << ',' << Sum << ',';

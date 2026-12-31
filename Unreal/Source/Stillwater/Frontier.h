@@ -1,5 +1,5 @@
 #pragma once
-#include "Homecoming.h"
+#include "Companions.h"
 
 namespace Expedition
 {
@@ -8,6 +8,7 @@ namespace Expedition
         std::vector<int> Orders;
         std::array<int,9> Owner{},Guard{};
         std::array<int,3> Supply{{4,4,4}};
+        Companions Party;
         int Day=0,Truce=0,Changes=0,Last=-1;
         bool Active() const { return !Orders.empty(); }
         static bool Ready(const Homecoming& Camp)
@@ -24,10 +25,12 @@ namespace Expedition
             Supply[0]+=int(W.Status(1).Store.Food/5);
             Supply[2]+=int(W.Metrics().Raids);
             Day=W.CompletedDay();
+            Party.Meet(W.People());
         }
         // Rotate initiative. A banner can take at most one adjacent outpost a day.
-        void Advance(const Atlas& Map)
+        void Advance(const Atlas& Map,bool Fortified)
         {
+            const int Previous=Changes;
             ++Day;
             Last=-1;
             for (int N=0;N<3;++N)
@@ -54,6 +57,7 @@ namespace Expedition
                     Last=Target;
                 }
             }
+            Party.Night(Truce>0,Fortified,Changes-Previous);
             if (Truce) --Truce;
         }
         bool Act(int Key,const Atlas& Map,const Homecoming& Camp,StillwaterPeople::BackgroundWorld& W)
@@ -64,26 +68,32 @@ namespace Expedition
                 if (Key!=26 || !Ready(Camp)) return false;
                 Begin(Map,W);
             }
+            else if (Key==3 || Key==4)
+            {
+                if (!Party.Talk(Key)) return false;
+            }
             else
             {
                 if (Key==1)
                 {
-                    if (Supply[0]<2) return false;
+                    int Cost=Party.Finch.Advisor() ? 1 : 2;
+                    if (Supply[0]<Cost) return false;
                     int Weak=-1;
                     for (int I=1;I<8;++I)
                         if (Owner[I]==0 && Guard[I]<5 && (Weak<0 || Guard[I]<Guard[Weak])) Weak=I;
                     if (Weak<0) return false;
-                    Supply[0]-=2;
+                    Supply[0]-=Cost;
                     Guard[Weak]+=2;
                 }
                 else if (Key==2)
                 {
-                    if (Truce || Supply[0]<6) return false;
-                    Supply[0]-=6;
+                    int Cost=Party.Miri.Advisor() ? 4 : 6;
+                    if (Truce || Supply[0]<Cost) return false;
+                    Supply[0]-=Cost;
                     Truce=3;
                 }
                 else if (Key!=0) return false;
-                Advance(Map);
+                Advance(Map,Key==1);
             }
             Orders.push_back(Key);
             return true;
@@ -93,8 +103,9 @@ namespace Expedition
             using std::to_string;
             return {"Border council   /   Day "+to_string(Day)+"   /   Supplies "+to_string(Supply[0])+"   /   Truce "+to_string(Truce),
                 std::string("A  ")+Map.Banner(0)+"     B  "+Map.Banner(1)+"     C  "+Map.Banner(2)+"     Number = guard",
-                Last<0 ? "No flags changed at last light." : Map.Sites[Last].Name+" fell to the "+Map.Banner(Owner[Last])+".",
-                "1   Wait     2   Reinforce weakest outpost (-2)     3   Buy three days of peace (-6)"};
+                !Party.Voice.empty() ? Party.Voice : Last<0 ? "No flags changed at last light." : Map.Sites[Last].Name+" fell to the "+Map.Banner(Owner[Last])+".",
+                "1   Wait     2   Fortify (-"+to_string(Party.Finch.Advisor()?1:2)+")     3   Truce (-"+to_string(Party.Miri.Advisor()?4:6)+")",
+                "4   "+Party.Miri.Card(), "5   "+Party.Finch.Card()+"    Bond "+to_string(Party.Bond)};
         }
     };
 }
