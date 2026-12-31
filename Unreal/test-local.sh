@@ -16,3 +16,7 @@ grep -q 'Seat of' "$tmp/log"
 grep -q 'Outpost captured' "$tmp/log"
 grep -q 'Treasury 19   Approval 62' "$tmp/log"
 python3 Narration/playtest.py "$tmp/journey"
+
+"${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror Server/engine.cpp -o "$tmp/engine"
+cp Server/engine.py Server/store.py Server/test_store.py "$tmp/"
+(cd "$tmp" && unset TEST_DATABASE_URL && python3 -m unittest test_store)

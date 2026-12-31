@@ -1,0 +1,140 @@
+"""Stillwater local development server. Bind to loopback only."""
+import asyncio
+import os
+import re
+import secrets
+import time
+from pathlib import Path
+
+from aiohttp import web
+from store import Conflict, Store, digest
+
+ROOT = Path(__file__).resolve().parent
+FILES = {"/": ROOT/"index.html", "/play.js": ROOT/"play.js", "/play.css": ROOT/"play.css",
+         "/worlds.jpg": ROOT.parent/"Content/Creator/Worlds.jpg"}
+
+
+def field(body, name, pattern):
+    value = body.get(name)
+    if not isinstance(value, str) or not re.fullmatch(pattern, value):
+        raise ValueError(name)
+    return value
+
+
+def dispatch(db, body, cookie):
+    op = body.get("op")
+    now = int(time.time())
+    if op in ("register", "login"):
+        token = secrets.token_urlsafe(32)
+        with db.transaction() as sql:
+            sql("DELETE FROM sessions WHERE expires<=?", now)
+            if op=="register":
+                key = secrets.token_urlsafe(32)
+                actor = secrets.token_hex(12)
+                sql("INSERT INTO accounts VALUES(?,?)", actor, digest(key))
+            else:
+                key = field(body, "key", r"[\w-]{43}")
+                row = sql("SELECT id FROM accounts WHERE credential=?", digest(key)).fetchone()
+                if not row:
+                    raise PermissionError
+                actor = row[0]
+            sql("INSERT INTO sessions VALUES(?,?,?)", digest(token), actor, now+86400)
+        return ({"key":key} if op=="register" else {}), token
+    with db.transaction(op=="logout") as sql:
+        row = sql("SELECT account FROM sessions WHERE token=? AND expires>?",
+                  digest(cookie), now).fetchone()
+        if not row:
+            raise web.HTTPUnauthorized()
+        actor = row[0]
+        if op=="logout":
+            sql("DELETE FROM sessions WHERE token=?", digest(cookie))
+            return {}, ""
+        if op=="list":
+            rows = sql("SELECT id,version,lead FROM worlds WHERE lead=? OR guest=? ORDER BY id",
+                       actor, actor)
+            return {"worlds":[dict(id=w, version=v, seat=int(a!=actor)) for w,v,a in rows]}, None
+    if op=="create":
+        name = field(body,"name","[A-Za-z]{2,12}")
+        choices = body.get("choices")
+        if not isinstance(choices,list) or len(choices)!=6 or any(
+                type(v)!=int or not 0<=v<limit for v,limit in zip(choices,[3,3,3,4,4,3])):
+            raise ValueError
+        command = "new "+str(secrets.randbelow(2147483646)+1)+" "+" ".join(map(str,choices))+" "+name
+        return {"id":db.create(actor,command)}, None
+    if op=="join":
+        invite = digest(field(body,"invite",r"[\w-]{32}"))
+        with db.transaction() as sql:
+            row = sql("SELECT id,version FROM worlds WHERE invite=? AND lead<>? AND guest IS NULL"+
+                      (" FOR UPDATE" if db.pg else ""), invite, actor).fetchone()
+            if not row:
+                raise PermissionError
+            world, version = row
+            save, flag = db.checkpoint(sql,world,version)
+            sql("UPDATE worlds SET guest=?,invite=NULL WHERE id=?", actor, world)
+            db.append(sql, world, version+1, actor, secrets.token_hex(), "join", save, flag)
+        return {"id":world}, None
+    world = field(body,"id","[a-f0-9]{24}")
+    if op=="invite":
+        with db.transaction() as sql:
+            owner, guest, _ = db.access(sql,world,actor,True)
+            if owner!=actor or guest:
+                raise PermissionError
+            invite = secrets.token_urlsafe(24)
+            sql("UPDATE worlds SET invite=? WHERE id=?",digest(invite),world)
+        return {"invite":invite}, None
+    v = body.get("version",-1)
+    if type(v)!=int or v < -1 or v>2147483647:
+        raise ValueError
+    if op=="read":
+        return db.read(actor,world,v), None
+    if op=="move":
+        nonce = field(body,"nonce","[a-f0-9]{32}")
+        action = field(body,"action","[A-Z1-9]|leave|restore [0-9]{1,9}")
+        return {"version":db.change(actor, world, v, nonce, action)}, None
+    raise ValueError
+
+
+def app(location):
+    db = Store(location)
+    limit = asyncio.Semaphore(12)
+
+    async def api(request):
+        if request.headers.get("X-Stillwater")!="1" or request.content_type!="application/json":
+            raise web.HTTPForbidden()
+        try:
+            body = await request.json()
+            if not isinstance(body,dict):
+                raise ValueError
+            async with limit:
+                value, cookie = await asyncio.to_thread(dispatch,db,body,request.cookies.get("seat",""))
+        except PermissionError:
+            raise web.HTTPForbidden()
+        except Conflict:
+            raise web.HTTPConflict()
+        except ValueError:
+            raise web.HTTPBadRequest()
+        response = web.json_response(value, headers={"Cache-Control":"no-store"})
+        if cookie:
+            response.set_cookie("seat",cookie,httponly=True,samesite="Strict",max_age=86400,
+                                secure=request.secure)
+        elif cookie=="":
+            response.del_cookie("seat")
+        return response
+
+    async def static(request):
+        return web.FileResponse(FILES[request.path], headers={
+            "Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
+
+    service = web.Application(client_max_size=4096)
+    async def cleanup(_):
+        await asyncio.to_thread(db.close)
+
+    service.on_cleanup.append(cleanup)
+    service.router.add_post("/api",api)
+    for path in FILES:
+        service.router.add_get(path,static)
+    return service
+
+
+if __name__=="__main__":
+    web.run_app(app(os.getenv("DATABASE_URL",str(ROOT/"worlds.sqlite"))),host="127.0.0.1",port=8787)
