@@ -39,4 +39,19 @@ int main()
     assert(S.Choose(3,F) && S.Choose(2,F) && S.Boost(1)==4 && !S.Choose(3,F));
     for(int J=0;J<6;++J) S.Wear();
     assert(!S.Boost(1) && S.Choose(4,F) && S.Boost(1)==4);
+    auto Wild=Journal();
+    assert(Wild.Explore(2) && RoadView(Wild).Nodes[8].find("???")!=std::string::npos);
+    assert(!Wild.Explore(8) && Wild.Explore(1) && !Wild.Explore(10));
+    assert(Wild.Explore(13) && Wild.Explore(1) && Wild.Explore(9));
+    const auto& L=Wild.RegionWar().Land;
+    assert(L.Events==1 && Wild.Explore(0) && Wild.Explore(1) && !L.Danger && L.Events==1);
+    assert(Copy.Load(Wild.Save()) && RoadView(Copy).Nodes==RoadView(Wild).Nodes);
+    for(int Goal:{4,5,8})
+    {
+        if(!L.Reach(Goal)) { assert(Wild.Explore(0) && Wild.Explore(3)); if(L.Danger) assert(Wild.Explore(9)); }
+        assert(Wild.Explore(Goal));
+        if(L.Danger) assert(Wild.Explore(9));
+    }
+    int Day=Wild.RegionWar().Day;
+    assert(Wild.Explore(0) && Wild.RegionWar().Day==Day+1 && Wild.Explore(8));
 }

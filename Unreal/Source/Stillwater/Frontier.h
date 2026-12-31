@@ -8,6 +8,7 @@
 #include "Domain.h"
 #include "HeroBook.h"
 #include "Satchel.h"
+#include "Wilds.h"
 
 namespace Expedition
 {
@@ -21,13 +22,22 @@ namespace Expedition
         Forge Gear;
         HeroBook Build;
         Satchel Pack;
-        enum class Panel { Closed, Menu, Character, Inventory };
+        Wilds Land;
+        enum class Panel { Closed, Menu, Character, Inventory, Explore };
         Panel Page=Panel::Closed;
-        bool Manage(int Key,const Atlas&)
+        bool Manage(int Key,const Atlas& Map)
         {
+            if (Page==Panel::Explore && (Key!=10 || Land.Danger))
+            {
+                int Days=Land.Travel(Key,Build,Pack,Gear);
+                if (!Days) return false;
+                while (Days--) Advance(Map,false);
+                return true;
+            }
             if (Key==10) Page=Page==Panel::Menu ? Panel::Closed : Panel::Menu;
             else if (Page==Panel::Menu && Key==0) Page=Panel::Character;
             else if (Page==Panel::Menu && Key==1) Page=Panel::Inventory;
+            else if (Page==Panel::Menu && Key==2) Page=Panel::Explore;
             else if (Page==Panel::Inventory) return Pack.Choose(Key,Gear);
             else if (Page==Panel::Character) return Build.Choose(Key);
             else return false;
@@ -107,6 +117,7 @@ namespace Expedition
                 Begin(Map,W);
                 Pack.Find(0,1);
                 Pack.Find(1,1);
+                Land.Begin(Seed,Map.Climate);
                 Record.Found(Seed);
                 Build.Begin(Role,Camp.Task.Status==Commission::State::Done);
             }
@@ -260,7 +271,8 @@ namespace Expedition
         std::vector<std::string> Describe(const Atlas& Map) const
         {
             using std::to_string;
-            if (Page==Panel::Menu) return {"Adventure journal","1   Character    2   Pack    G   Return to council"};
+            if (Page==Panel::Menu) return {"Adventure journal","1   Character    2   Pack    3   Wilds    G   Return to council"};
+            if (Page==Panel::Explore) return Land.Report(Build,Gear);
             if (Page==Panel::Inventory) return Pack.Report(Gear);
             if (Page==Panel::Character) return Build.Report();
             if (Dungeon.Dead) return {"You fell in the vault. Your journey ends here.", "Last d20 "+to_string(Dungeon.Roll)+"   /   HP 0"};
