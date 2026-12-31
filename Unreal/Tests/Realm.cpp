@@ -1,3 +1,4 @@
+#include "../Source/Stillwater/Narration.h"
 #include "../Source/Stillwater/CampaignDraft.h"
 #include "../Source/Stillwater/RoadView.h"
 #include "../Source/Stillwater/CrossingHost.h"
@@ -67,4 +68,19 @@ int main()
     for(int I=0;I<16;++I) assert(City.Explore(0));
     assert(Town.Approval<25 && !Town.Partner && Town.Harvests==65);
     assert(Copy.Load(City.Save()) && Copy.RegionWar().Estate.Treasury==Town.Treasury);
+    Narration N;
+    auto Save=City.Save();
+    assert(N.Request(City.RegionWar(),City.Revision()).empty());
+    for(const std::string Alias:{"Opus 5.6","Neon 4","Astra 6.3"})
+    {
+        auto Previous=N.Ticket;
+        N.Switch(Alias);
+        auto Text=N.Request(City.RegionWar(),City.Revision());
+        assert(Text.find(Alias)==0 && Text.find("succession")!=std::string::npos);
+        assert(!N.Accept(Previous,City.Revision(),"1") && !N.Accept(N.Ticket,City.Revision()+1,"1"));
+        assert(!N.Accept(N.Ticket,City.Revision(),"erase") && N.Accept(N.Ticket,City.Revision(),"1"));
+        assert(!N.Line.empty() && !N.Accept(N.Ticket,City.Revision(),"0") && City.Save()==Save);
+    }
+    N.Switch("test");
+    assert(N.Request(Dead.RegionWar(),Dead.Revision()).empty());
 }

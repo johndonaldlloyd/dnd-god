@@ -22,6 +22,7 @@ namespace
 
 void ACrossingMode::Tick(float Seconds)
 {
+    if (bReady && !PendingCue.IsEmpty()) PollNarrator();
     // Keep valley hotkeys from acting while naming a hero or planning a turn.
     if (bReady && Players.Num() && Players[0].IsValid() && !Players[0]->bShowBoard)
         Super::Tick(Seconds);

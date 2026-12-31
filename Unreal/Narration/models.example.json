@@ -1,0 +1,19 @@
+{
+  "Opus 5.6": {
+    "format": "messages",
+    "endpoint": "https://example.invalid/v1/messages",
+    "model": "replace-with-verified-model-id",
+    "key_env": "FIRST_PROVIDER_KEY"
+  },
+  "Neon 4": {
+    "format": "chat",
+    "endpoint": "https://example.invalid/v1/chat/completions",
+    "model": "replace-with-verified-model-id",
+    "key_env": "SECOND_PROVIDER_KEY"
+  },
+  "Astra 6.3": {
+    "format": "ollama",
+    "endpoint": "http://127.0.0.1:11434/api/chat",
+    "model": "replace-with-installed-model-id"
+  }
+}

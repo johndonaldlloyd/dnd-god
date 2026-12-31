@@ -56,6 +56,12 @@ void ACrossingMode::Logout(AController* Exiting)
 void ACrossingMode::OrderFrom(ACrossingController* Sender,int32 Version,int32 Action)
 {
     if (!bReady || !Sender || !Sender->Ticket || Version!=Match.State().Revision()) return;
+    if (Action==47 && Match.IsLead(Sender->Ticket))
+    {
+        CycleNarrator();
+        Publish();
+        return;
+    }
     if (Action==45)
     {
         if (Match.Assist(Sender->Ticket,Version)) Publish();
@@ -126,12 +132,16 @@ void ACrossingMode::Publish()
     const FString Status=C.Over() ? (C.Units[2].Hp ? TEXT("Raid succeeds") : TEXT("Road secured")) :
         FString::Printf(TEXT("%c to act   /   %d steps"),TEXT("ABX")[C.Turn()],C.Steps);
     const TCHAR* ClassNames[]={TEXT("Vanguard"),TEXT("Scout"),TEXT("Warden")};
-    const Expedition::RoadView View(Run);
+    Expedition::RoadView View(Run);
+    RequestCue();
+    if (!Storyteller.Line.empty() && !View.Lines.empty()) View.Lines.back()=Storyteller.Line;
     TArray<FString> Messages,Places;
     TArray<int32> Links;
     for (const auto& Line:View.Lines) Messages.Add(UTF8_TO_TCHAR(Line.c_str()));
     for (const auto& Node:View.Nodes) Places.Add(UTF8_TO_TCHAR(Node.c_str()));
     for (int Mask:View.Links) Links.Add(Mask);
+    const FString ModelName=Storyteller.Model.empty() ? TEXT("Offline") : UTF8_TO_TCHAR(Storyteller.Model.c_str());
+    if (!Messages.IsEmpty()) Messages[0]+=FString::Printf(TEXT("    O   %s"),*ModelName);
     for (auto Weak:Players)
         if (auto* PC=Weak.Get())
         {
@@ -231,6 +241,7 @@ void ACrossingController::PlayerTick(float DeltaTime)
     {
         if (bMayHelp && WasInputKeyJustPressed(EKeys::Y)) SendOrder(VersionSeen,45);
         if (!bCanTravel) return;
+        if (WasInputKeyJustPressed(EKeys::O)) { SendOrder(VersionSeen,47); return; }
         const FKey Choices[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,
             EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Q,EKeys::G,EKeys::T,EKeys::F,EKeys::L,EKeys::R,EKeys::H,EKeys::N,EKeys::P,EKeys::Z,EKeys::X,EKeys::V,EKeys::M,EKeys::A,EKeys::E,EKeys::D,EKeys::F5,EKeys::U};
         for (int32 I=0;I<27;++I)

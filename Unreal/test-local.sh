@@ -8,3 +8,10 @@ for test in Tests/*.cpp; do
     "$tmp/check"
     echo "Passed $test"
 done
+
+python3 Narration/test_bridge.py
+"${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror Examples/FirstJourney.cpp -o "$tmp/journey"
+echo '2 5 6 9 Q G R H N X V V V P M A Y E U G 2 G T F G T 3 1 2 3 1 4 2 5 7' | "$tmp/journey" > "$tmp/log"
+grep -q 'Seat of' "$tmp/log"
+grep -q 'Outpost captured' "$tmp/log"
+grep -q 'Treasury 19   Approval 62' "$tmp/log"
