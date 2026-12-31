@@ -222,6 +222,9 @@ class Accounts:
                 raise LinkError("Model unavailable for this account. Refresh models.")
             if op=="probe":
                 prompt="Reply with the single word Ready."
+            elif op=="ask" and scene:
+                import dm
+                prompt=dm.prompt(scene)
             elif op=="plan_scene" and scene:
                 facts,lines=scene
                 prompt="Select the best narration for the supplied facts. Reply with only 0, 1, or 2.\n"+facts+"\n"+json.dumps(lines)
@@ -235,6 +238,11 @@ class Accounts:
                 if answer.strip(".! ").lower()!="ready":
                     raise LinkError("Unexpected test response. Check usage before retrying.")
                 return dict(model=used,line="Ready")
+            if op=="ask":
+                try:
+                    return dict(dm.parse(scene,answer),model=used)
+                except ValueError:
+                    raise LinkError("Unusable DM response. No action taken.") from None
             if answer not in ("0","1","2"):
                 raise LinkError("Invalid scene selection. No action taken.")
             return dict(model=used,line=lines[int(answer)])

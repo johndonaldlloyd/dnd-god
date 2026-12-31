@@ -74,3 +74,6 @@ section{min-width:0}
 .dock{grid-template-columns:repeat(5,minmax(0,1fr))}
 .dm{grid-column:1/-1}.dm p{font-size:16px}#build{font-size:10px;letter-spacing:1px}@media(max-width:480px){#build{order:3;width:100%}}
 .dm a{color:var(--gold)}#planResult,#identity{overflow-wrap:anywhere}.dm select{min-width:0}
+textarea{display:block;width:100%;min-height:86px;border:1px solid #aa956b;background:#061312;color:#fff5d6;font:17px/1.4 Georgia;padding:12px;margin-top:8px}
+#exchange article{overflow-wrap:anywhere;white-space:pre-wrap}
+#exchange button{display:block;margin-top:10px}

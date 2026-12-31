@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import settlements
+import dm
 from narrator import Director, scene
 from chatgpt_link import Accounts, LinkError
 import os
@@ -14,7 +15,7 @@ from aiohttp import web
 from store import Conflict, Store, digest
 
 ROOT = Path(__file__).resolve().parent
-FILES = {"/": ROOT/"index.html", "/play.js": ROOT/"play.js", "/play.css": ROOT/"play.css",
+FILES = {"/": ROOT/"index.html", "/story.js": ROOT/"story.js", "/play.js": ROOT/"play.js", "/play.css": ROOT/"play.css",
          "/worlds.jpg": ROOT.parent/"Content/Creator/Worlds.jpg"}
 
 
@@ -191,16 +192,21 @@ def app(location):
             op=body.get("op")
             token=request.cookies.get("seat","")
             async with limit:
-                if op in ("account","link","finish","models","probe","plan_scene","unlink"):
+                if op=="ask" and not body.get("slug"):
+                    current,cookie=await asyncio.to_thread(dispatch,db,dict(op="read",id=body.get("id")),token)
+                    if current["version"]!=body.get("version"):
+                        raise Conflict
+                    value=dm.local(dm.prepare(current,body))
+                elif op in ("ask","account","link","finish","models","probe","plan_scene","unlink"):
                     if accounts is None or request.host!="127.0.0.1:8787":
                         raise web.HTTPForbidden()
                     actor,_=await asyncio.to_thread(dispatch,db,dict(op="identity"),token)
                     context=None
-                    if op=="plan_scene":
+                    if op in ("plan_scene","ask"):
                         current,_=await asyncio.to_thread(dispatch,db,dict(op="read",id=body.get("id")),token)
                         if current["version"]!=body.get("version"):
                             raise Conflict
-                        context=scene(current)
+                        context=dm.prepare(current,body) if op=="ask" else scene(current)
                     try:
                         value=await asyncio.to_thread(accounts.run,actor,digest(token),body,context)
                     except LinkError as error:
@@ -253,7 +259,7 @@ def app(location):
         return web.FileResponse(FILES[request.path], headers={"Cache-Control":"no-store",
             "Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
 
-    service = web.Application(client_max_size=4096,middlewares=[private_origin])
+    service = web.Application(client_max_size=16384,middlewares=[private_origin])
     async def cleanup(_):
         await asyncio.to_thread(db.close)
 

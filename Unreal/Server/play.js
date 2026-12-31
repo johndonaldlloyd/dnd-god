@@ -21,6 +21,7 @@ function welcome(){
   disconnect();
   selectedModel="offline";
   resetPlan();
+  dialogue.clear();
   state=null;
   nav.innerHTML="";
   main.innerHTML=`<small>Cooperative campaigns</small><h1>Beyond the crossing</h1>
@@ -125,6 +126,7 @@ function render(v){
     ${battle&&!v.paired?`<article><small>Ally orders · ${v.bag.stance||"advance"}</small><div class="row">${orders}</div></article>`:""}
     </section><section id="journal"><small>Field notes</small></section></div>
     <div data-panel="talk" class="split">
+    ${dmPanel(v)}
     ${planPanel()}
     <section class="dm"><label>Dungeon Master<select id="model">${v.models.map(m=>`<option ${m===selectedModel?"selected":""}>${m}</option>`).join("")}</select></label>
     <p>Offline stays local. Choosing a provider sends scene details when you ask.</p>
@@ -159,6 +161,7 @@ function render(v){
   }
   if(battle)journal.insertAdjacentHTML("beforeend",people);
   fillPlan();
+  showDialogue(v);
   showTab(tab,false);
 }
 async function read(id,version=-1){
@@ -186,6 +189,7 @@ async function run(op){
   if(op!=="poll")note("");
   const [cmd,arg]=op.split(":");
   try{
+    if(cmd==="ask")await ask(arg);
     if(["link","models","unlink","probe","plan_scene"].includes(cmd))await planAction(cmd);
     if(cmd==="tab")showTab(arg);
     if(cmd==="tell"){
@@ -228,7 +232,7 @@ async function run(op){
 }
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(b)run(b.dataset.op);});
 document.addEventListener("keydown",e=>{
-  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target.matches("input,select"))return;
+  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target.matches("input,select,textarea"))return;
   const k=e.key.toUpperCase();
   if((tab==="field"||tab==="pack"&&state?.panel===3)&&k.length===1&&state?.legal.includes(k))run("move:"+k);
 });
