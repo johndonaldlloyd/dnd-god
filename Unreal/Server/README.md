@@ -40,3 +40,9 @@ g++ -std=c++17 -O2 ../Benchmarks/Expedition.cpp -o /tmp/stillwater-bench
 ```
 
 The network test creates 1,000 sessions with a 128-connection client cap and 12 server work slots. The first 200 accounts occupy 100 worlds, the rest query the lobby. The separate write test verifies one observed move per pair. Burst latency includes queuing. Native stress times exclude seeding and HTTP. The ten-year census and one round of 100 battles with 10,000 troops per side are separate aggregate checks. The stage-31 campaign benchmark is the unchanged 50,000-resident control. The narrator test exercises local fixtures only.
+
+## Initial development measurements
+
+On a shared Linux workspace, all five stage-31 checks processed 6,012,000 updates with checksum 61709334. Elapsed seconds in implementation order were 4.08 (worker), 3.08 (storage), 3.05 (network), 2.86 (browser), and 6.74 (stress). This control does not exercise HTTP or PostgreSQL. The 120-day background sweep, timed separately from setup, recorded 4.34, 7.92, 53.12 and 146.12 seconds at 50k, 100k, 250k and 500k residents. Other tasks overlapped the larger runs, so repeat in isolation before assigning causes to the slowdown.
+
+The pooled PostgreSQL run took 0.17, 1.25 and 8.83 seconds for 10, 100 and 1,000 account bursts. The last p95 was 8.24 seconds including client queuing. The 100 paired read/move/read cycles finished in 3.39 seconds. These figures measure one local run with shared CPU. They do not establish a supported concurrency level.

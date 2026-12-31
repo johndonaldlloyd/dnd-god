@@ -3,7 +3,7 @@ const main=document.querySelector("main"), nav=document.querySelector("nav");
 const note=text=>document.querySelector("footer").textContent=text;
 const realms=["Highvale","Cinder March","Frosthold"];
 const hooks=["Recover the stolen harvest.","Intercept the ash convoy.","Break the winter blockade."];
-let state=null, busy=false, region=0;
+let state=null, busy=false, region=0, refresh=null;
 const button=(op,label,style="")=>`<button data-op="${op}" class="${style}">${label}</button>`;
 const input=(id,label)=>`<input aria-label="${label}" placeholder="${label}" id="${id}" autocomplete="off">`;
 const value=id=>document.getElementById(id).value.trim();
@@ -71,9 +71,16 @@ async function read(id,version=-1){
   if(v.tiles)journal.textContent+=" Lead and ally face the foe. Use the action keys to move or strike.";
 }
 async function run(op){
-  if(busy)return;
+  if(busy&&!refresh)return;
+  // A background read must never swallow a click or replay it on a different turn.
+  if(refresh){
+    const before=state;
+    await refresh;
+    if(before!==state){note("Party state changed. Choose again.");return;}
+    if(busy)return;
+  }
   busy=true;
-  note("");
+  if(op!=="poll")note("");
   const [cmd,arg]=op.split(":");
   try{
     if(cmd==="home")await lobby();
@@ -110,5 +117,8 @@ document.addEventListener("keydown",e=>{
   const k=e.key.toUpperCase();
   if(k.length===1&&state?.legal.includes(k))run("move:"+k);
 });
-setInterval(()=>{if(state&&!document.hidden)run("poll");},2000);
+setInterval(()=>{
+  if(!state||document.hidden||busy||refresh)return;
+  refresh=run("poll").finally(()=>{refresh=null;});
+},2000);
 run("home");
