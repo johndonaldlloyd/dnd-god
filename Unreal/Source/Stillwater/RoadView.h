@@ -55,6 +55,7 @@ namespace Expedition
                 Lines.push_back("Day "+to_string(W.CompletedDay())+"    /    Camp food "+to_string(W.Status(1).Store.Food)+
                     "    /    Treasury "+to_string(W.Status(1).Store.Treasury)+"    /    Raids "+to_string(W.Metrics().Raids));
                 R.Return().Describe(Lines,W);
+                if (R.Return().Spoke) Lines.push_back(R.Return().Task.Label(W));
             }
         }
     };

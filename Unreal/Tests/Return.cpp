@@ -52,4 +52,16 @@ int main()
     const auto& M=Copy.World().People().Get(1);
     assert(!M.ActiveCR() && M.Classes.size()==2 && M.Loadout.Gear=="bow");
     assert(Copy.World().People().Roster(9,false,false).size()==2);
+    assert(!Raid.Explore(23) && Raid.Explore(22) && !Raid.Explore(22));
+    assert(Raid.Return().Task.Job==Need::Restitution);
+    assert(Raid.Explore(23) && !Raid.Explore(23) && !Raid.Explore(24));
+    assert(Raid.World().CompletedDay()==4 && Raid.World().Status(1).Store.Food==10 && Raid.World().Status(1).Store.Treasury==6);
+    assert(Raid.Explore(16) && Copy.Load(Raid.Save()) && Copy.World().CompletedDay()==4);
+    assert(Safe.Explore(22) && Safe.Return().Task.Job==Need::Patrol && Safe.Explore(23));
+    assert(Safe.World().Status(2).Threat==0 && Copy.Load(Safe.Save()));
+    auto Paid=Arrive(Journey::Buy);
+    assert(Paid.Explore(14) && Paid.Explore(22) && Paid.Return().Task.Job==Need::Escort);
+    assert(Paid.Explore(24) && !Paid.Explore(23) && Paid.World().CompletedDay()==3);
+    StillwaterPeople::District Empty{};
+    assert(Commission::Detect(Empty)==Need::Hunger);
 }

@@ -55,7 +55,7 @@ void ACrossingMode::Logout(AController* Exiting)
 void ACrossingMode::OrderFrom(ACrossingController* Sender,int32 Version,int32 Action)
 {
     if (!bReady || !Sender || !Sender->Ticket || Version!=Match.State().Revision()) return;
-    if (Match.State().HasJourney() && ((Action>=20 && Action<=41) || (Action>=0 && Action<=10)))
+    if (Match.State().HasJourney() && ((Action>=20 && Action<=44) || (Action>=0 && Action<=10)))
     {
         auto Next=Match;
         const bool Accepted=Action>=20 ? Next.Travel(Sender->Ticket,Version,Action-20) :
@@ -173,9 +173,9 @@ void ACrossingController::PlayerTick(float DeltaTime)
     {
         if (!bCanTravel) return;
         const FKey Choices[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,
-            EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Q,EKeys::G,EKeys::T,EKeys::F,EKeys::L,EKeys::R,EKeys::H,EKeys::N,EKeys::P,EKeys::Z,EKeys::X,EKeys::V,EKeys::M,EKeys::F5};
-        for (int32 I=0;I<23;++I)
-            if (WasInputKeyJustPressed(Choices[I])) { SendOrder(VersionSeen,I==22 ? 11 : 20+I); return; }
+            EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Q,EKeys::G,EKeys::T,EKeys::F,EKeys::L,EKeys::R,EKeys::H,EKeys::N,EKeys::P,EKeys::Z,EKeys::X,EKeys::V,EKeys::M,EKeys::A,EKeys::E,EKeys::D,EKeys::F5};
+        for (int32 I=0;I<26;++I)
+            if (WasInputKeyJustPressed(Choices[I])) { SendOrder(VersionSeen,I==25 ? 11 : 20+I); return; }
         return;
     }
     const FKey Keys[]={EKeys::Left,EKeys::Right,EKeys::Up,EKeys::Down,EKeys::SpaceBar,
@@ -241,5 +241,5 @@ void ACrossingHUD::DrawJourney(const ACrossingController& PC)
         DrawText(PC.Locations[I],Here ? RoadGold : Linked ? Jade : RoadIvory,Left+14*S,Top+18*S,nullptr,1.18f*S);
     }
     for (int I=0;I<PC.StoryLines.Num();++I)
-        DrawText(PC.StoryLines[I],I==0 ? RoadGold : I==1 ? Jade : RoadIvory,X+36*S,Y+(310+33*I)*S,nullptr,(I==0 ? 1.32f : 1.1f)*S);
+        DrawText(PC.StoryLines[I],I==0 ? RoadGold : I==1 ? Jade : RoadIvory,X+36*S,Y+(307+30*I)*S,nullptr,(I==0 ? 1.32f : 1.1f)*S);
 }

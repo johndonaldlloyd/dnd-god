@@ -1,4 +1,5 @@
 #pragma once
+#include "Commission.h"
 #include "Journey.h"
 
 namespace Expedition
@@ -8,6 +9,7 @@ namespace Expedition
         std::vector<int> Orders;
         bool Spoke=false, Shared=false;
         static constexpr int Listen=14, Shelter=15;
+        Commission Task;
         int Drills=0;
         static constexpr int Enlist=16,Promote=17,Shield=18,Bow=19,Train=20,Classes=21;
         bool Act(int Choice,StillwaterPeople::BackgroundWorld& W)
@@ -54,6 +56,10 @@ namespace Expedition
             {
                 if (Drills<3 || !W.People().Get(1).FullRecruit ||
                     !W.Commands()->AdoptClasses(1,9,{{"Warden",2},{"Scout",1}})) return false;
+            }
+            else if (Choice>=22 && Choice<=24 && Spoke)
+            {
+                if (!Task.Act(Choice,W)) return false;
             }
             else return false;
             Orders.push_back(Choice);

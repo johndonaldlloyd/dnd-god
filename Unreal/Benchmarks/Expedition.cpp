@@ -13,8 +13,8 @@
 using namespace Expedition;
 int main(int argc,char** argv)
 {
-    const int Stage=argc>1 ? std::stoi(argv[1]) : 14;
-    if (Stage<0 || Stage>14) return 12;
+    const int Stage=argc>1 ? std::stoi(argv[1]) : 15;
+    if (Stage<0 || Stage>15) return 12;
     Trial T;
     if (!T.Seed(5)) return 1;
     View V;
@@ -99,6 +99,10 @@ int main(int argc,char** argv)
         for (int I:{16,18,20,20,20,17,21}) if (!Created.Explore(I)) return 18;
         if (!Restored.Load(Created.Save())) return 19;
         Sum+=int(Restored.World().People().Roster(9,false,false).size());
+        if (Stage==14) continue;
+        if (!Created.Explore(22) || !Created.Explore(23) || !Restored.Load(Created.Save())) return 20;
+        Sum+=Restored.World().CompletedDay();
+        for (int I=1;I<=Homes;++I) Sum+=int(Commission::Detect(T.World.Status(I)));
     }
     auto Elapsed=std::chrono::duration<double>(Clock::now()-Start).count();
     std::cout << Stage << ',' << Elapsed << ',' << Sum << ',';
