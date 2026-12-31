@@ -14,10 +14,10 @@ namespace StillwaterReputation
     class Ledger
     {
         struct Event { int Actor; Deed Kind; };
-        struct Message { int Day, Recipient, EventId; };
+        struct Message { int Recipient, EventId; };
         std::map<int,Event> Events;
         std::map<int,std::set<int>> Known;
-        std::vector<Message> Mail;
+        std::multimap<int,Message> Mail;
         int Today=0;
     public:
         bool Witness(int Id, int Actor, Deed Kind, const std::set<int>& Audience)
@@ -29,19 +29,26 @@ namespace StillwaterReputation
         bool Tell(int From, int To, int Id, int Arrival)
         {
             if (Arrival<=Today || !Known.count(From) || !Known.at(From).count(Id)) return false;
-            Mail.push_back({Arrival,To,Id});
+            Mail.emplace(Arrival,Message{To,Id});
             return true;
         }
-        void Advance(int Day)
+        // Drain only due couriers. Each delivery consumes one scheduler work unit.
+        bool Due(int Day) const { return !Mail.empty() && Mail.begin()->first<=Day; }
+        std::size_t Deliver(int Day, std::size_t Limit)
         {
-            if (Day<=Today) return;
+            if (Day<Today) return 0;
             Today=Day;
-            std::vector<Message> Pending;
-            for (auto M : Mail)
-                if (M.Day<=Today) Known[M.Recipient].insert(M.EventId);
-                else Pending.push_back(M);
-            Mail.swap(Pending);
+            std::size_t Count=0;
+            while (Count<Limit && Due(Day))
+            {
+                auto It=Mail.begin();
+                Known[It->second.Recipient].insert(It->second.EventId);
+                Mail.erase(It);
+                ++Count;
+            }
+            return Count;
         }
+        void Advance(int Day) { Deliver(Day,Mail.size()); }
         Standing View(int Person, int Actor) const
         {
             Standing S;
