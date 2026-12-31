@@ -103,6 +103,14 @@ int transition(istream& cin,ostream& cout)
         <<R"(,"hero":")"<<g.Player().Name<<R"(","day":)"<<g.World().CompletedDay()
         <<R"(,"help":)"<<int(host.Helping()!=0)<<R"(,"position":)"<<v.Position<<R"(,"nodes":)";
     strings(cout,v.Nodes);
+    const auto& frontier=g.RegionWar();
+    vector<string> items;
+    for (const auto& item:frontier.Pack.Items) items.push_back(item.Label());
+    cout<<R"(,"inventory":)";
+    strings(cout,items);
+    cout<<R"(,"panel":)"<<int(frontier.Page)<<R"(,"frontier":)"<<int(frontier.Active())
+        <<R"(,"selected":)"<<frontier.Pack.Pick<<R"(,"coins":)"<<frontier.Gear.Coins
+        <<R"(,"ore":)"<<frontier.Gear.Ore;
     vector<string> towns;
     for (const auto& site:g.Road().Map.Sites) towns.push_back(site.Name);
     cout<<R"(,"camp":)"<<g.Road().Position<<R"(,"towns":)";

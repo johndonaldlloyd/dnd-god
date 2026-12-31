@@ -84,3 +84,14 @@ During travel the lead may share a ration or seize one once per settlement. The 
 During travel, friendly or neutral residents offer one reachable job at a time. Food deficits and threats determine the highest priority. Relief reserves one ration and adds four food on delivery. A patrol clears the destination threat. A completed job awards a seal and changes trust at both ends. Abandoning refunds the packed ration and costs trust. Resolving a request records the resulting stock without enabling offline time. Each source can sponsor one job per world. Native commissions remain separate.
 
 Lark cares about sharing food, while Tarn wants to protect the provision reserve. Their reactions depend on supplies, past choices and active requests. Lark contributes one ration once at bond two. In solo crossing combat, try Hold and end your turn, then compare with Advance from the same checkpoint. Cautious makes a badly wounded ally brace instead of advancing. Guests retain direct control. Companion bonds and orders persist with the caravan.
+
+## Mobile controls
+
+The sticky navigation keeps four panels within reach.
+
+- **Map / Battle** shows connected routes, travel costs, the journal and, in combat, hit points, movement and ally orders. Tap a lit destination to travel immediately.
+- **Talk** shows the resident's reaction, caravan decisions, current request and independent companion advice.
+- **Pack** lists provisions, seals, the ledger, guest perks and native relics. Open Inventory from the frontier menu for equipment changes.
+- **Party** contains guest invitations, checkpoint restoration, nearby reports and the independent settlement clock.
+
+For a short playtest, create a Highvale campaign, share a ration in Talk, accept a patrol, travel to site 4 and resolve it in Talk. Check Pack for the seal. Test battle separately at site 9 by choosing Fight. Keyboard command shortcuts are active on the map and battle screens and in the opened native inventory.
