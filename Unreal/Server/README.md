@@ -107,3 +107,19 @@ Read optimization caches up to 512 immutable native projections. Seat, aid state
 In Realm, buy or sell rations using caravan silver. Food shortages and danger increase asking prices. Grain becomes food each day. Towns spend their own coin to import surplus along road links, with discounts for allies and embargoes for enemies. This market is separate from native forge currency.
 
 Share food or resolve a request to earn local trust. With at least one trust and one ration you can recruit a local officer. Choose Warden to reduce danger or Steward to increase food before they specialize independently. Service grants one experience per day, doubled under your command. Specialists qualify at three experience, captains at ten. The prototype uses a 120-day career. Replacements enter independently and the local archive shows the three most recent retirees.
+
+## Synced phone launch
+
+Stop any old service before launching. In a private development checkout on main, start from the repository root. For the first upgrade from a pre-sync launcher, fetch the new script first.
+
+```sh
+git switch main && git pull --ff-only origin main && sh Unreal/Server/phone.sh
+```
+
+On subsequent launches the script fetches main itself. It refuses divergent branches, unpublished commits, tracked Unreal edits and failed fetches. It rebuilds the native worker and runs the service and narration tests before starting. The private phone.sqlite stays in this checkout. Moving to a new checkout or deleting a codespace does not transfer its saves. The screen shows the first eight characters of the server commit. Compare them to main before starting. Older revision-tagged clients reload on their next API call after a server upgrade. Changes merged after startup require restarting the launcher. For deliberate unsynced development only, STILLWATER_LOCAL=1 skips fetching and labels the build local.
+
+### Dungeon Master
+
+Open Talk and tap Narrate scene. Offline narration works without credentials. To test another model, set STILLWATER_MODELS to the absolute path of a private JSON profile file before launch. See ../Narration/models.example.json for the shape. Replace placeholders with verified endpoint and model values. Store credentials in environment variables only. The browser receives aliases, never endpoint credentials.
+
+Each explicit provider request sends a small summary of the scene and possible narrative lines to the selected endpoint. The model can select an authored line by index. It cannot submit a turn, grant rewards or write new facts. Requests recheck membership and turn before displaying a response. The service falls back to offline narration on invalid responses, contention, provider errors or after 100 uncached requests per process. This is a bounded scene narrator, not a free-form referee.

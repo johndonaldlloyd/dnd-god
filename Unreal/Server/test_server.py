@@ -47,3 +47,28 @@ class Multiplayer(AioHTTPTestCase):
         response = await self.client.post("/api", json={"op":"register"},
             headers={"X-Stillwater":"1","Origin":"https://wrong.invalid"})
         self.assertEqual(response.status,403)
+
+    async def test_narration_is_read_only(self):
+        from unittest.mock import patch
+        from narrator import Director
+        _, lead=await self.call("", "register")
+        token=lead.value
+        w,_=await self.call(token,"create",name="Sable",choices=[0,1,0,0,0,1])
+        v,_=await self.call(token,"read",**w)
+        result,_=await self.call(token,"narrate",**w,model="offline",version=0)
+        self.assertEqual(result["source"],"offline")
+        self.assertEqual(v,(await self.call(token,"read",**w))[0])
+        await self.call(token,"narrate",409,**w,model="offline",version=1)
+        await self.call(token,"narrate",400,**w,model="invalid profile!",version=0)
+        spec=dict(endpoint="http://localhost/model",model="mock",format="chat")
+        director=Director({"first":spec,"second":spec})
+        with patch("Narration.bridge.infer",side_effect=["2","0","award gold"]):
+            self.assertEqual(director.tell(v,"first")["source"],"first")
+            self.assertEqual(director.tell(v,"second")["source"],"second")
+            director.worker.cache.clear()
+            self.assertEqual(director.tell(v,"first")["source"],"offline")
+
+    async def test_old_tab_cannot_act(self):
+        response=await self.client.post("/api",json=dict(op="register"),
+            headers={"X-Stillwater":"1","X-Revision":"stale"})
+        self.assertEqual(response.status,412)

@@ -1,4 +1,7 @@
 "use strict";
+const revision=document.querySelector('meta[name="build"]').content;
+document.querySelector("#build").textContent="Build "+revision.slice(0,8);
+let selectedModel="offline";
 const main=document.querySelector("main"), nav=document.querySelector("nav");
 const note=text=>document.querySelector("footer").textContent=text;
 const realms=["Highvale","Cinder March","Frosthold"];
@@ -8,13 +11,15 @@ const button=(op,label,style="")=>`<button data-op="${op}" class="${style}">${la
 const input=(id,label)=>`<input aria-label="${label}" placeholder="${label}" id="${id}" autocomplete="off">`;
 const value=id=>document.getElementById(id).value.trim();
 async function api(op,data={}){
-  const res=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json","X-Stillwater":"1"},
+  const res=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json","X-Stillwater":"1","X-Revision":revision},
     body:JSON.stringify({op,...data})});
+  if(res.status===412){location.reload();throw 412;}
   if(!res.ok)throw res.status;
   return res.json();
 }
 function welcome(){
   disconnect();
+  selectedModel="offline";
   state=null;
   nav.innerHTML="";
   main.innerHTML=`<small>Cooperative campaigns</small><h1>Beyond the crossing</h1>
@@ -118,7 +123,10 @@ function render(v){
     ${v.phase!==0?`<div class="actions">${moves}</div>`:button("tab:talk","Speak with "+local.resident+" →","primary")}
     ${battle&&!v.paired?`<article><small>Ally orders · ${v.bag.stance||"advance"}</small><div class="row">${orders}</div></article>`:""}
     </section><section id="journal"><small>Field notes</small></section></div>
-    <div data-panel="talk" class="split"><section><small>${local.trade} · Trust ${local.trust}</small>
+    <div data-panel="talk" class="split">
+    <section class="dm"><label>Dungeon Master<select id="model">${v.models.map(m=>`<option ${m===selectedModel?"selected":""}>${m}</option>`).join("")}</select></label>
+    <p>Offline stays local. Choosing a provider sends scene details when you ask.</p>
+    ${button("tell","Narrate scene")}<p role="status" id="story"></p></section><section><small>${local.trade} · Trust ${local.trust}</small>
     <h2>${local.resident}</h2><p>“${v.greeting}”</p>
     ${job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
     <div class="actions">${battle?button("tab:field","Return to battle"):orders||"No decisions available."}</div>
@@ -174,6 +182,13 @@ async function run(op){
   const [cmd,arg]=op.split(":");
   try{
     if(cmd==="tab")showTab(arg);
+    if(cmd==="tell"){
+      selectedModel=value("model");
+      const story=document.getElementById("story");
+      story.textContent="Reading the scene…";
+      const result=await api("narrate",{id:state.id,version:state.version,model:selectedModel});
+      story.textContent=result.line+" · "+result.source;
+    }
     if(cmd==="home")await lobby();
     if(cmd==="register")await lobby((await api(cmd)).key);
     if(cmd==="login"){await api(cmd,{key:value("key")});await lobby();}
