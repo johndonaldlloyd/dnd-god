@@ -66,3 +66,29 @@ class NativeJourney(unittest.TestCase):
         worker.wait()
         workers.put(worker)
         self.assertEqual(simulate(command), expected)
+
+    def test_passport_survives_replay_and_travel(self):
+        from engine import simulate
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db = Store(os.getenv("TEST_DATABASE_URL",tmp.name+"/pass.sqlite"))
+        self.addCleanup(db.close)
+        lead, helper = secrets.token_hex(), secrets.token_hex()
+        with db.transaction() as sql:
+            for actor in (lead,helper):
+                sql("INSERT INTO accounts VALUES(?,?)",actor,secrets.token_hex())
+        home = db.create(helper,"new 17 1 2 2 0 0 1 Finn")
+        for _ in range(2):
+            w = db.create(lead,"new 42 0 1 0 0 0 1 Sable")
+            with db.transaction() as sql:
+                db.bind_hero(sql,helper,w,home)
+                sql("UPDATE worlds SET guest=? WHERE id=?",helper,w)
+            self.assertEqual(db.read(lead,w)["visitor"],"Finn")
+            for i,key in enumerate("2569QGRHNXVVVPMAYE"):
+                db.change(helper if key=="Y" else lead,w,i,str(i),key)
+            self.assertEqual(db.read(helper,w)["passport"]["credits"],1)
+            self.assertEqual(db.read(lead,w)["passport"]["credits"],0)
+        self.assertEqual(db.read(helper,home)["passport"]["credits"],1)
+        self.assertEqual(db.read(helper,home)["version"],0)
+        self.assertEqual(simulate("passport 16 5 1023")[1],
+                         dict(level=5,credits=10,banner=1,survival=1))

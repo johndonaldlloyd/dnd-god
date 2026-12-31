@@ -25,7 +25,7 @@ SQLite WAL uses worlds.sqlite by default. Set DATABASE_URL to a dedicated Postgr
 
 POST JSON to /api with X-Stillwater set to 1. A random 24-hour HttpOnly session identifies the account. The server derives roles. A move takes id, version, nonce (32 lowercase hex characters) and action. Retry an uncertain move with the same payload. A 409 means reload and reconsider. A read with an unchanged version returns null. An authenticated WebSocket signals new versions. The browser refreshes on reconnect, tab resume and a one-minute safety interval. Each accepted transition appends a checksummed, schema-tagged native replay and advances the version in one transaction. Restore refuses damaged data. Keep the previous worker alongside backups when upgrading. Existing native saves and game rules are unchanged. There is no client save upload.
 
-This is loopback-only development software. Before exposing it, add TLS termination, trusted host validation, secure cookie enforcement, account recovery, invite expiration, rate limits, migrations, tested backups and resource limits. Up to six persistent workers accept framed commands and replay each checkpoint independently. State growth, history retention, traffic and slow sessions need profiling. No UE rendering, replication, cross-world guest progression or live narrator connection is claimed here.
+This is loopback-only development software. Before exposing it, add TLS termination, trusted host validation, secure cookie enforcement, account recovery, invite expiration, rate limits, migrations, tested backups and resource limits. Up to six persistent workers accept framed commands and replay each checkpoint independently. State growth, history retention, traffic and slow sessions need profiling. No UE rendering, replication or live narrator connection is claimed here.
 
 ## Reproduce checks
 
@@ -46,3 +46,9 @@ The network test creates 1,000 sessions with a 128-connection client cap and 12 
 On a shared Linux workspace, all five stage-31 checks processed 6,012,000 updates with checksum 61709334. Elapsed seconds in implementation order were 4.08 (worker), 3.08 (storage), 3.05 (network), 2.86 (browser), and 6.74 (stress). This control does not exercise HTTP or PostgreSQL. The 120-day background sweep, timed separately from setup, recorded 4.34, 7.92, 53.12 and 146.12 seconds at 50k, 100k, 250k and 500k residents. Other tasks overlapped the larger runs, so repeat in isolation before assigning causes to the slowdown.
 
 The pooled PostgreSQL run took 0.17, 1.25 and 8.83 seconds for 10, 100 and 1,000 account bursts. The last p95 was 8.24 seconds including client queuing. The 100 paired read/move/read cycles finished in 3.39 seconds. These figures measure one local run with shared CPU. They do not establish a supported concurrency level.
+
+## Visiting heroes
+
+Choose an owned campaign in Visiting hero before redeeming an invitation. The server snapshots its hero name and home level for that visit. The ally uses the host campaign's existing combat stats and effective level. Home inventory and class choices stay home. Local ally is still available to accounts without a campaign.
+
+After accepting a commission, have the guest use Y and the host complete it with E. The guest account earns one permanent passport stamp per region and commission kind, even across visits, retries and restored campaigns. Three distinct stamps unlock a banner. Ten equip the native Survival +1 perk. The journal displays these benefits on the next full read. This first integration does not import guest equipment or add new skill rolls.

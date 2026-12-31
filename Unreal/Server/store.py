@@ -19,6 +19,11 @@ SCHEMA = (
        actor TEXT NOT NULL REFERENCES accounts(id), nonce TEXT NOT NULL, action TEXT NOT NULL,
        snapshot TEXT NOT NULL, checksum TEXT NOT NULL, created BIGINT NOT NULL,
        PRIMARY KEY(world,version), UNIQUE(world,actor,nonce))""",
+    """CREATE TABLE IF NOT EXISTS visitors(world TEXT PRIMARY KEY REFERENCES worlds(id),
+       home TEXT NOT NULL REFERENCES worlds(id), hero TEXT NOT NULL, level INTEGER NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS lessons(account TEXT REFERENCES accounts(id),
+       challenge INTEGER CHECK(challenge BETWEEN 1 AND 12), source TEXT REFERENCES worlds(id),
+       PRIMARY KEY(account,challenge))""",
     "CREATE INDEX IF NOT EXISTS owned ON worlds(lead)",
     "CREATE INDEX IF NOT EXISTS visiting ON worlds(guest)",
 )
@@ -98,14 +103,27 @@ class Store:
             raise PermissionError
         return row
 
+    def bind_hero(self, sql, actor, world, home):
+        lead, _, v = self.access(sql, home, actor)
+        if lead!=actor or home==world:
+            raise PermissionError
+        save, _ = self.checkpoint(sql, home, v)
+        _, view = simulate("step 0 0 0 -", save)
+        sql("INSERT INTO visitors VALUES(?,?,?,?)",world,home,view["hero"],view["level"])
+
     def read(self, actor, world, since=-1):
         with self.transaction(False) as sql:
             lead, guest, version = self.access(sql, world, actor)
             if since == version:
                 return None
             save, help_flag = self.checkpoint(sql, world, version)
+            visitor = sql("SELECT hero,level FROM visitors WHERE world=?",world).fetchone()
+            marks = sum(1<<(c-1) for c, in sql("SELECT challenge FROM lessons WHERE account=?",actor))
         seat = int(actor != lead)
         _, view = simulate(f"step {int(bool(guest))} {help_flag} {seat} -", save)
+        home = visitor[1] if visitor and seat else view["level"]
+        _, passport = simulate(f"passport {home} {view['level']} {marks}")
+        view.update(passport=passport, visitor=visitor[0] if visitor else "Ally", home=home)
         return dict(view, id=world, version=version, seat=seat, paired=bool(guest))
 
     def change(self, actor, world, version, nonce, action):
@@ -127,11 +145,15 @@ class Store:
                     raise PermissionError
                 target = current if action=="leave" else int(action.split()[1])
                 save, _ = self.checkpoint(sql, world, target)
+                sql("DELETE FROM visitors WHERE world=?",world)
                 sql("UPDATE worlds SET guest=NULL,invite=NULL WHERE id=?", world)
                 command = "step 0 0 0 -"
             else:
                 save, flag = self.checkpoint(sql, world, current)
                 command = f"step {int(bool(guest))} {flag} {seat} {action}"
             save, view = simulate(command, save)
+            if guest and view["award"]:
+                sql("INSERT INTO lessons VALUES(?,?,?) ON CONFLICT(account,challenge) DO NOTHING",
+                    guest,view["award"],world)
             self.append(sql, world, current+1, actor, nonce, action, save, view["help"])
             return current+1

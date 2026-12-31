@@ -39,7 +39,8 @@ async function lobby(key){
     ${select("Class",["Vanguard","Scout","Warden"],1)}${select("Ancestry",["Elf","Infernal","Dwarf"])}
     ${select("Past",["Courier","Outlaw","Keeper","Miner"])}${select("Color",["Teal","Amber","Crimson","Silver"])}
     ${select("Difficulty",["Story","Tactical","Brutal"],1)}</div>${button("create","Set forth →","primary")}</section>
-    <div class="row">${input("invite","One-use invitation")}${button("join","Join a friend")}</div>`;
+    <div class="row"><label>Visiting hero<select id="home"><option value="">Local ally</option>
+      ${worlds.filter(w=>!w.seat).map(w=>`<option value="${w.id}">Hero from ${w.id.slice(0,6)}</option>`).join("")}</select></label>${input("invite","One-use invitation")}${button("join","Join a friend")}</div>`;
   pick(region);
 }
 function pick(i){
@@ -71,6 +72,11 @@ async function read(id,version=-1){
   for(const line of [...v.lines,...(v.help?["Guest assistance ready."]:[])]){
     const p=document.createElement("p");p.textContent=line;journal.append(p);
   }
+  const pass=v.passport;
+  const perks=document.createElement("p");
+  perks.textContent=(v.paired?`${v.visitor} · Visiting at level ${pass.level} ${v.seat?"(home "+v.home+")":""} · `:"")+
+    `Passport · ${pass.credits}/12 lessons ${pass.banner?"⚑ Pathfinder":""} · Survival +${pass.survival}`;
+  journal.append(perks);
   if(v.tiles)journal.textContent+=" Lead and ally face the foe. Use the action keys to move or strike.";
 }
 async function run(op){
@@ -93,7 +99,7 @@ async function run(op){
     if(cmd==="pick")pick(Number(arg));
     if(cmd==="open")await read(arg);
     if(cmd==="create"||cmd==="join"){
-      const data=cmd==="create"?{name:value("hero"),choices:[region,...Array.from(main.querySelectorAll("select"),e=>Number(e.value))]}:{invite:value("invite")};
+      const data=cmd==="create"?{name:value("hero"),choices:[region,...Array.from(main.querySelectorAll("section select"),e=>Number(e.value))]}:{invite:value("invite"),home:value("home")};
       await read((await api(cmd,data)).id);
     }
     if(cmd==="invite"){

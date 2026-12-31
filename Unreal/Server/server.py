@@ -73,6 +73,8 @@ def dispatch(db, body, cookie):
                 raise PermissionError
             world, version = row
             save, flag = db.checkpoint(sql,world,version)
+            if body.get("home"):
+                db.bind_hero(sql,actor,world,field(body,"home","[a-f0-9]{24}"))
             sql("UPDATE worlds SET guest=?,invite=NULL WHERE id=?", actor, world)
             db.append(sql, world, version+1, actor, secrets.token_hex(), "join", save, flag)
         return {"id":world}, None
