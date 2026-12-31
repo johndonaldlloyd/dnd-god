@@ -3,6 +3,7 @@
 #include "Forge.h"
 #include "Director.h"
 #include "Chronicle.h"
+#include "Skirmish.h"
 
 namespace Expedition
 {
@@ -18,6 +19,7 @@ namespace Expedition
         Chronicle Record;
         bool AtCourt=false;
         int Skips=0;
+        Skirmish Duel;
         int Day=0,Truce=0,Changes=0,Last=-1;
         bool Active() const { return !Orders.empty(); }
         static bool Ready(const Homecoming& Camp)
@@ -72,7 +74,7 @@ namespace Expedition
         }
         bool Act(int Key,const Atlas& Map,const Homecoming& Camp,StillwaterPeople::BackgroundWorld& W,std::uint32_t Seed,int Risk)
         {
-            if (Dungeon.Dead || Orders.size()>=2048) return false;
+            if (Dungeon.Dead || !Duel.Life || Orders.size()>=2048) return false;
             const bool WasInside=Dungeon.Inside;
             const int Health=Dungeon.Hp,Flags=Changes,Clears=Dungeon.Wins,Retreats=Dungeon.Escapes;
             const int Upgrades=Gear.Blade+Gear.Mail;
@@ -89,6 +91,21 @@ namespace Expedition
                 if (Before!=Dungeon.Clear && Dungeon.Room[Dungeon.Here]!=Vault::Kind::Spring)
                     Gear.Salvage(Dungeon.Here,Dungeon.Here==8);
                 Advance(Map,false);
+            }
+            else if (Duel.Playing)
+            {
+                if (!Duel.Act(Key,Gear.Blade,Gear.Mail)) return false;
+                if (!Duel.Playing)
+                {
+                    Advance(Map,false);
+                    if (!Duel.Foe) Gear.Salvage(1,false);
+                }
+            }
+            else if (AtCourt && Key==1)
+            {
+                if (!Duel.Foe) return false;
+                Duel.Playing=true;
+                Duel.Escaped=false;
             }
             else if (Key==10) AtCourt=!AtCourt;
             else if (AtCourt)
@@ -137,7 +154,7 @@ namespace Expedition
             SceneFacts Scene;
             Scene.Climate=Map.Climate;
             Scene.Underground=Dungeon.Inside;
-            Scene.Dead=Dungeon.Dead;
+            Scene.Dead=Dungeon.Dead || !Duel.Life;
             Scene.Lethal=Dungeon.Pending() && Dungeon.Hp<=Dungeon.Harm();
             Scene.Wounded=WasInside && Health>Dungeon.Hp;
             Scene.Won=Clears<Dungeon.Wins;
@@ -164,7 +181,14 @@ namespace Expedition
                 Lines.push_back(Gear.Summary());
                 return Lines;
             }
-            if (AtCourt) return Record.Report();
+            if (!Duel.Life) return {"The ridge claimed your life. This campaign has ended."};
+            if (Duel.Playing) return Duel.Report();
+            if (AtCourt)
+            {
+                auto Lines=Record.Report();
+                Lines.push_back(Duel.Foe ? "2   Ridge duel (lethal)" : "Ridge secured. Two ore recovered.");
+                return Lines;
+            }
             return {"Border council   /   Day "+to_string(Day)+"   /   Supplies "+to_string(Supply[0])+"   /   Truce "+to_string(Truce),
                 std::string("A  ")+Map.Banner(0)+"     B  "+Map.Banner(1)+"     C  "+Map.Banner(2)+"     Number = guard",
                 !Party.Voice.empty() ? Party.Voice : Last<0 ? "No flags changed at last light." : Map.Sites[Last].Name+" fell to the "+Map.Banner(Owner[Last])+".",

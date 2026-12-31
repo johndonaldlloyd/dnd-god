@@ -26,4 +26,17 @@ int main()
     assert(Server.Restore(Copy.Save()));
     int Guest=Server.Connect(1);
     assert(!Server.Travel(Guest,Copy.Revision(),0));
+    auto Battle=Court();
+    assert(Battle.Explore(1) && !Battle.Explore(8) && !Battle.Explore(9));
+    assert(Battle.Explore(10) && Battle.Explore(11));
+    assert(Battle.RegionWar().Duel.Foe==4 && Battle.RegionWar().Duel.Enemy!=8);
+    assert(Copy.Load(Battle.Save()) && RoadView(Copy).Nodes==RoadView(Battle).Nodes);
+    assert(Battle.Explore(12) && Battle.Explore(10) && Battle.Explore(11));
+    assert(!Battle.RegionWar().Duel.Foe && !Battle.Explore(1) && Battle.RegionWar().Gear.Ore==2);
+    auto Dead=Court();
+    assert(Dead.Explore(1));
+    for(int I=0;I<24 && Dead.RegionWar().Duel.Playing;++I) assert(Dead.Explore(12));
+    assert(!Dead.RegionWar().Duel.Life && Copy.Load(Dead.Save()) && !Copy.Explore(10));
+    Skirmish Field;
+    assert(Field.Strike(2,0,5)==5 && Field.Strike(2,3,5)==7);
 }
