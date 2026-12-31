@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "ValleyJournal.h"
 #include "VillageMode.generated.h"
 
 UCLASS()
@@ -10,7 +11,15 @@ class STILLWATER_API AVillageMode : public AGameModeBase
 public:
     AVillageMode();
     virtual void StartPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
 private:
+    StillwaterValley::Journal Saves;
+    TArray<TWeakObjectPtr<AActor>> Stalls;
+    TArray<TWeakObjectPtr<AActor>> Stores;
+    TWeakObjectPtr<AActor> Gate;
+    TWeakObjectPtr<AActor> Patch;
+    bool Ready = false;
+    void RefreshWaterworks();
     UPROPERTY()
     TObjectPtr<UStaticMesh> Cube;
     UPROPERTY()
