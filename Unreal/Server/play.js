@@ -72,6 +72,21 @@ async function read(id,version=-1){
   for(const line of [...v.lines,...(v.help?["Guest assistance ready."]:[])]){
     const p=document.createElement("p");p.textContent=line;journal.append(p);
   }
+  const local=v.nearby[0];
+  const dialogue=document.createElement("section");
+  dialogue.innerHTML=`<small>${local.resident} · ${local.trade} · Trust ${local.trust}</small>
+    <p>${v.greeting}</p><div class="row">${v.choices.map(c=>button("move:"+c.key,c.label)).join("")}</div>`;
+  if(!v.tiles)main.append(dialogue);
+  const road=document.createElement("details");
+  const title=document.createElement("summary");
+  title.textContent=local.name+" · Nearby settlements";
+  road.append(title);
+  for(const r of v.nearby){
+    const row=document.createElement("p");
+    row.textContent=`${r.name} · ${r.resident}, ${r.trade} · ${r.food} food · ${r.danger} threats · ${r.visits} visits · Trust ${r.trust} · ${r.history.join(" ")}`;
+    road.append(row);
+  }
+  main.append(road);
   const c=v.civilians;
   const watchPanel=document.createElement("section");
   watchPanel.innerHTML=`<small>Settlement watch</small><p>${c?"Day "+c.day+" · "+c.report:"Optional · Let towns forage, patrol and train every hour while away."}</p>

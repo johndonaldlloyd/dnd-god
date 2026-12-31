@@ -1,4 +1,5 @@
 """One writer per world on Postgres. SQLite is for local single-host development."""
+import regions
 import settlements
 import hashlib
 import json
@@ -48,7 +49,7 @@ class Store:
             self.pool = ConnectionPool(location, min_size=1, max_size=12,
                                        kwargs={"connect_timeout":5}, open=True)
         with self.transaction() as sql:
-            for statement in SCHEMA+settlements.SCHEMA:
+            for statement in SCHEMA+settlements.SCHEMA+regions.SCHEMA:
                 sql(statement)
 
     def close(self):
@@ -59,6 +60,8 @@ class Store:
     def transaction(self, write=True):
         if self.pg:
             with self.pool.connection(timeout=10) as db:
+                if not write:
+                    db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
                 yield lambda q, *args: db.execute(q.replace("?", "%s"), args)
             return
         db = sqlite3.connect(self.location, timeout=20)
@@ -121,8 +124,11 @@ class Store:
             civilians = settlements.status(sql,world)
             visitor = sql("SELECT hero,level FROM visitors WHERE world=?",world).fetchone()
             marks = sum(1<<(c-1) for c, in sql("SELECT challenge FROM lessons WHERE account=?",actor))
-        seat = int(actor != lead)
-        _, view = simulate(f"step {int(bool(guest))} {help_flag} {seat} -", save)
+            seat = int(actor != lead)
+            _, view = simulate(f"step {int(bool(guest))} {help_flag} {seat} -", save)
+            regions.describe(sql,world,view,civilians)
+            if seat:
+                view["choices"]=[]
         home = visitor[1] if visitor and seat else view["level"]
         _, passport = simulate(f"passport {home} {view['level']} {marks}")
         view.update(civilians=settlements.summary(civilians,view),passport=passport, visitor=visitor[0] if visitor else "Ally", home=home)
@@ -152,11 +158,15 @@ class Store:
                 command = "step 0 0 0 -"
             else:
                 save, flag = self.checkpoint(sql, world, current)
-                if action=="clock" and seat:
+                if (action=="clock" or action in regions.ACTIONS) and seat:
                     raise PermissionError
-                key = "-" if action=="clock" else action
+                key = "-" if action=="clock" or action in regions.ACTIONS else action
                 command = f"step {int(bool(guest))} {flag} {seat} {key}"
             save, view = simulate(command, save)
+            if view["arrived"]:
+                regions.arrive(sql,world,view["camp"])
+            if action in regions.ACTIONS:
+                regions.act(sql,world,view,action)
             if action=="clock":
                 settlements.toggle(sql,world,view)
             if guest and view["award"]:

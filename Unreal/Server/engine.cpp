@@ -77,6 +77,7 @@ int transition(istream& cin,ostream& cout)
     host.ResumeSeats();
     const auto& g=host.State();
     if (help && !host.Assist(guest,g.Revision())) return 3;
+    const int previous=g.Road().Position;
     int ticket=seat ? guest : lead;
     if (!ticket || (key!='-' && !applyKey(host,ticket,key))) return 2;
     const int award=help && key=='E' && g.Return().Task.Status==Commission::State::Done
@@ -90,6 +91,8 @@ int transition(istream& cin,ostream& cout)
         if (applyKey(trial,ticket,k)) legal+=k;
     }
     cout<<save.size()<<'\n'<<save<<R"({"legal":")"<<legal<<R"(","region":)"<<g.Realm()-1
+        <<R"(,"arrived":)"<<int(previous!=g.Road().Position)<<R"(,"phase":)"<<int(g.Road().Step)
+        <<R"(,"watches":)"<<g.Road().Watches<<R"(,"receipt":)"<<int(g.Road().Receipt)
         <<R"(,"award":)"<<award<<R"(,"level":)"<<g.RegionWar().Build.Level
         <<R"(,"hero":")"<<g.Player().Name<<R"(","day":)"<<g.World().CompletedDay()
         <<R"(,"help":)"<<int(host.Helping()!=0)<<R"(,"position":)"<<v.Position<<R"(,"nodes":)";

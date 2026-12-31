@@ -72,3 +72,9 @@ From the repository root terminal on main, run `sh Unreal/Server/phone.sh`. This
 ### Spatial simulation
 
 The watch uses actual road links from the adventure map. It updates the party's road site first, then directly connected sites, then the remainder. Distant residents with equal jobs and experience are grouped in roster order and split at food and danger thresholds. Approaching the town expands them into individual records. This applies to the civilian watch only. Run `python spatial_bench.py` for the 100-town comparison. The native stage-31 control continues unchanged.
+
+## Road encounters
+
+The browser requests a moving window of detailed road records, consisting of the current town and its directly connected neighbors. The nine-site route graph and settlement summaries remain available for navigation. Each view replaces the previous detail window. This streams gameplay data only, without UE terrain or texture loading.
+
+During travel the lead may share a ration or seize one once per settlement. The resident remembers and tells one directly connected neighbor. Listen for news when arriving and check the nearby settlements panel for the last five memories. The caravan and town histories are world records like the civilian watch. Restoring a hero checkpoint cannot replenish them or farm a second gift. Existing worlds start recording from their next interaction.

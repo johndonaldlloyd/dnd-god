@@ -137,3 +137,44 @@ class NativeJourney(unittest.TestCase):
             self.assertEqual(sim.summary(local,view),sim.summary(reference,view))
             for a,b in zip(local["sites"],reference["sites"]):
                 self.assertEqual(list(sim.individuals(a)),list(sim.individuals(b)))
+
+
+class RoadSystems(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.db = Store(os.getenv("TEST_DATABASE_URL",tmp.name+"/roads.sqlite"))
+        self.addCleanup(self.db.close)
+        self.actor = secrets.token_hex()
+        with self.db.transaction() as sql:
+            sql("INSERT INTO accounts VALUES(?,?)",self.actor,secrets.token_hex())
+        self.world = self.db.create(self.actor,"new 42 0 1 0 0 0 1 Sable")
+        self.version = 0
+
+    def move(self,key):
+        self.version = self.db.change(self.actor,self.world,self.version,secrets.token_hex(16),key)
+
+    def view(self):
+        return self.db.read(self.actor,self.world)
+
+    def test_stream_and_revisit(self):
+        self.assertEqual([r["id"] for r in self.view()["nearby"]],[0,1,3])
+        self.move("2")
+        self.assertNotIn(3,[r["id"] for r in self.view()["nearby"]])
+        self.move("1")
+        self.assertEqual(self.view()["nearby"][0]["visits"],2)
+
+    def test_witness_and_grudge(self):
+        self.move("share")
+        self.assertEqual(self.view()["bag"]["rations"],2)
+        self.move("2")
+        self.assertIn("Nell",self.view()["greeting"])
+        self.move("take")
+        self.assertEqual(self.view()["nearby"][0]["trust"],-1)
+        self.move("1")
+        self.assertEqual(self.view()["nearby"][0]["trust"],1)
+        with self.assertRaises(ValueError):
+            self.move("share")
+        self.assertEqual(self.view()["bag"]["rations"],3)
+        self.move("restore 0")
+        self.assertEqual(self.view()["choices"],[])
