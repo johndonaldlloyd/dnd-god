@@ -29,6 +29,7 @@ with sync_playwright() as p:
     tap("move:accept")
     turn(2)
     tap("tab:field")
+    tap("roads")
     tap("move:4")
     turn(3)
     tap("tab:talk")

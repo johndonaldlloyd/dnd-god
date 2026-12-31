@@ -58,7 +58,7 @@ function preview(){
 function chapterPanel(v){
   const c=v.chapter;
   const world=c.campaign;
-  const choices=Object.entries(c.options).map(([k,label])=>button("move:"+k,escapeText(label))).join("");
+  const choices=Object.entries(c.options).filter(([k])=>!(k.slice(6) in sites)).map(([k,label])=>button("move:"+k,escapeText(label))).join("");
   return `<section class="episode"><div class="panorama ${c.place}" role="img" aria-label="${escapeText(c.title)}"><div></div></div><div class="prose"><small>${escapeText(world.title)} · ${c.ending?"Epilogue":world.tone}</small>
   <h2>${escapeText(c.title)}</h2>${!c.log.length?`<p>${escapeText(world.premise)}</p>`:""}<p>${escapeText(c.text)}</p>
   ${c.ending&&!c.dead?`<p>Vow ${c.fulfilled?"kept":"unfulfilled"} · ${escapeText(c.vow)}</p>`:""}

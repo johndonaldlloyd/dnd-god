@@ -21,6 +21,10 @@ FILES = {"/": ROOT/"index.html", "/story.js": ROOT/"story.js", "/play.js": ROOT/
          "/worlds.jpg": ROOT.parent/"Content/Creator/Worlds.jpg"}
 
 
+for asset in ("district.js","district.css","district.webp","cast.webp","span.webp"):
+    FILES["/"+asset]=ROOT/asset
+
+
 def field(body, name, pattern):
     value = body.get(name)
     if not isinstance(value, str) or not re.fullmatch(pattern, value):
