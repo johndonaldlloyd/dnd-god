@@ -4,6 +4,7 @@
 #include "Director.h"
 #include "Chronicle.h"
 #include "Skirmish.h"
+#include "Regiment.h"
 
 namespace Expedition
 {
@@ -20,6 +21,7 @@ namespace Expedition
         bool AtCourt=false;
         int Skips=0;
         Skirmish Duel;
+        Regiment Army;
         int Day=0,Truce=0,Changes=0,Last=-1;
         bool Active() const { return !Orders.empty(); }
         static bool Ready(const Homecoming& Camp)
@@ -91,6 +93,27 @@ namespace Expedition
                 if (Before!=Dungeon.Clear && Dungeon.Room[Dungeon.Here]!=Vault::Kind::Spring)
                     Gear.Salvage(Dungeon.Here,Dungeon.Here==8);
                 Advance(Map,false);
+            }
+            else if (Army.InField)
+            {
+                if (!Army.Order(Key)) return false;
+                if (!Army.InField)
+                {
+                    Advance(Map,false);
+                    if (Army.Won)
+                    {
+                        Owner[Army.Target]=0;
+                        Guard[Army.Target]=5;
+                        Last=Army.Target;
+                    }
+                }
+            }
+            else if (AtCourt && !Duel.Playing && Key==2)
+            {
+                int Target=-1;
+                for (int I=1;I<8;++I)
+                    if (I!=4 && Owner[I]!=0 && (Target<0 || Guard[I]<Guard[Target])) Target=I;
+                if (Truce || !Army.Muster(Target,Supply[0],Party.Finch.Loyal())) return false;
             }
             else if (Duel.Playing)
             {
@@ -183,10 +206,18 @@ namespace Expedition
             }
             if (!Duel.Life) return {"The ridge claimed your life. This campaign has ended."};
             if (Duel.Playing) return Duel.Report();
+            if (Army.InField)
+            {
+                auto Lines=Army.Report();
+                Lines.push_back("Objective   "+Map.Sites[Army.Target].Name);
+                return Lines;
+            }
             if (AtCourt)
             {
                 auto Lines=Record.Report();
                 Lines.push_back(Duel.Foe ? "2   Ridge duel (lethal)" : "Ridge secured. Two ore recovered.");
+                Lines.push_back(std::string(Army.Won ? "Outpost captured" : "3   Muster (-3 supplies, no truce)")+
+                    "    Troops "+std::to_string(Army.Soldiers)+"    Supplies "+std::to_string(Supply[0]));
                 return Lines;
             }
             return {"Border council   /   Day "+to_string(Day)+"   /   Supplies "+to_string(Supply[0])+"   /   Truce "+to_string(Truce),
