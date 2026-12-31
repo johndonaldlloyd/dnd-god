@@ -92,3 +92,48 @@ class NativeJourney(unittest.TestCase):
         self.assertEqual(db.read(helper,home)["version"],0)
         self.assertEqual(simulate("passport 16 5 1023")[1],
                          dict(level=5,credits=10,banner=1,survival=1))
+
+    def test_offline_watch(self):
+        import settlements
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = os.getenv("TEST_DATABASE_URL",tmp.name+"/clock.sqlite")
+        db = Store(path)
+        self.addCleanup(db.close)
+        owner,guest = secrets.token_hex(),secrets.token_hex()
+        with db.transaction() as sql:
+            for actor in (owner,guest):
+                sql("INSERT INTO accounts VALUES(?,?)",actor,secrets.token_hex())
+        w = db.create(owner,"new 42 0 1 0 0 0 1 Sable")
+        with db.transaction() as sql:
+            sql("UPDATE worlds SET guest=? WHERE id=?",guest,w)
+        with self.assertRaises(PermissionError):
+            db.change(guest,w,0,"stop","clock")
+        db.change(owner,w,0,"start-watch","clock")
+        with db.transaction(False) as sql:
+            due = sql("SELECT due FROM settlements WHERE world=?",w).fetchone()[0]
+        now = due+30*settlements.PERIOD
+        reopened = Store(path)
+        self.addCleanup(reopened.close)
+        self.assertIn(w,settlements.due_worlds(reopened,now))
+        with ThreadPoolExecutor(2) as pool:
+            done = list(pool.map(lambda d:settlements.tick(d,w,now),[db,reopened]))
+        self.assertEqual(sum(done),1)
+        state = db.read(owner,w)
+        self.assertEqual((state["version"],state["day"],state["civilians"]["day"]),(2,2,7))
+        self.assertEqual(state["legal"],"24")
+        db.change(owner,w,2,"pause-watch","clock")
+        self.assertFalse(settlements.tick(db,w,now+99999))
+
+    def test_spatial_matches_individuals_after_travel(self):
+        import settlements as sim
+        view = dict(camp=2,towns=list("abcd"),roads=[2,5,10,4])
+        self.assertEqual(sim.priority(view),[2,1,3,0])
+        local,reference = sim.found(view,35),sim.found(view,35)
+        for day in range(32):
+            view["camp"]=day%4
+            sim.advance(local,view,1)
+            sim.advance(reference,view,1,full=True)
+            self.assertEqual(sim.summary(local,view),sim.summary(reference,view))
+            for a,b in zip(local["sites"],reference["sites"]):
+                self.assertEqual(list(sim.individuals(a)),list(sim.individuals(b)))

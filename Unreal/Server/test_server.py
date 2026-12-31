@@ -42,3 +42,8 @@ class Multiplayer(AioHTTPTestCase):
         await self.call(new.value,"read",403,**w)
         state,_ = await self.call(l,"read",**w)
         self.assertFalse(state["paired"])
+
+    async def test_reject_foreign_origin(self):
+        response = await self.client.post("/api", json={"op":"register"},
+            headers={"X-Stillwater":"1","Origin":"https://wrong.invalid"})
+        self.assertEqual(response.status,403)

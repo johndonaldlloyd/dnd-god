@@ -94,6 +94,13 @@ int transition(istream& cin,ostream& cout)
         <<R"(,"hero":")"<<g.Player().Name<<R"(","day":)"<<g.World().CompletedDay()
         <<R"(,"help":)"<<int(host.Helping()!=0)<<R"(,"position":)"<<v.Position<<R"(,"nodes":)";
     strings(cout,v.Nodes);
+    vector<string> towns;
+    for (const auto& site:g.Road().Map.Sites) towns.push_back(site.Name);
+    cout<<R"(,"camp":)"<<g.Road().Position<<R"(,"towns":)";
+    strings(cout,towns);
+    cout<<R"(,"roads":[)";
+    for (int i=0;i<9;++i) cout<<(i ? "," : "")<<g.Road().Map.Sites[i].Roads;
+    cout<<']';
     cout<<R"(,"lines":)";
     strings(cout,v.Lines);
     if (g.InCombat())
