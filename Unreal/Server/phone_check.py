@@ -112,7 +112,9 @@ with sync_playwright() as p:
     turn(0)
     assert "Every bell" in page.locator(".episode").inner_text()
     print("Story, restoration, campaign import and bridge battle passed")
-    for n,k in enumerate("2569",1):
+    # The atlas always links 5 to 6 and 6 to 9. Site 5 can have either parent.
+    parent="2" if page.evaluate("Boolean(state.roads[1] & (1 << 4))") else "4"
+    for n,k in enumerate(parent+"569",1):
         tap("roads")
         tap("move:"+k)
         turn(n)
