@@ -48,8 +48,10 @@ namespace StillwaterPeople
         }
     };
     // Owned by one world's trusted simulation. IDs are stable through every career change.
+    class BackgroundWorld;
     class Population
     {
+        friend class BackgroundWorld;
         CareerRules Rules;
         int Day = 0;
         std::map<int,Person> People;
@@ -180,4 +182,3 @@ namespace StillwaterPeople
         }
     };
 }
-
