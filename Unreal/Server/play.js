@@ -18,6 +18,8 @@ async function api(op,data={}){
   return res.json();
 }
 function welcome(){
+  stopField();walk=null;
+  document.body.className="titleScreen";
   disconnect();
   selectedModel="offline";
   resetPlan();
@@ -25,11 +27,12 @@ function welcome(){
   state=null;
   nav.innerHTML="";
   main.innerHTML=`<small>Cooperative campaigns</small><h1>Beyond the crossing</h1>
-    <section><h2>Begin an expedition</h2>${button("register","Create account","primary")}
+    <section class="opening"><h2>Begin an expedition</h2>${button("register","Create account","primary")}
     <p></p><div class="row">${input("key","Existing account key")}${button("login","Sign in")}</div></section>`;
 }
 async function lobby(key){
   const {worlds}=await api("list");
+  stopField();walk=null;
   disconnect();
   state=null;
   nav.innerHTML=button("logout","Sign out");
@@ -66,6 +69,7 @@ function showTab(next,scroll=true){
   main.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==next);
   main.querySelectorAll(".dock button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.op==="tab:"+next)));
   if(scroll)window.scrollTo(0,0);
+  mountField(state);
 }
 function commands(v){
   if(v.tiles)return {A:"Left",D:"Right",W:"Up",S:"Down",X:"Strike",G:"Guard",E:"End turn",U:"Open gate",T:"Disarm",K:"Smash",L:"Shade"};
@@ -105,8 +109,6 @@ function render(v){
   const action=k=>button("move:"+k,`<kbd>${k}</kbd> ${labels[k]||""}`);
   const moves=[...v.legal].map(action).join("")||(v.paired?"Waiting for the other seat.":"No further actions.");
   const battle=v.tiles;
-  const tiles={".":"·","#":"Gate","!":"Wire",A:"Lead",B:"Ally",X:"Foe"};
-  const map=battle?[...battle].map(t=>tiles[t]):v.nodes;
   const orders=v.choices.map(c=>button("move:"+c.key,c.label)).join("");
   const report=v.civilians;
   const role=v.seat?"Guest":v.paired?"Lead + guest":"Solo";
@@ -117,18 +119,18 @@ function render(v){
     <h1>${title}</h1><div class="status">${v.hero} · ${role}　◇　${v.phase===0?v.watches+" watches":v.bag.rations+" rations"}</div></div>
     <div class="dock" role="group" aria-label="Campaign panels">
     ${tabs.map((t,i)=>button("tab:"+t,[battle?"Battle":"Map","Talk","Pack","Realm","Party"][i])).join("")}</div>
-    <div data-panel="field" class="split">${v.phase===0?chapterPanel(v):""}<section>
+    <div data-panel="field" class="field">
+    ${v.phase===0?`<div class="explore ${v.chapter.fighting?"fighting":""}">${v.chapter.fighting?bridgeView(v):fieldMap(v)}${chapterPanel(v)}</div>
+    <details class="roads"><summary>Regional roads · ${local.name} · ${v.watches} watches</summary>`:""}
+    <div class="split"><section>
     ${battle?`<small>${["Lead","Ally","Foe"][v.turn]} acting · ${v.steps} steps</small>
       <div class="stats">${v.hp.map((hp,i)=>`<div>${["Lead","Ally","Foe"][i]}<b>${hp} HP</b></div>`).join("")}</div>`:`<small>${intro}</small>`}
     ${v.phase===0&&job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
-    <div class="map ${battle?"battle":""}">${map.map((n,i)=>{
-      const travel=v.phase===0&&v.legal.includes(String(i+1));
-      const text=v.phase===0?`<b>${i+1}</b>${v.towns[i]}${travel?`<i>−${v.costs[i]} watch${v.costs[i]>1?"es":""}</i>`:v.camp===i?"<i>Here</i>":""}`:n;
-      return travel?button("move:"+(i+1),text,"route"):`<span class="${battle?"unit"+(n==="·"?"Empty":n):v.position===i?"here":""}">${text}</span>`;
-    }).join("")}</div>
+    ${battle?nativeView(v):v.phase===0?roadNetwork(v):`<div class="map">${v.nodes.map((n,i)=>
+      `<span class="${v.position===i?"here":""}">${escapeText(n)}</span>`).join("")}</div>`}
     ${v.phase!==0?`<div class="actions">${moves}</div>`:button("tab:talk","Speak with "+local.resident+" →","primary")}
     ${battle&&!v.paired?`<article><small>Ally orders · ${v.bag.stance||"advance"}</small><div class="row">${orders}</div></article>`:""}
-    </section><section id="journal"><small>Field notes</small></section></div>
+    </section><section id="journal"><small>Field notes</small></section></div>${v.phase===0?"</details>":""}</div>
     <div data-panel="talk" class="split">
     ${dmPanel(v)}
     ${planPanel()}
@@ -164,6 +166,8 @@ function render(v){
     const p=document.createElement("p");p.textContent=line;journal.append(p);
   }
   if(battle)journal.insertAdjacentHTML("beforeend",people);
+  placeRoads();
+  encounterControls(v);
   fillPlan();
   showDialogue(v);
   showTab(tab,false);
@@ -177,7 +181,7 @@ async function read(id,version=-1){
   if(state&&(v.version!==state.version||v.id!==state.id))receipt="";
   state=v;
   watch();
-  document.body.className="r"+v.region;
+  document.body.className="playing r"+v.region;
   nav.innerHTML=button("home","Campaigns");
   render(v);
 }
@@ -194,6 +198,17 @@ async function run(op){
   if(op!=="poll")note("");
   const [cmd,arg]=op.split(":");
   try{
+    if(cmd==="resident")document.querySelector("#resident").showModal();
+    if(cmd==="inspect"){
+      const episode=document.querySelector(".episode");
+      if(state.chapter.place==="quay")episode.querySelector("details").open=true;
+      episode.scrollIntoView({block:"start"});
+    }
+    if(cmd==="roads"){
+      const roads=document.querySelector(".roads");
+      roads.open=true;
+      roads.scrollIntoView({block:"center"});
+    }
     if(cmd==="import")importWorld();
     if(cmd==="ask")await ask(arg);
     if(["link","models","unlink","probe","plan_scene"].includes(cmd))await planAction(cmd);
@@ -224,8 +239,14 @@ async function run(op){
       const action=cmd==="restore"?"restore "+value("target"):arg;
       if(cmd==="restore"&&!confirm("Return to this checkpoint and dismiss any guest?"))return;
       await api("move",{id:state.id,version:state.version,action,nonce:crypto.randomUUID().replaceAll("-","")});
-      if(action.startsWith("story_"))showTab("field");
+      if(action.startsWith("story_"))tab="field";
       if(action==="leave"&&state.seat)await lobby();else await read(state.id);
+      if(/^[1-9]$/.test(action)&&tab==="field"&&state?.phase===0)window.scrollTo(0,0);
+      if(action.startsWith("story_")&&state){
+        if(!state.chapter.fighting&&!sites[action.slice(6)]&&action!=="story_retreat"){
+          document.querySelector(".episode")?.scrollIntoView({block:"start"});
+        }else window.scrollTo(0,0);
+      }
     }
   }catch(e){
     if(e instanceof Error && document.getElementById("planResult")){
@@ -239,7 +260,9 @@ async function run(op){
 }
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(b)run(b.dataset.op);});
 document.addEventListener("keydown",e=>{
-  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target.matches("input,select,textarea"))return;
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches("input,select,textarea")||document.querySelector("dialog[open]"))return;
+  stepHero(e);
+  if(e.repeat)return;
   const k=e.key.toUpperCase();
   if((tab==="field"||tab==="pack"&&state?.panel===3)&&k.length===1&&state?.legal.includes(k))run("move:"+k);
 });
