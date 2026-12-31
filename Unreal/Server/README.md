@@ -52,3 +52,23 @@ The pooled PostgreSQL run took 0.17, 1.25 and 8.83 seconds for 10, 100 and 1,000
 Choose an owned campaign in Visiting hero before redeeming an invitation. The server snapshots its hero name and home level for that visit. The ally uses the host campaign's existing combat stats and effective level. Home inventory and class choices stay home. Local ally is still available to accounts without a campaign.
 
 After accepting a commission, have the guest use Y and the host complete it with E. The guest account earns one permanent passport stamp per region and commission kind, even across visits, retries and restored campaigns. Three distinct stamps unlock a banner. Ten equip the native Survival +1 perk. The journal displays these benefits on the next full read. This first integration does not import guest equipment or add new skill rolls.
+
+## Settlement watch
+
+The owner can start or pause an independent civilian clock. Each real hour advances a day for six residents in each of the nine road settlements. They forage, patrol and train. The server checks due worlds every 15 seconds, in batches of 32. Restart catch-up advances up to seven days once, discards older intervals and preserves the fractional interval. Resuming a paused watch starts a fresh hour. Multiplayer commands use the same world lock and turn version as the clock.
+
+These updates change the settlement report, food, threats and resident experience. They never act for a hero, change a contract or advance the adventure calendar. Like the guest passport, the watch persists independently of hero checkpoint restores. Restoring a hero turn does not rewind civilian progress.
+
+## Private Android test
+
+Start the server as above on a Linux host. For a USB-connected Android phone with debugging authorized, run `adb reverse tcp:8787 tcp:8787` on that host. Open http://127.0.0.1:8787 on the phone. For a separate guest use an incognito tab, save both sign-in keys and redeem the host invite. When done use `adb reverse --remove tcp:8787`. Avoid exposing this development service on a public port.
+
+To repeat the emulated touch and keyboard smoke test, use a disposable server database, install Playwright and its Chromium browser in the test environment and run `python phone_check.py`. It creates a new test account and campaign.
+
+### Phone-only option with an existing GitHub Codespace
+
+From the repository root terminal on main, run `sh Unreal/Server/phone.sh`. This installs dependencies into a local virtual environment, builds the worker, runs tests and starts the loopback service with a separate phone.sqlite. Keep port 8787 **private** in Ports. Open its forwarded HTTPS address in a browser signed into the same GitHub account. The script configures the exact forwarded origin for WebSockets and secure cookies. No public URL or hosted database is required. Stop the server and codespace after testing. Codespaces usage can consume quota.
+
+### Spatial simulation
+
+The watch uses actual road links from the adventure map. It updates the party's road site first, then directly connected sites, then the remainder. Distant residents with equal jobs and experience are grouped in roster order and split at food and danger thresholds. Approaching the town expands them into individual records. This applies to the civilian watch only. Run `python spatial_bench.py` for the 100-town comparison. The native stage-31 control continues unchanged.

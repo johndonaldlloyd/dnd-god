@@ -1,5 +1,7 @@
 """Stillwater local development server. Bind to loopback only."""
 import asyncio
+import logging
+import settlements
 import os
 import re
 import secrets
@@ -94,19 +96,32 @@ def dispatch(db, body, cookie):
         return db.read(actor,world,v), None
     if op=="move":
         nonce = field(body,"nonce","[a-f0-9]{32}")
-        action = field(body,"action","[A-Z1-9]|leave|restore [0-9]{1,9}")
+        action = field(body,"action","[A-Z1-9]|clock|leave|restore [0-9]{1,9}")
         return {"version":db.change(actor, world, v, nonce, action)}, None
     raise ValueError
 
 
 def app(location):
+    origin = os.getenv("STILLWATER_ORIGIN")
+    if origin and not re.fullmatch(r"https://[A-Za-z0-9.-]+",origin):
+        raise ValueError("Expected a single HTTPS origin")
+
+    @web.middleware
+    async def private_origin(request, handler):
+        if not origin and request.url.host not in ("localhost","127.0.0.1","::1"):
+            raise web.HTTPForbidden()
+        expected = origin or f"{request.scheme}://{request.host}"
+        if request.headers.get("Origin",expected)!=expected:
+            raise web.HTTPForbidden()
+        return await handler(request)
+
     db = Store(location)
     limit = asyncio.Semaphore(12)
 
     listeners = {}
 
     async def live(request):
-        if request.headers.get("Origin")!=f"{request.scheme}://{request.host}":
+        if not request.headers.get("Origin"):
             raise web.HTTPForbidden()
         world = request.match_info["world"]
         cookie = request.cookies.get("seat","")
@@ -174,7 +189,7 @@ def app(location):
         response = web.json_response(value, headers={"Cache-Control":"no-store"})
         if cookie:
             response.set_cookie("seat",cookie,httponly=True,samesite="Strict",max_age=86400,
-                                secure=request.secure)
+                                secure=bool(origin) or request.secure)
         elif cookie=="":
             response.del_cookie("seat")
         return response
@@ -183,10 +198,32 @@ def app(location):
         return web.FileResponse(FILES[request.path], headers={
             "Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
 
-    service = web.Application(client_max_size=4096)
+    service = web.Application(client_max_size=4096,middlewares=[private_origin])
     async def cleanup(_):
         await asyncio.to_thread(db.close)
 
+    async def clock():
+        while True:
+            now = int(time.time())
+            try:
+                for world in await asyncio.to_thread(settlements.due_worlds,db,now):
+                    try:
+                        if await asyncio.to_thread(settlements.tick,db,world,now):
+                            for event in listeners.get(world,()):
+                                event.set()
+                    except Exception:
+                        logging.exception("Failed settlement update for %s",world)
+            except Exception:
+                logging.exception("Failed clock scan")
+            await asyncio.sleep(15)
+
+    async def schedule(_):
+        task = asyncio.create_task(clock())
+        yield
+        task.cancel()
+        await asyncio.gather(task,return_exceptions=True)
+
+    service.cleanup_ctx.append(schedule)
     service.on_cleanup.append(cleanup)
     service.router.add_get("/live/{world}",live)
     service.router.add_post("/api",api)

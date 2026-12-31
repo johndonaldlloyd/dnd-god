@@ -1,4 +1,5 @@
 """One writer per world on Postgres. SQLite is for local single-host development."""
+import settlements
 import hashlib
 import json
 import secrets
@@ -47,7 +48,7 @@ class Store:
             self.pool = ConnectionPool(location, min_size=1, max_size=12,
                                        kwargs={"connect_timeout":5}, open=True)
         with self.transaction() as sql:
-            for statement in SCHEMA:
+            for statement in SCHEMA+settlements.SCHEMA:
                 sql(statement)
 
     def close(self):
@@ -117,13 +118,14 @@ class Store:
             if since == version:
                 return None
             save, help_flag = self.checkpoint(sql, world, version)
+            civilians = settlements.status(sql,world)
             visitor = sql("SELECT hero,level FROM visitors WHERE world=?",world).fetchone()
             marks = sum(1<<(c-1) for c, in sql("SELECT challenge FROM lessons WHERE account=?",actor))
         seat = int(actor != lead)
         _, view = simulate(f"step {int(bool(guest))} {help_flag} {seat} -", save)
         home = visitor[1] if visitor and seat else view["level"]
         _, passport = simulate(f"passport {home} {view['level']} {marks}")
-        view.update(passport=passport, visitor=visitor[0] if visitor else "Ally", home=home)
+        view.update(civilians=settlements.summary(civilians,view),passport=passport, visitor=visitor[0] if visitor else "Ally", home=home)
         return dict(view, id=world, version=version, seat=seat, paired=bool(guest))
 
     def change(self, actor, world, version, nonce, action):
@@ -150,8 +152,13 @@ class Store:
                 command = "step 0 0 0 -"
             else:
                 save, flag = self.checkpoint(sql, world, current)
-                command = f"step {int(bool(guest))} {flag} {seat} {action}"
+                if action=="clock" and seat:
+                    raise PermissionError
+                key = "-" if action=="clock" else action
+                command = f"step {int(bool(guest))} {flag} {seat} {key}"
             save, view = simulate(command, save)
+            if action=="clock":
+                settlements.toggle(sql,world,view)
             if guest and view["award"]:
                 sql("INSERT INTO lessons VALUES(?,?,?) ON CONFLICT(account,challenge) DO NOTHING",
                     guest,view["award"],world)

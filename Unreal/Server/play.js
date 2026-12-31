@@ -72,6 +72,21 @@ async function read(id,version=-1){
   for(const line of [...v.lines,...(v.help?["Guest assistance ready."]:[])]){
     const p=document.createElement("p");p.textContent=line;journal.append(p);
   }
+  const c=v.civilians;
+  const watchPanel=document.createElement("section");
+  watchPanel.innerHTML=`<small>Settlement watch</small><p>${c?"Day "+c.day+" · "+c.report:"Optional · Let towns forage, patrol and train every hour while away."}</p>
+    ${v.seat?"":button("move:clock",c?.running?"Pause watch":"Start watch")}`;
+  if(c){
+    const towns=document.createElement("details");
+    towns.innerHTML="<summary>Road reports · nearest first</summary>";
+    for(const town of c.towns){
+      const row=document.createElement("p");
+      row.textContent=`${town.name} · ${town.food} food · ${town.danger} threats · ${town.trained} veterans`;
+      towns.append(row);
+    }
+    watchPanel.append(towns);
+  }
+  main.append(watchPanel);
   const pass=v.passport;
   const perks=document.createElement("p");
   perks.textContent=(v.paired?`${v.visitor} · Visiting at level ${pass.level} ${v.seat?"(home "+v.home+")":""} · `:"")+
