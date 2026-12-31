@@ -28,6 +28,15 @@ namespace Expedition
             {
                 for (int I=0;I<9;++I)
                     Nodes[I]=std::string(1,char('A'+War.Owner[I]))+to_string(War.Guard[I])+"   "+M.Sites[I].Name;
+                if (War.Dungeon.Inside)
+                {
+                    Position=War.Dungeon.Here;
+                    for(int I=0;I<9;++I)
+                    {
+                        Links[I]=War.Dungeon.Paths[I];
+                        Nodes[I]=to_string(I+1)+"   "+War.Dungeon.Name(I)+((War.Dungeon.Clear&(1<<I)) ? "   +" : "");
+                    }
+                }
                 Lines=War.Describe(M);
                 return;
             }
