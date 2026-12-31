@@ -36,13 +36,14 @@ namespace Expedition
         {
             return !Seats[0] && !Seats[1] && Game.Load(Save);
         }
-        int Connect(int Seat)
+        int Connect(int Seat,bool Defer=false)
         {
             if (Seat<0 || Seat>1 || Seats[Seat] || !Game.World().CompletedDay()) return 0;
             Seats[Seat]=++Generation;
-            Settle();
+            if (!Defer) Settle();
             return Seats[Seat];
         }
+        void ResumeSeats() { Settle(); }
         void Disconnect(int Ticket)
         {
             for (int& Active:Seats)
@@ -63,7 +64,7 @@ namespace Expedition
         }
         bool Choose(int Ticket,const Hero& Choice)
         {
-            if (!IsLead(Ticket) || Game.Revision()) return false;
+            if (!IsLead(Ticket) || Game.Revision() || Game.Realm()) return false;
             return Game.Start(Choice,Game.Board().Seed);
         }
         bool Direct(int Ticket,Stance Choice)
