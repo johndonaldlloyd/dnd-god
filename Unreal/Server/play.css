@@ -73,3 +73,4 @@ section{min-width:0}
 }
 .dock{grid-template-columns:repeat(5,minmax(0,1fr))}
 .dm{grid-column:1/-1}.dm p{font-size:16px}#build{font-size:10px;letter-spacing:1px}@media(max-width:480px){#build{order:3;width:100%}}
+.dm a{color:var(--gold)}#planResult,#identity{overflow-wrap:anywhere}.dm select{min-width:0}
