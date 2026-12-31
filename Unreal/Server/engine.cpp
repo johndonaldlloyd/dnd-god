@@ -1,6 +1,7 @@
 #include "../Source/Stillwater/CampaignDraft.h"
 #include "../Source/Stillwater/CrossingHost.h"
 #include "../Source/Stillwater/RoadView.h"
+#include "../Source/Stillwater/RoadPassport.h"
 #include <iostream>
 #include <iterator>
 
@@ -45,6 +46,17 @@ int transition(istream& cin,ostream& cout)
     int paired=0,help=0,seat=0;
     char key='-';
     if (!(cin>>mode)) return 2;
+    if (mode=="passport")
+    {
+        int home,level,marks;
+        RoadPassport book;
+        if (!(cin>>home>>level>>marks) || home<1 || level<1 ||
+            !book.Load("ROAD1 "+to_string(marks))) return 2;
+        auto perks=book.Visit(home,level);
+        cout<<"0\n"<<R"({"level":)"<<perks.Level<<R"(,"credits":)"<<perks.Credits
+            <<R"(,"banner":)"<<perks.Banner<<R"(,"survival":)"<<perks.Survival<<'}';
+        return 0;
+    }
     if (mode=="new")
     {
         Draft d;
@@ -67,6 +79,8 @@ int transition(istream& cin,ostream& cout)
     if (help && !host.Assist(guest,g.Revision())) return 3;
     int ticket=seat ? guest : lead;
     if (!ticket || (key!='-' && !applyKey(host,ticket,key))) return 2;
+    const int award=help && key=='E' && g.Return().Task.Status==Commission::State::Done
+        ? RoadPassport::Challenge(g.Realm(),g.Return().Task.Job) : 0;
     save=g.Save();
     RoadView v(g);
     string legal;
@@ -76,6 +90,7 @@ int transition(istream& cin,ostream& cout)
         if (applyKey(trial,ticket,k)) legal+=k;
     }
     cout<<save.size()<<'\n'<<save<<R"({"legal":")"<<legal<<R"(","region":)"<<g.Realm()-1
+        <<R"(,"award":)"<<award<<R"(,"level":)"<<g.RegionWar().Build.Level
         <<R"(,"hero":")"<<g.Player().Name<<R"(","day":)"<<g.World().CompletedDay()
         <<R"(,"help":)"<<int(host.Helping()!=0)<<R"(,"position":)"<<v.Position<<R"(,"nodes":)";
     strings(cout,v.Nodes);
