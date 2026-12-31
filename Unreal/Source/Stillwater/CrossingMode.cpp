@@ -19,26 +19,16 @@ void ACrossingMode::PostLogin(APlayerController* NewPlayer)
     Super::PostLogin(NewPlayer);
     auto* PC=Cast<ACrossingController>(NewPlayer);
     if (!PC) return;
+    Players.Add(PC);
     if (!bReady)
     {
-        Slot=FPaths::ProjectSavedDir()/TEXT("Crossing-v1.txt");
-        auto& Files=IFileManager::Get();
-        if (Files.FileExists(*Slot))
-        {
-            FString Data;
-            if (Files.FileSize(*Slot)>32768 || !FFileHelper::LoadFileToString(Data,*Slot) ||
-                !Match.Restore(TCHAR_TO_UTF8(*Data)))
-            {
-                PC->ClientMessage(TEXT("Crossing save unreadable. Original preserved. Board disabled."));
-                return;
-            }
-        }
-        else Match.Open(Expedition::Hero{},17);
-        bReady=true;
+        if (Players.Num()==1) Offer(TEXT(""));
+        else PC->ShowCreator({},TEXT("Waiting for the host to choose a campaign"));
+        return;
     }
+    PC->EnterGame();
     PC->Ticket=Match.Connect(0);
     if (!PC->Ticket) PC->Ticket=Match.Connect(1);
-    Players.Add(PC);
     Publish();
 }
 
@@ -49,6 +39,7 @@ void ACrossingMode::Logout(AController* Exiting)
         Players.RemoveAll([PC](const TWeakObjectPtr<ACrossingController>& P){return !P.IsValid() || P.Get()==PC;});
         Match.Disconnect(PC->Ticket);
         if (bReady) Publish();
+        else Offer(TEXT(""));
     }
     Super::Logout(Exiting);
 }
@@ -74,10 +65,7 @@ void ACrossingMode::OrderFrom(ACrossingController* Sender,int32 Version,int32 Ac
     if (Action==11)
     {
         if (!Match.IsLead(Sender->Ticket)) return;
-        const FString Data=UTF8_TO_TCHAR(Match.State().Save().c_str());
-        const FString Temp=Slot+TEXT(".tmp");
-        const bool Saved=FFileHelper::SaveStringToFile(Data,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
-            && IFileManager::Get().Move(*Slot,*Temp,true);
+        const bool Saved=StoreRun(Match.State(),false);
         Sender->ClientMessage(Saved ? TEXT("Crossing saved") : TEXT("Save failed"));
         return;
     }
@@ -100,12 +88,12 @@ void ACrossingMode::Publish()
     }
     const FString Status=C.Over() ? (C.Units[2].Hp ? TEXT("Raid succeeds") : TEXT("Road secured")) :
         FString::Printf(TEXT("%c to act   /   %d steps"),TEXT("ABX")[C.Turn()],C.Steps);
-    const TCHAR* Roles[]={TEXT("Vanguard"),TEXT("Scout"),TEXT("Warden")};
+    const TCHAR* ClassNames[]={TEXT("Vanguard"),TEXT("Scout"),TEXT("Warden")};
     for (auto Weak:Players)
         if (auto* PC=Weak.Get())
             PC->ReceiveBoard(Run.Revision(),Layout,FString::Printf(
                 TEXT("%s  %s  %s   HP A %d  B %d  X %d   d20 %d   %s"),
-                Match.Controls(PC->Ticket) ? TEXT("YOU") : TEXT("Watch"), Roles[int(Run.Player().Role)],
+                Match.Controls(PC->Ticket) ? TEXT("YOU") : TEXT("Watch"), ClassNames[int(Run.Player().Role)],
                 *Status,C.Units[0].Hp,C.Units[1].Hp,C.Units[2].Hp,C.LastRoll,C.Lit ? TEXT("Lit") : TEXT("Dark")));
 }
 
@@ -125,6 +113,7 @@ void ACrossingController::PlayerTick(float DeltaTime)
 {
     Super::PlayerTick(DeltaTime);
     if (!IsLocalController()) return;
+    if (bInCreator) { CreatorInput(); return; }
     if (WasInputKeyJustPressed(EKeys::B)) bShowBoard=!bShowBoard;
     if (!bShowBoard || VersionSeen<0) return;
     const FKey Keys[]={EKeys::Left,EKeys::Right,EKeys::Up,EKeys::Down,EKeys::SpaceBar,
@@ -140,8 +129,9 @@ void ACrossingController::PlayerTick(float DeltaTime)
 void ACrossingHUD::DrawHUD()
 {
     Super::DrawHUD();
-    const auto* PC=Cast<ACrossingController>(PlayerOwner);
+    auto* PC=Cast<ACrossingController>(PlayerOwner);
     if (!PC || !Canvas) return;
+    if (PC->bInCreator) { DrawCreator(*PC); return; }
     const FLinearColor Ink(0.96f,0.86f,0.64f);
     if (!PC->bShowBoard || PC->Cells.Len()!=15)
     {
@@ -159,5 +149,5 @@ void ACrossingHUD::DrawHUD()
     DrawText(TEXT("A  Lead      B  Ally      X  Raider      !  Trap      G  Gate"),Ink,28,190);
     DrawText(TEXT("Arrows  Move     Space  Strike     G  Brace     Enter  End turn"),Ink,28,213);
     DrawText(TEXT("U  Unlock     T  Disarm     K  Break     L  Shade     F5  Save"),Ink,28,235);
-    DrawText(TEXT("C  Change origin before play     Ally    1 Advance    2 Hold    3 Cautious"),Ink,28,258);
+    DrawText(TEXT("Ally orders    1 Advance    2 Hold    3 Cautious"),Ink,28,258);
 }

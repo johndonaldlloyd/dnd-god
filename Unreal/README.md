@@ -1,5 +1,7 @@
 # Stillwater village study
 
+Start with the [campaign creator](CREATOR.md) and [implementation plan](IMPLEMENTATION.md). New sessions now open the creator before entering the village.
+
 UE 5.6 desktop C++ prototype. The two stops are side-by-side previews of a recurring guide. Both use the same world-local appearance record. The block buildings and guide are temporary engine primitives. The [Crossing playtest](EXPEDITION.md) adds an encounter with AI and separate saves. Character animation remains pending. Browser saves are unchanged.
 
 On Windows install UE 5.6 via Epic Games Launcher and Visual Studio 2022 17.14 with Game development with C++, MSVC v143 and a Windows SDK. Right-click Stillwater.uproject and generate Visual Studio project files. Open the solution, build StillwaterEditor using Development Editor / Win64, then open the project.

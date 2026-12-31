@@ -33,7 +33,7 @@ void AFieldWalker::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     auto* PC=Cast<APlayerController>(GetController());
     if (!PC || !PC->IsLocalController()) return;
-    if (const auto* Driver=Cast<ACrossingController>(PC); Driver && Driver->bShowBoard) return;
+    if (const auto* Driver=Cast<ACrossingController>(PC); Driver && (Driver->bShowBoard || Driver->bInCreator)) return;
     if (PC->WasInputKeyJustPressed(EKeys::Tab)) Perspective.Tactical=!Perspective.Tactical;
     Perspective.Update(DeltaSeconds);
     float DX=0,DY=0;

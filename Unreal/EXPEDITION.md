@@ -1,5 +1,7 @@
 # Crossing playtest
 
+For the new entry screen follow [CREATOR.md](CREATOR.md). C changes the preset only on legacy saves before play. The creator replaces direct startup.
+
 The Expedition branch uses CrossingMode on the existing Entry map. It inherits the village geometry. It does not require the separate waterworks branch. No personal campaigns or browser saves are loaded. The 3D marker and tactical HUD are prototype visuals. The board is a separate encounter and does not move the 3D character around the village.
 
 ## Windows first hour

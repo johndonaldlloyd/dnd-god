@@ -4,12 +4,13 @@
 #include "../Source/Stillwater/Tactics.h"
 #include "../Source/Stillwater/Crossing.h"
 #include "Trial.h"
+#include "../Source/Stillwater/CampaignDraft.h"
 #include "../Source/Stillwater/FieldView.h"
 using namespace Expedition;
 int main(int argc,char** argv)
 {
-    const int Stage=argc>1 ? std::stoi(argv[1]) : 7;
-    if (Stage<0 || Stage>7) return 12;
+    const int Stage=argc>1 ? std::stoi(argv[1]) : 8;
+    if (Stage<0 || Stage>8) return 12;
     Trial T;
     if (!T.Seed(5)) return 1;
     View V;
@@ -63,6 +64,16 @@ int main(int argc,char** argv)
         Server.Disconnect(Guest);
         if (!Server.Connect(1) || Server.Submit(Guest,Server.State().Revision(),Move::Wait)) return 11;
         Sum+=Server.State().Revision();
+        if (Stage==7) continue;
+        Draft Setup;
+        Setup.Forward();
+        Setup.Pick(Day%3);
+        Setup.Forward();
+        Setup.Pick(Day%3);
+        while (Setup.Screen!=Page::Review) Setup.Forward();
+        Run Created;
+        if (!Setup.Build(Created,Day) || !Restored.Load(Created.Save())) return 13;
+        Sum+=Restored.Realm();
     }
     auto Elapsed=std::chrono::duration<double>(Clock::now()-Start).count();
     std::cout << Stage << ',' << Elapsed << ',' << Sum << ',';

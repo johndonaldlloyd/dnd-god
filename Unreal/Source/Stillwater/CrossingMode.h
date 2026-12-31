@@ -4,6 +4,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "CrossingHost.h"
+#include "LocalTheme.h"
 #include "CrossingMode.generated.h"
 
 UCLASS()
@@ -14,6 +15,19 @@ public:
     virtual void PlayerTick(float DeltaTime) override;
     UFUNCTION(Server,Reliable) void SendOrder(int32 Version,int32 Action);
     UFUNCTION(Client,Reliable) void ReceiveBoard(int32 Version,const FString& Layout,const FString& Info);
+    UFUNCTION(Client,Reliable) void ShowCreator(const TArray<FString>& Chapters,const FString& Notice);
+    UFUNCTION(Client,Reliable) void EnterGame();
+    UFUNCTION(Server,Reliable) void Launch(int32 Resume,const TArray<int32>& Picks,const FString& HeroName);
+    Expedition::Draft Setup;
+    Expedition::Theme LocalTheme;
+    TArray<FString> Slots;
+    FString Warning;
+    int32 SelectedSlot=0;
+    bool bInCreator=true;
+    bool bEditingName=false;
+    bool bWaiting=false;
+    void CreatorInput();
+    void SelectControl(int32 Code);
     int32 Ticket=0;
     int32 VersionSeen=-1;
     FString Cells,Caption;
@@ -26,6 +40,14 @@ class STILLWATER_API ACrossingHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    int32 Hover=-1;
+private:
+    UPROPERTY() TObjectPtr<class UTexture2D> Horizons;
+    UPROPERTY() TObjectPtr<class UTexture2D> Portraits;
+    UPROPERTY() TObjectPtr<class UTexture2D> PrivateWorld;
+    UPROPERTY() TObjectPtr<class UTexture2D> PrivateHero;
+    bool bTriedArt=false,bLoadedPrivate=false;
+    void DrawCreator(ACrossingController& PC);
 };
 
 UCLASS()
@@ -36,11 +58,15 @@ public:
     ACrossingMode();
     virtual void PostLogin(APlayerController* NewPlayer) override;
     virtual void Logout(AController* Exiting) override;
+    virtual void Tick(float Seconds) override;
+    void StartFrom(ACrossingController* Sender,int32 Resume,const TArray<int32>& Picks,const FString& HeroName);
     void OrderFrom(ACrossingController* Sender,int32 Version,int32 Action);
 private:
     Expedition::Host Match;
     TArray<TWeakObjectPtr<ACrossingController>> Players;
     bool bReady=false;
-    FString Slot;
+    FString Slot,LastSaved;
+    void Offer(const FString& Notice);
+    bool StoreRun(const Expedition::Run& Run,bool Fresh);
     void Publish();
 };
