@@ -72,3 +72,15 @@ class Multiplayer(AioHTTPTestCase):
         response=await self.client.post("/api",json=dict(op="register"),
             headers={"X-Stillwater":"1","X-Revision":"stale"})
         self.assertEqual(response.status,412)
+
+    async def test_story_confirmation(self):
+        _,lead=await self.call("","register")
+        key=lead.value
+        w,_=await self.call(key,"create",name="Sable",choices=[0,1,0,0,0,1],draft={"title":"Mist"})
+        suggestion,_=await self.call(key,"ask",version=0,question="Visit the chapel",**w)
+        self.assertEqual(suggestion["key"],"story_chapel")
+        await self.call(key,"move",version=0,nonce=secrets.token_hex(16),action=suggestion["key"],**w)
+        await self.call(key,"ask",409,version=0,question="Visit the chapel",**w)
+        result,_=await self.call(key,"read",**w)
+        self.assertIn("story_search",result["chapter"]["options"])
+        self.assertEqual(result["chapter"]["campaign"]["title"],"Mist")

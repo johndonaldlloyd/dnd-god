@@ -147,6 +147,8 @@ class Store:
         _, passport = simulate(f"passport {home} {view['level']} {marks or 0}")
         view.update(civilians=settlements.summary(civilians,view),passport=passport, visitor=hero or "Ally", home=home)
         view["chapter"]=chapter.describe(chapter.load(sql,world,version),view,seat)
+        if view["chapter"].get("dead") or view["chapter"].get("fighting"):
+            view.update(legal="",choices=[],worldActions=[])
         return dict(view, id=world, version=version, seat=seat, paired=bool(guest))
 
     def change(self, actor, world, version, nonce, action):
@@ -161,15 +163,20 @@ class Store:
             if current != version:
                 raise Conflict
             seat = int(actor != lead)
+            story=chapter.load(sql,world,current)
             if action.startswith("story_"):
-                if seat:
+                if seat and action!="story_assist":
                     raise PermissionError
                 save,flag=self.checkpoint(sql,world,current)
                 _,view=simulate(f"step {int(bool(guest))} {flag} 0 -",save)
                 if view["phase"]!=0:
                     raise Conflict
-                story=chapter.load(sql,world,current)
-                chapter.advance(story,action)
+                if action=="story_assist":
+                    if not seat or not story.get("fighting") or story.get("aid"):
+                        raise PermissionError
+                    story["aid"]=True
+                else:
+                    chapter.advance(story,action)
                 chapter.save(sql,world,current+1,story)
                 self.append(sql,world,current+1,actor,nonce,action,save,flag)
                 return current+1
@@ -186,6 +193,8 @@ class Store:
                 sql("UPDATE worlds SET guest=NULL,invite=NULL WHERE id=?", world)
                 command = "step 0 0 0 -"
             else:
+                if story.get("fighting") or story.get("dead"):
+                    raise Conflict
                 save, flag = self.checkpoint(sql, world, current)
                 if (action=="clock" or action in regions.ACTIONS) and seat:
                     raise PermissionError

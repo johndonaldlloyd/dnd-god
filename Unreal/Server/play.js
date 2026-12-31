@@ -38,11 +38,11 @@ async function lobby(key){
   main.innerHTML=`${key?`<section>Save this private sign-in key before continuing. Anyone with it can access your games.
     <input readonly aria-label="Account key" value="${key}"></section>`:""}
     ${worlds.length?`<h2>Continue</h2><div class="row">${worlds.map(w=>button("open:"+w.id,
-      (w.seat?"Guest":"Lead")+" · "+w.id.slice(0,6)+" · Turn "+w.version)).join("")}</div><br>`:""}
+      (escapeText(w.title)+" · "+(w.seat?"Guest":"Lead"))+" · "+w.id.slice(0,6)+" · Turn "+w.version)).join("")}</div><br>`:""}
     <small>New expedition</small><h1>Choose a world</h1>
     <div class="cards">${realms.map((name,i)=>button("pick:"+i,
       `<span class="art"></span><strong>${name}</strong><em>${hooks[i]}</em>`,"r"+i)).join("")}</div>
-    <section id="sheet"><div id="preview"></div><div class="row"><label>Hero<input id="hero" maxlength="12" value="Sable"></label>
+    ${sessionZero()}<section id="sheet"><div id="preview"></div><div class="row"><label>Hero<input id="hero" maxlength="12" value="Sable"></label>
     ${select("Class",["Vanguard","Scout","Warden"],1)}${select("Ancestry",["Elf","Infernal","Dwarf"])}
     ${select("Past",["Courier","Outlaw","Keeper","Miner"])}${select("Color",["Teal","Amber","Crimson","Silver"])}
     ${select("Difficulty",["Story","Tactical","Brutal"],1)}</div><div class="row">${select("Vow",vows)}${select("Temperament",traits)}</div>
@@ -54,6 +54,7 @@ async function lobby(key){
 }
 function pick(i){
   region=i;
+  pitch(i);
   preview();
   document.body.className="r"+i;
   main.querySelectorAll(".cards button").forEach((b,n)=>b.setAttribute("aria-pressed",String(i===n)));
@@ -149,7 +150,7 @@ function render(v){
     ${v.panel===3?`<div class="actions">${moves}</div>`:v.panel===1&&v.legal.includes("2")?button("move:2","Open inventory"):"<p>Manage relics through the frontier menu.</p>"}
     </section></div>
     ${realmPanel(v)}
-    <div data-panel="party"><section><small>Party & checkpoints</small>
+    <div data-panel="party">${shareWorld(v.chapter)}<section><small>Party & checkpoints</small>
     <p>${v.paired?`${v.visitor} · Visiting at level ${pass.level} ${v.seat?"(home "+v.home+")":""}`:"Solo expedition"}</p>
     <p>World ${v.id.slice(0,6)} · Saved at turn ${v.version}</p>
     ${v.paired?button("move:leave",v.seat?"Leave party":"Dismiss guest"):button("invite","Create invitation")}
@@ -172,6 +173,7 @@ async function read(id,version=-1){
   if(!v)return;
   if(!state||state.id!==id||v.phase!==state.phase){tab="field";window.scrollTo(0,0);}
   if(canLink&&!plan)plan=await api("account");
+  if(state&&v.id===state.id&&v.version!==state.version&&v.chapter.log.length<state.chapter.log.length)dialogue.delete(v.id);
   if(state&&(v.version!==state.version||v.id!==state.id))receipt="";
   state=v;
   watch();
@@ -192,6 +194,7 @@ async function run(op){
   if(op!=="poll")note("");
   const [cmd,arg]=op.split(":");
   try{
+    if(cmd==="import")importWorld();
     if(cmd==="ask")await ask(arg);
     if(["link","models","unlink","probe","plan_scene"].includes(cmd))await planAction(cmd);
     if(cmd==="tab")showTab(arg);

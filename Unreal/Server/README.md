@@ -153,3 +153,29 @@ Tap Refresh models. Only models listed by the connected account are offered. Sel
 One ChatGPT link belongs to one local game account across saves. Anyone with that game key can use the link on that installation. Credentials are stored as restricted plaintext files under ~/.config/stillwater/chatgpt, outside saves. Do not sync this folder. Sign out of the game to end a browser session. Choose Disconnect in Talk to remove the link. If revocation is unconfirmed, disconnect the app in ChatGPT settings too. Disconnect before deleting the installation.
 
 For later sessions run `proot-distro login stillwater` in Termux, then `cd ~/dnd-god && STILLWATER_CHATGPT=1 sh Unreal/Server/phone.sh` inside Debian.
+
+## The last fare · phone playtest
+
+Restart the launcher on main and reopen the local URL. An existing expedition at the road map can play the river chapter immediately. To test creation, choose Campaigns, pick a region, open Session zero and enter a title and premise. Choose a tone for the DM and a rule for the bridge. Choose a hero, vow and temperament and tap Set forth. Every campaign uses the same river chapter and underlying regional rules. Custom text supplies narrative context and does not generate new levels. Party → Share campaign settings produces a reusable JSON template, without character progress, player IDs or keys.
+
+Try the chapel and look under the flagstone. Visit the kitchen and hear Iona out before approaching the collector. Compare her reaction to a threat. In battle, red lanes show where the next attack will land. The lead controls the hero and a guest can distract once per round. The bridge has its own HP, skills and initiative. Death locks adventure actions until the owner restores an earlier turn or opens a different expedition. Restoring dismisses any guest. The caravan and settlement simulation still follow their existing independent persistence rules.
+
+Talk → Local hint matches keywords. For free-form play, link and refresh models in Talk, select a model, then type a question and choose Ask ChatGPT. This sends the chapter, custom campaign details, scene summary and up to two recent exchanges to the selected model. Responses are advisory and may be inaccurate. Only confirming an available action submits a move. Conversations live in the current tab until reload or sign-out. The separate Narrate with ChatGPT button still selects a prewritten line.
+
+Story progress is a sparse versioned overlay keyed by world and turn. Legacy saves derive defaults from their original creation command. Story moves and restores commit with the native event in one transaction. No native snapshot rewrite or Unreal Editor change is required.
+
+### Local regression samples
+
+Each step ran the same compiled 50,000-person, 120-day native workload, PostgreSQL account burst and guest synchronization loop. Native checksum was 61709334 throughout. Wall times are single runs on a shared host. The native workload excludes phone rendering, DM calls and Python chapter logic. Account p95 includes client queueing. These samples do not measure 1,000 simultaneous model calls.
+
+| Step | Native seconds | 1,000 accounts p95 ms | 100 guest cycles seconds |
+| --- | ---: | ---: | ---: |
+| Referee | 3.88 | 6213 | 4.40 |
+| Hero | 4.18 | 5961 | 4.34 |
+| Exploration | 5.91 | 6597 | 5.08 |
+| Companion | 8.58 | 7777 | 5.20 |
+| Artwork | 10.71 | 5896 | 4.32 |
+| Battle | 4.40 | 6706 | 5.17 |
+| Session zero | 3.93 | 5797 | 4.74 |
+
+Run python -m unittest in Unreal/Server with the worker built. For the browser flow, run phone_check.py against a disposable local server with Playwright Chromium available. It creates accounts and saves. It needs no provider credentials.

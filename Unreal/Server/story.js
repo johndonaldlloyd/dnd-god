@@ -43,7 +43,7 @@ const vows=["Shelter the stranded","Expose the toll ring","Bring the missing hom
 const traits=["Patient","Defiant","Watchful"];
 function draftHero(){
   const values=Array.from(main.querySelectorAll("#sheet select"),e=>Number(e.value));
-  return {choices:[region,...values.slice(0,5)],draft:{vow:values[5],trait:values[6]}};
+  return {choices:[region,...values.slice(0,5)],draft:{vow:values[5],trait:values[6],...worldDraft()}};
 }
 function portrait(name,c){
   return `<div class="portrait kin${c.kin} dye${c.dye}"><div class="figure"></div><div>
@@ -57,17 +57,68 @@ function preview(){
 }
 function chapterPanel(v){
   const c=v.chapter;
+  const world=c.campaign;
   const choices=Object.entries(c.options).map(([k,label])=>button("move:"+k,escapeText(label))).join("");
-  return `<section class="episode"><div class="panorama ${c.place}" role="img" aria-label="${escapeText(c.title)}"><div></div></div><div class="prose"><small>The last fare · ${c.ending?"Epilogue":"River district"}</small>
-  <h2>${escapeText(c.title)}</h2><p>${escapeText(c.text)}</p>
-  ${c.log.length?`<blockquote>${escapeText(c.log.at(-1))}</blockquote>`:""}
-  ${companion(c)}<div class="actions">${choices}${button("tab:talk","Ask the DM")}</div>
+  return `<section class="episode"><div class="panorama ${c.place}" role="img" aria-label="${escapeText(c.title)}"><div></div></div><div class="prose"><small>${escapeText(world.title)} · ${c.ending?"Epilogue":world.tone}</small>
+  <h2>${escapeText(c.title)}</h2>${!c.log.length?`<p>${escapeText(world.premise)}</p>`:""}<p>${escapeText(c.text)}</p>
+  ${c.ending&&!c.dead?`<p>Vow ${c.fulfilled?"kept":"unfulfilled"} · ${escapeText(c.vow)}</p>`:""}
+  ${world.law==="Rising water"&&!c.flooded&&!c.ending?`<small>Flood in ${6-(c.tide||0)} journeys · lose up to 3 HP</small>`:""}
+  ${c.log.length&&c.log.at(-1)!==c.title&&c.log.at(-1)!==c.ending?`<blockquote>${escapeText(c.log.at(-1))}</blockquote>`:""}
+  ${battlefield(c)}${companion(c)}<div class="actions">${choices}${button("tab:talk","Ask the DM")}</div>
   ${c.proof?"<p>◇ Signed manifest</p>":""}
-  <details><summary>Travel journal</summary>${c.log.map(s=>`<p>${escapeText(s)}</p>`).join("")}</details>
+  <details><summary>Travel journal</summary><p>${escapeText(world.mystery)}</p><p>${world.law} · ${escapeText(c.vow)}</p>${c.log.map(s=>`<p>${escapeText(s)}</p>`).join("")}</details>
   </div></section>`;
 }
 function companion(c){
   if(!c.bond)return "";
   return `<article><small>Iona · Bond ${c.bond} · ${c.joined?"Ferryman in party":c.bond<0?"Estranged":"Listening"}</small>
-  <p>${c.ending?c.bond>0?"She keeps a place for you by the stove.":"The ferry house is closed.":c.bond<0?"She remembers the threat.":c.confided?"Safety line secured.":c.joined?"“Find the ledger before we go after him.”":"“Will you help me find my brother?”"}</p></article>`;
+  <p>${c.dead?"The bridge falls quiet.":c.ending?c.bond>0?"She keeps a place for you by the stove.":"The ferry house is closed.":c.bond<0?"She remembers the threat.":c.rescued?"The safety line has snapped.":c.confided?"Safety line secured.":c.joined?"“Find the ledger before we go after him.”":"“Will you help me find my brother?”"}</p></article>`;
+}
+function battlefield(c){
+  if(!c.fighting)return "";
+  const turn=(c.round-1)%3,hot=[[1],[0,2],[1,2]][turn];
+  return `<article><small>You · ${c.hp} HP　/　Collector · ${c.enemy} HP</small>
+  <div class="lanes">${["Cover","Span","Cargo"].map((s,i)=>`<div class="${hot.includes(i)?"danger":""}">${s}<br>${i===c.lane?"◆ You":"–"}<br>${hot.includes(i)?"Hit":"Safe"}</div>`).join("")}</div>
+  <p>${["Sweep across center","Hook both sides","Volley outside cover"][turn]} · ${4+c.risk} damage after your action. Zero HP can kill you.</p>
+  <small>${c.charges} skill uses · ${c.aid?"Guest distraction +2":"Your move"}</small></article>`;
+}
+const tones=["Heroic","Uneasy","Dread"], laws=["Sanctuary","Blood toll","Rising water"];
+function sessionZero(){
+  return `<details id="session"><summary>Session zero · Make this world yours</summary>
+  <p>Choose a starting region above. Keep its story or write your own premise for the DM. All worlds start with the river mystery and share the same road map rules. Your party can see these details.</p>
+  <label>Campaign title<input id="title" maxlength="48"></label>
+  <label>What happened here?<textarea id="premise" maxlength="400"></textarea></label>
+  <label>Unanswered question<input id="mystery" maxlength="160" placeholder="Who paid for the missing twelve?"></label>
+  <div class="row"><label>Story tone<select id="tone">${tones.map(t=>`<option>${t}</option>`).join("")}</select></label>
+  <label>World rule<select id="law"><option>Sanctuary · chapel blessing</option><option>Blood toll · enemy +3 HP</option><option>Rising water · flood in 6 trips</option></select></label></div>
+  <details><summary>Start from a friend's world</summary>
+  <label>Paste campaign code<textarea id="seed" maxlength="5000"></textarea></label>${button("import","Load settings")}</details></details>`;
+}
+function pitch(i){
+  document.getElementById("title").placeholder=["Bells of Highvale","The Ember Toll","Salt and Silence"][i];
+  document.getElementById("premise").placeholder=hooks[i];
+  for(const field of ["tone","law"])document.getElementById(field).selectedIndex=i;
+}
+function worldDraft(){
+  return {title:value("title"),premise:value("premise"),mystery:value("mystery"),
+    tone:document.getElementById("tone").selectedIndex,law:document.getElementById("law").selectedIndex};
+}
+function shareWorld(c){
+  const w=c.campaign;
+  const code=JSON.stringify({format:1,region:c.region,...w,tone:tones.indexOf(w.tone),law:laws.indexOf(w.law)});
+  return `<details><summary>Share campaign settings</summary>
+  <p>Copy this into Session zero to start a separate game. Includes your premise and mystery. Excludes players, progress and keys.</p>
+  <textarea aria-label="Campaign code" readonly>${escapeText(code)}</textarea></details>`;
+}
+function importWorld(){
+  try{
+    const data=JSON.parse(value("seed"));
+    const fields=["title","premise","mystery"];
+    if(data.format!==1||![data.region,data.tone,data.law].every(i=>Number.isInteger(i)&&i>=0&&i<3)||
+       fields.some(k=>typeof data[k]!=="string"||data[k].length>document.getElementById(k).maxLength))throw Error();
+    pick(data.region);
+    for(const k of fields)document.getElementById(k).value=data[k];
+    for(const k of ["tone","law"])document.getElementById(k).selectedIndex=data[k];
+    note("World loaded. Review your settings and hero.");
+  }catch{note("Invalid campaign code. Check the entire text was copied.");}
 }

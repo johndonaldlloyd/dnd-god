@@ -94,3 +94,10 @@ blockquote{border-left:2px solid var(--gold);margin:10px 0;padding:6px 12px;font
 @keyframes reveal{from{opacity:.45;transform:scale(1.04)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.panorama>div{animation:none}}
 @media(max-width:740px){.episode{display:block}.panorama{height:clamp(145px,26vh,265px);min-height:0}.episode .actions button{flex:1 1 135px}.prose p{margin-bottom:8px}.mast h1{font-size:29px}}
+.lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center;margin:12px 0}
+.lanes div{background:#224e40;padding:7px;font-size:16px}
+.lanes .danger{background:#6a2b20}
+.ferry>div,.bridge>div{top:0}
+.episode .actions button{white-space:normal;overflow-wrap:anywhere}
+.episode .prose{min-width:0}
+@media(min-width:741px){.episode{grid-template-columns:42% minmax(0,1fr)}.panorama{max-height:510px}}

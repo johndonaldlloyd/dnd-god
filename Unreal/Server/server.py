@@ -3,6 +3,7 @@ import asyncio
 import logging
 import settlements
 import dm
+import chapter
 from narrator import Director, scene
 from chatgpt_link import Accounts, LinkError
 import os
@@ -68,7 +69,9 @@ def dispatch(db, body, cookie):
         if op=="list":
             rows = sql("SELECT id,version,lead FROM worlds WHERE lead=? OR guest=? ORDER BY id",
                        actor, actor)
-            return {"worlds":[dict(id=w, version=v, seat=int(a!=actor)) for w,v,a in rows]}, None
+            return {"worlds":[dict(id=w, version=v, seat=int(a!=actor),
+                                   title=chapter.load(sql,w,v)["campaign"]["title"])
+                              for w,v,a in rows.fetchall()]}, None
     if op=="create":
         name = field(body,"name","[A-Za-z]{2,12}")
         choices = body.get("choices")
@@ -105,7 +108,7 @@ def dispatch(db, body, cookie):
         raise ValueError
     if op=="move":
         nonce = field(body,"nonce","[a-f0-9]{32}")
-        action = field(body,"action","[A-Z1-9]|recruit|warden|steward|buy|sell|dawn|mediate|advance|hold|cautious|accept|resolve|abandon|share|take|clock|leave|restore [0-9]{1,9}")
+        action = field(body,"action","story_[a-z]+|[A-Z1-9]|recruit|warden|steward|buy|sell|dawn|mediate|advance|hold|cautious|accept|resolve|abandon|share|take|clock|leave|restore [0-9]{1,9}")
         return {"version":db.change(actor, world, v, nonce, action)}, None
     raise ValueError
 

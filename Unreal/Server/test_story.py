@@ -60,3 +60,46 @@ class Adventure(unittest.TestCase):
         for key in ["pressure","bridge","unlock"]:
             c=self.step("story_"+key)
         self.assertEqual(c["bond"],-2)
+
+    def test_lethal(self):
+        for key in ["bridge","fight"]:
+            self.step("story_"+key)
+        with self.assertRaises(Conflict):
+            self.step("share")
+        from unittest.mock import patch
+        with patch("secrets.randbelow",return_value=0):
+            for _ in range(3):
+                c=self.step("story_strike")
+        self.assertTrue(c["dead"])
+        with self.assertRaises(Conflict):
+            self.step("2")
+        self.assertFalse(self.step("restore 1").get("dead"))
+
+    def test_combat(self):
+        for key in ["bridge","fight","skill","right","drop","skill"]:
+            c=self.step("story_"+key)
+        self.assertTrue(c["ending"])
+
+    def test_guest_assist(self):
+        with self.db.transaction() as sql:
+            sql("UPDATE worlds SET guest=? WHERE id=?",self.guest,self.world)
+        self.step("story_bridge")
+        self.step("story_fight")
+        self.db.change(self.guest,self.world,2,"guest","story_assist")
+        with self.assertRaises(PermissionError):
+            self.db.change(self.guest,self.world,3,"again","story_assist")
+        c=self.step("story_skill")
+        self.assertEqual(c["enemy"],7)
+        self.assertFalse(c["aid"])
+
+    def test_world_rule(self):
+        cmd="new 42 0 1 0 0 0 1 Sable"
+        for invalid in [{"tone":-1},{"law":True},{"title":[]},{"premise":"x"*401}]:
+            with self.assertRaises(ValueError):
+                self.db.create(self.owner,cmd,invalid)
+        self.world=self.db.create(self.owner,cmd,dict(law=2,title="Rain"))
+        for key in ["chapel","quay"]*3:
+            c=self.step("story_"+key)
+        self.assertEqual(c["campaign"]["title"],"Rain")
+        self.assertTrue(c["flooded"])
+        self.assertEqual(c["hp"],7)
