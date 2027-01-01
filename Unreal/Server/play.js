@@ -64,12 +64,12 @@ function pick(i){
 }
 let tab="field";
 const tabs=["field","talk","pack","realm","party"];
-function showTab(next,scroll=true){
+function showTab(next,scroll=true,previous=null){
   tab=next;
   main.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==next);
   main.querySelectorAll(".dock button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.op==="tab:"+next)));
   if(scroll)window.scrollTo(0,0);
-  mountField(state);
+  mountField(state,previous);
 }
 function commands(v){
   if(v.tiles)return {A:"Left",D:"Right",W:"Up",S:"Down",X:"Strike",G:"Guard",E:"End turn",U:"Open gate",T:"Disarm",K:"Smash",L:"Shade"};
@@ -103,7 +103,7 @@ function realmPanel(v){
     <section><small>Recent events</small>${s.history.slice().reverse().map(h=>`<p>${h}</p>`).join("")||"<p>The council has yet to meet.</p>"}</section>
   </div>`;
 }
-function render(v){
+function render(v,previous=null){
   const local=v.nearby[0],job=v.bag.quest||v.offer,pass=v.passport;
   const labels=commands(v);
   const action=k=>button("move:"+k,`<kbd>${k}</kbd> ${labels[k]||""}`);
@@ -170,7 +170,7 @@ function render(v){
   encounterControls(v);
   fillPlan();
   showDialogue(v);
-  showTab(tab,false);
+  showTab(tab,false,previous);
 }
 async function read(id,version=-1){
   const v=await api("read",{id,version});
@@ -179,11 +179,12 @@ async function read(id,version=-1){
   if(canLink&&!plan)plan=await api("account");
   if(state&&v.id===state.id&&v.version!==state.version&&v.chapter.log.length<state.chapter.log.length)dialogue.delete(v.id);
   if(state&&(v.version!==state.version||v.id!==state.id))receipt="";
+  const previous=state?.id===id&&state.version+1===v.version?state:null;
   state=v;
   watch();
   document.body.className="playing r"+v.region;
   nav.innerHTML=button("home","Campaigns");
-  render(v);
+  render(v,previous);
 }
 async function run(op){
   if(busy&&!refresh)return;
