@@ -53,7 +53,7 @@ function homestead(v){
   const moves=Object.keys(c.options).filter(k=>k.startsWith("story_tile")).map(act).join("");
   return `<section class="yard"><small>${escapeText(v.nearby[0].name)} · ${depth?"Vault "+depth+" / 2":t.inside?"Indoors":"Outskirts"}</small>
     <h2>${t.foe?escapeText(t.foe.name)+" · "+t.foe.hp+" HP":name}</h2>
-    ${t.foe?`<small>You · ${c.hp} HP　▲ Height +2 attack　◈ Cover −2 damage</small>`:""}<div class="plot"><svg viewBox="0 0 600 500" aria-hidden="true">
+    ${t.foe?`<small>You · ${c.hp} HP　▲ Height +2 attack　◈ Cover −2 damage</small>`:""}${t.foe?.intent?`<p class="objective">${escapeText(t.foe.intent)}</p>`:""}<div class="plot"><svg viewBox="0 0 600 500" aria-hidden="true">
     <defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="#263c40"/><stop offset="1" stop-color="#0d1c22"/></linearGradient><pattern id="grain" width="21" height="15" patternUnits="userSpaceOnUse"><path d="M3 5l6 2M14 11l4 -1" stroke="#f7d590" stroke-width="2"/><circle cx="11" cy="4" r="1.7" fill="#211a18"/></pattern></defs>
     ${tiles.join("")}${props.join("")}
     <path visibility="${b.target==null?"hidden":"visible"}" d="M${x(b.target)-11} ${y(b.target)-7}l11 12 11 -12" fill="none" stroke="#ffe59b" stroke-width="6"/></svg>
@@ -63,7 +63,7 @@ function homestead(v){
     ${t.foe?`<div class="actions">${moves}</div>`:`<p>${b.target==null?"Walk into the light to uncover nearby tiles or survey the entire floor.":t.route?"Walk to the marked exit. Travel costs apply when you cross.":depth?"Reach the gold marker. Return upstairs at any time outside combat.":t.inside&&t.empty?"A narrow stair leads below the empty shelves.":"Walk to the gold marker to "+(t.inside?"check the supplies.":"enter the building.")}</p>`}
     ${depth===2?"<p>The regent deals +2 damage when starting a turn at 8 HP or less.</p>":""}
     ${t.hunter!=null?"<p>Patrol nearby. Each move draws the hunter closer. You can slip away if cornered.</p>":""}
-    ${t.foe?.intent?`<p class="objective">${escapeText(t.foe.intent)}</p>`:""}
+    
     <blockquote>${escapeText(c.log.at(-1))}</blockquote><p>Rosehip tonics × ${c.tonics??1}</p>
     ${!t.foe&&b.target!=null&&c.options[tileKey(b.target)]?button("move:"+tileKey(b.target),"Walk to "+goal.toLowerCase()):""}</div></section>`;
 }

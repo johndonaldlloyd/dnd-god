@@ -13,6 +13,8 @@ with sync_playwright() as p:
     page.goto("http://127.0.0.1:8787")
 
     def tap(action):
+        if action in ("tab:party","tab:talk","tab:pack","tab:realm"):
+            page.locator('.dock [data-op="tab:menu"]').tap()
         page.locator(f'[data-op="{action}"]:visible').first.tap()
 
     def turn(number):
@@ -39,6 +41,7 @@ with sync_playwright() as p:
     tap("tab:talk")
     tap("move:share")
     turn(1)
+    tap("tab:quests")
     tap("move:accept")
     turn(2)
     tap("tab:field")
@@ -63,10 +66,12 @@ with sync_playwright() as p:
     tap("focus")
     page.wait_for_function("() => walk.at[1]===352")
     turn(2)
-    tap("roads")
+    tap("tab:quests")
+    assert page.evaluate("state.towns[state.bag.quest.dest]") in page.locator(".roadJob").inner_text()
+    assert page.locator('.roadJob [data-op="move:4"]').is_visible()
     tap("move:4")
     turn(3)
-    tap("tab:talk")
+    tap("tab:quests")
     tap("move:resolve")
     turn(4)
     tap("tab:pack")
@@ -122,6 +127,10 @@ with sync_playwright() as p:
     for n,key in enumerate(["bridge","fight","skill","right","drop","skill"],11):
         tap("move:story_"+key)
         turn(n)
+        if key=="fight":
+            assert page.locator(".combatBar").is_visible()
+            assert page.locator(".roads").is_hidden()
+            assert "You" in page.locator(".targets").inner_text()
     assert "toll is broken" in page.locator(".episode").inner_text()
     tap("home")
     page.locator("#session summary").first.tap()

@@ -30,6 +30,8 @@ function route(a,b){
 function fieldMap(v){
   const c=v.chapter;
   const flood=c.campaign.law==="Rising water"&&!c.ending&&!c.flooded;
+  const ready=v.bag.quest&&v.choices.some(a=>a.key==="resolve");
+  const aim=ready?"Finish road work · claim 1 seal":c.ending?"Continue along the regional roads":c.place==="bridge"?"Choose how to pass the collector":c.place==="ferry"?"Talk to Iona about the crossing":c.proof?"Take the names to the bridge":c.joined?"Search the chapel for the names":"Find the twelve missing passengers";
   const markers=Object.keys(sites).filter(k=>c.options["story_"+k]).map(k=>
     `<button class="pin pin-${k}" data-op="move:story_${k}" aria-label="Visit ${siteNames[k]}"><span>${siteNames[k]}</span></button>`).join("");
   return `<div class="stage"><div class="lens"><div class="plate ${c.campaign.tone.toLowerCase()}">
@@ -38,7 +40,7 @@ function fieldMap(v){
     </div><div class="destinations">
     ${markers}
     ${c.options.story_explore?button("move:story_explore","Outskirts ↗","trailhead"):""}
-    </div></div><div class="maptools">${button("camera","Wide")}${button("roads","Roads")}${button("focus","Centre")}${button("inspect",c.ending?"Epilogue":({ferry:"Talk to Iona",chapel:"Investigate",bridge:"Face collector",quay:"Journal"})[c.place],"primary")}</div>
+    </div></div><div class="fieldGoal">${button(ready?"tab:quests":c.ending?"roads":c.place==="quay"?"tab:quests":"inspect",escapeText(aim)+" ›")}</div><div class="maptools">${button("camera","Wide")}${button("roads","Roads")}${button("focus","Centre")}${button("inspect",c.ending?"Epilogue":({ferry:"Talk to Iona",chapel:"Investigate",bridge:"Choices",quay:"Story"})[c.place],"primary")}</div>
     <div class="travelTip">${v.seat?"Following the party leader":c.dead?"Fallen":c.ending?"Take the road onward":flood?"Flood in "+(6-(c.tide||0))+" trips · up to −3 HP":"Drag to steer · Tap to walk"}</div>${encounter(v)}</div>`;
 }
 const art={};
@@ -281,7 +283,7 @@ function bridgeView(v){
   const lanes=["Cover","Span","Cargo"].map((name,i)=>{
     const key=i<c.lane?"story_left":"story_right";
     const possible=Math.abs(i-c.lane)===1&&c.options[key];
-    const text=`<span>${name}<br>${hot.includes(i)?"Hit":"Safe"}${i===c.lane?" · Here":""}</span>`;
+    const text=`<span>${i===c.lane?"You":possible?"Move":"Far"} · ${name}<br>${hot.includes(i)?"−"+(4+c.risk)+" HP":"Safe"}</span>`;
     return possible?button("move:"+key,text,hot.includes(i)?"unsafe":"safe"):
         `<div class="${hot.includes(i)?"unsafe":"safe"}">${text}</div>`;
   }).join("");
@@ -319,17 +321,17 @@ function drawNative(v,canvas,g,old,t){
       b.className="stepTile";
       b.dataset.op="move:"+key;
       b.setAttribute("aria-label",commands(v)[key]);
-      b.textContent=key;
+      b.textContent=({W:"↗",S:"↙",A:"↖",D:"↘",X:"Strike"})[key];
       b.style.left=x/530*100+"%";b.style.top=y/350*100+"%";
       board.append(b);
     }
   }
-  for(const [i,t] of [...v.tiles].entries()){
-    if(!"ABX".includes(t))continue;
-    const start=old?.tiles.indexOf(t)??-1;
+  for(const [i,token] of [...v.tiles].entries()){
+    if(!"ABX".includes(token))continue;
+    const start=old?.tiles.indexOf(token)??-1;
     const [x,y]=mix(cell(start<0?i:start),cell(i),Math.min(1,t*2));
-    figure(g,({A:v.chapter.kin,B:"ally",X:"guard"})[t],x,y+4,68,i===active?"#ecc565":"",start>i,t<.5&&start!==i?Math.floor(t*8):null);
-    const idx="ABX".indexOf(t);
+    figure(g,({A:v.chapter.kin,B:"ally",X:"guard"})[token],x,y+4,68,i===active?"#ecc565":"",start>i,t<.5&&start!==i?Math.floor(t*8):null);
+    const idx="ABX".indexOf(token);
     if(old)impact(g,x,y-45,old.hp[idx]-v.hp[idx],t);
 
   }

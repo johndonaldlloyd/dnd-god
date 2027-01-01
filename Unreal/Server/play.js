@@ -63,11 +63,49 @@ function pick(i){
   main.querySelectorAll(".cards button").forEach((b,n)=>b.setAttribute("aria-pressed",String(i===n)));
 }
 let tab="field";
-const tabs=["field","talk","pack","realm","party"];
+function sceneName(v){
+  if(v.tiles||v.chapter.fighting||v.chapter.trail?.foe)return "Battle";
+  if(v.chapter.trail)return "Explore";
+  if(v.phase!==0)return "Journey";
+  return v.chapter.below?"Landing":siteNames[v.chapter.place];
+}
+function campaignMenu(v){
+  const items=[
+    ["talk","Conversation","Ask the DM or speak with "+v.nearby[0].resident],
+    ["pack","Character","Equipment, skills, crafting and supplies"],
+    ["realm","Settlements","Trade, recruit and manage relations"],
+    ["party","Party & saves","Invite a player, restore a turn or share a world"]
+  ];
+  return '<div data-panel="menu"><section class="gameMenu">'+items.map(([id,title,hint])=>
+    button("tab:"+id,"<b>"+title+"</b><span>"+escapeText(hint)+"</span>")).join("")+'</section></div>';
+}
+function questBook(v){
+  const c=v.chapter, job=v.bag.quest||v.offer;
+  const locked=v.phase!==0||c.fighting||c.trail||c.below;
+  const routes={chapel:"Look for the missing names",ferry:"Speak with Iona",bridge:"Confront the collector",quay:"Return to the ferry district"};
+  const paths=Object.entries(routes).filter(([k])=>c.options["story_"+k]).map(([k,hint])=>
+    button("move:story_"+k,siteNames[k]+" · "+(k==="chapel"&&c.proof?"Inspect the bells":hint))).join("");
+  const key=job&&String(job.dest+1);
+  const actions=locked?[]:v.choices.filter(a=>["accept","resolve","abandon"].includes(a.key));
+  const travel=v.bag.quest&&job.dest!==v.camp&&!locked&&!v.seat?
+    (v.legal.includes(key)?button("move:"+key,"Travel to "+escapeText(v.towns[job.dest])+" · "+v.costs[job.dest]+" watches","primary"):button("roads","Find a route on the roads")):"";
+  return `<div data-panel="quests" class="questBook">
+    <section><small>${c.ending?"Chapter complete":"Main story"} · ${escapeText(c.campaign.title)}</small>
+    <h2>${escapeText(c.ending?c.title:"Bring the twelve home")}</h2>
+    <p>${escapeText(c.ending||c.text)}</p>
+    ${c.proof?"<p>Signed manifest recovered</p>":""}
+    ${!locked&&!c.ending&&!v.seat&&c.campaign.law==="Rising water"&&!c.flooded?"<p>Flood in "+(6-(c.tide||0))+" trips · up to −3 HP</p>":""}
+    <div class="actions">${button("tab:field","Resume · "+sceneName(v),"primary")}${!locked?paths:""}</div>
+    <details><summary>Story so far</summary>${c.log.map(line=>"<p>"+escapeText(line)+"</p>").join("")||escapeText(c.campaign.premise)}</details></section>
+    ${job?`<section class="roadJob"><small>Road work · ${v.bag.quest?"Accepted":"Available"}</small><h2>${escapeText(job.title)}</h2>
+    <p>${locked?"Resume your current encounter first. ": ""}${job.dest===v.camp?"At your destination":"Destination · "+escapeText(v.towns[job.dest])} · Reward 1 seal</p>
+    <div class="actions">${travel}${actions.map(a=>button("move:"+a.key,escapeText(a.label))).join("")}</div></section>`:""}
+    ${v.request?"<section><small>Local request</small>"+requestCard(v.request)+"</section>":""}</div>`;
+}
 function showTab(next,scroll=true,previous=null){
   tab=next;
   main.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==next);
-  main.querySelectorAll(".dock button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.op==="tab:"+next)));
+  main.querySelectorAll(".dock button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.op==="tab:"+(["field","quests"].includes(next)?next:"menu"))));
   if(scroll)window.scrollTo(0,0);
   mountField(state,previous);
 }
@@ -118,16 +156,17 @@ function render(v,previous=null){
   main.innerHTML=`<div class="mast"><small>${realms[v.region]}　/　Day ${v.day}　/　Turn ${v.version}</small>
     <h1>${title}</h1><div class="status">${v.hero} · ${role}　◇　${v.phase===0?v.watches+" watches":v.bag.rations+" rations"}</div></div>
     <div class="dock" role="group" aria-label="Campaign panels">
-    ${tabs.map((t,i)=>button("tab:"+t,[battle?"Battle":"Map","Talk","Pack","Realm","Party"][i])).join("")}</div>
+    ${button("tab:field",sceneName(v))}${button("tab:quests","Quests")}${button("tab:menu","Menu")}</div>
+    ${campaignMenu(v)}
     <div data-panel="field" class="field">
     ${v.phase===0?`<div class="explore ${v.chapter.fighting?"fighting":v.chapter.place==="chapel"?"halls":""}">${v.chapter.trail?homestead(v):(v.chapter.fighting?bridgeView(v):v.chapter.place==="chapel"?interior(v):fieldMap(v))+chapterPanel(v)}</div>
-    <details class="roads"><summary>Regional roads · ${local.name} · ${v.watches} watches</summary>`:""}
+    <details class="roads" ${v.chapter.fighting||v.chapter.trail?.foe?"hidden":""}><summary>Regional roads · ${local.name} · ${v.watches} watches</summary>`:""}
     <div class="split"><section>
     ${battle?`<small>${["Lead","Ally","Foe"][v.turn]} acting · ${v.steps} steps</small>
       <div class="stats">${v.hp.map((hp,i)=>`<div>${["Lead","Ally","Foe"][i]}<b>${hp} HP</b></div>`).join("")}</div>`:`<small>${intro}</small>`}
     ${v.phase===0&&job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
     ${Object.keys(v.wildways).length?`<small>Wilderness crossings</small><div class="actions">${Object.entries(v.wildways).map(([k,r])=>button("move:"+k,escapeText(r.biome+" → "+r.name)+" · "+r.cost+" watches")).join("")}</div>`:""}
-    ${battle?nativeView(v):v.phase===0?roadNetwork(v):`<div class="map">${v.nodes.map((n,i)=>
+    ${battle?`<p class="battleHint">${v.legal.includes("X")?"In reach · tap Strike to attack.":v.steps?"Tap a marked tile to move. Get beside the enemy to strike.":"Choose an available action below."}</p>${nativeView(v)}`:v.phase===0?roadNetwork(v):`<div class="map">${v.nodes.map((n,i)=>
       `<span class="${v.position===i?"here":""}">${escapeText(n)}</span>`).join("")}</div>`}
     ${v.phase!==0?`<div class="actions">${moves}</div>`:button("tab:talk","Speak with "+local.resident+" →","primary")}
     ${battle&&!v.paired?`<article><small>Ally orders · ${v.bag.stance||"advance"}</small><div class="row">${orders}</div></article>`:""}
@@ -152,6 +191,7 @@ function render(v,previous=null){
     ${v.inventory.map((item,i)=>`<article class="${v.selected===i?"here":""}">${item}</article>`).join("")||"<p>No relics collected yet.</p>"}
     ${v.panel===3?`<div class="actions">${moves}</div>`:v.panel===1&&v.legal.includes("2")?button("move:2","Open inventory"):"<p>Manage relics through the frontier menu.</p>"}
     </section></div>
+    ${questBook(v)}
     ${realmPanel(v)}
     <div data-panel="party">${shareWorld(v.chapter)}<section><small>Party & checkpoints</small>
     <p>${v.paired?`${v.visitor} · Visiting at level ${pass.level} ${v.seat?"(home "+v.home+")":""}`:"Solo expedition"}</p>
@@ -181,7 +221,7 @@ function render(v,previous=null){
 async function read(id,version=-1){
   const v=await api("read",{id,version});
   if(!v)return;
-  if(!state||state.id!==id||v.phase!==state.phase){tab="field";window.scrollTo(0,0);}
+  if(!state||state.id!==id||v.phase!==state.phase||(!state.chapter.fighting&&v.chapter.fighting)||(!state.chapter.trail?.foe&&v.chapter.trail?.foe)){tab="field";window.scrollTo(0,0);}
   if(canLink&&!plan)plan=await api("account");
   if(state&&v.id===state.id&&v.version!==state.version&&v.chapter.log.length<state.chapter.log.length)dialogue.delete(v.id);
   if(state&&(v.version!==state.version||v.id!==state.id))receipt="";
@@ -212,6 +252,7 @@ async function run(op){
       episode.scrollIntoView({block:"start"});
     }
     if(cmd==="roads"){
+      if(tab!=="field")showTab("field");
       const roads=document.querySelector(".roads");
       roads.open=true;
       roads.scrollIntoView({block:"center"});
@@ -246,8 +287,14 @@ async function run(op){
       const action=cmd==="restore"?"restore "+value("target"):arg;
       if(cmd==="restore"&&!confirm("Return to this checkpoint and dismiss any guest?"))return;
       await api("move",{id:state.id,version:state.version,action,nonce:crypto.randomUUID().replaceAll("-","")});
+      if(tab==="quests"&&/^[1-9]$/.test(action))tab="field";
       if(tab!=="pack"&&!/^story_(pledge|releasejob|deliverjob)/.test(action)&&action.startsWith("story_"))tab="field";
       if(action==="leave"&&state.seat)await lobby();else await read(state.id);
+      if(tab==="quests"&&["accept","resolve","abandon"].includes(action)){
+        const book=document.querySelector(".questBook");
+        (book?.querySelector(".roadJob")||book)?.scrollIntoView({block:"start"});
+        note(action==="resolve"?"Road work complete · +1 seal":action==="accept"?"Road work accepted":"Road work abandoned");
+      }
       if(/^[1-9]$/.test(action)&&tab==="field"&&state?.phase===0)window.scrollTo(0,0);
       if(tab==="field"&&action.startsWith("story_")&&state){
         if(state.chapter.trail||action==="story_cross"||action==="story_backtrack"||state.chapter.place==="chapel"&&!state.chapter.ending){
