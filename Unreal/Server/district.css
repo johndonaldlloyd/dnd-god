@@ -218,3 +218,6 @@ footer{z-index:10}
 .lens:not(.tracking)~.fieldGoal{top:8px;right:38%}
 .lens:not(.tracking)~.fieldGoal button{font-size:12px;max-width:100%;padding:6px 8px}
 .lens:not(.tracking) .trailhead{top:8px;right:6px;padding:6px 8px;font-size:14px}
+
+.plot.roaming{touch-action:none;user-select:none}
+.walkHint{color:#e9d6ae;font:13px system-ui;margin:2px auto 10px}

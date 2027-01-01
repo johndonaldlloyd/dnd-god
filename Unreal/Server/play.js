@@ -371,6 +371,9 @@ async function run(op){
         }else if(cmd==="commit"&&c.trail&&!c.trail.foe&&c.trail.at===c.trail.board.target&&action.startsWith("story_tile")){
           window.scrollTo(0,0);
           inspectTarget(state,"site");
+        }else if(c.trail&&action.startsWith("story_tile")){
+          const board=document.querySelector(".plot")?.getBoundingClientRect();
+          if(board&&(board.top<45||board.bottom>innerHeight))document.querySelector(".plot").scrollIntoView({block:"center"});
         }else if(state.chapter.trail||action==="story_cross"||action==="story_backtrack"||state.chapter.place==="chapel"&&!state.chapter.ending){
           window.scrollTo(0,0);
         }else if(!state.chapter.fighting&&!sites[action.slice(6)]&&action!=="story_retreat"){
