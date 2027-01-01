@@ -61,6 +61,42 @@ with sync_playwright() as p:
     turn(11)
     tap("move:story_backtrack")
     turn(12)
+    def move(key,actor=lead):
+        n=lead.evaluate("state.version")
+        actor.wait_for_function("() => !busy")
+        tap("move:story_"+key,actor)
+        turn(n+1)
+
+    def cross():
+        if lead.evaluate("Boolean(state.chapter.options.story_survey)"):
+            move("survey")
+        move(lead.evaluate("tileKey(state.chapter.trail.board.target).slice(6)"))
+
+    for key in ("ferry","listen","promise","explore"):
+        move(key)
+    cross()
+    move("enter")
+    cross()
+    for depth in (1,2):
+        move("deeper")
+        cross()
+        move("challenge")
+        move("screen" if depth==1 else "flank",guest)
+        for _ in range(6):
+            move("shoot")
+            if not lead.evaluate("state.chapter.trail.foe"):
+                break
+        if depth==1 and lead.evaluate("state.chapter.hp<10"):
+            tap("tab:pack")
+            move("tonic")
+            tap("tab:field")
+    assert guest.evaluate("state.chapter.crowns.length")==1
+    tap("tab:pack")
+    move("fang")
+    tap("tab:field")
+    for _ in range(4):
+        move("backtrack")
+    assert guest.evaluate("state.chapter.worn")=="fang"
     assert not errors, errors
-    print("Two players completed a shared outing with one loot award.")
+    print("Two players defeated the regent and returned with the River fang.")
     browser.close()

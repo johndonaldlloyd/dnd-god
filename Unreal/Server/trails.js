@@ -7,9 +7,10 @@ function homestead(v){
   const y=n=>202+(n%5+Math.floor(n/5))*30;
   const cells=Array.from({length:25},(_,n)=>n).sort((a,b)=>y(a)-y(b));
   const tiles=[],props=[],buttons=[];
-  const name=b.target==null?"Uncharted ground":t.inside?"Store room":["The dyer’s house","Orchard cottage","The lookout"][b.building];
-  const goal=b.target==null?"Follow the lantern":t.inside?t.empty?"Empty stores":"Supplies":"Doorway";
-  const ground=t.inside?"#85583c":["#708044","#8b743b","#597064"][b.tint];
+  const depth=t.depth||0;
+  const name=depth?["","Pump gallery","Drowned court"][depth]:b.target==null?"Uncharted ground":t.inside?"Store room":["The dyer’s house","Orchard cottage","The lookout"][b.building];
+  const goal=depth===2?(c.crowns?.includes(t.site)?"Broken throne":"The regent"):depth===1?"Sluice gate":b.target==null?"Follow the lantern":t.inside?t.empty?"Empty stores":"Supplies":"Doorway";
+  const ground=depth?["","#385e63","#52384f"][depth]:t.inside?"#85583c":["#708044","#8b743b","#597064"][b.tint];
   for(const n of cells){
     const a=x(n),d=y(n),target=n===b.target;
     if(n===t.hunter)props.push(actorToken(a,d,235,"#c4392b"));
@@ -17,7 +18,7 @@ function homestead(v){
       tiles.push(`<path transform="translate(${a} ${d})" d="M-57 0L0 -30L57 0L0 30Z" fill="url(#mist)" stroke="#344644"/>`);
       continue;
     }
-    const prop=target?t.inside?t.empty?null:4:b.building:b.blocked[n];
+    const prop=target&&depth?8:target?t.inside?t.empty?null:4:b.building:b.blocked[n];
     const edge=n%5===0||n<5;
     if(t.inside&&edge){
       for(const dx of n===0?[-57,57]:[n<5?57:-57]){
@@ -49,7 +50,7 @@ function homestead(v){
   const act=k=>c.options[k]?button("move:"+k,c.options[k],"primary"):"";
   const tactics=Object.keys(c.options).filter(k=>!k.startsWith("story_tile")).map(act).join("");
   const moves=Object.keys(c.options).filter(k=>k.startsWith("story_tile")).map(act).join("");
-  return `<section class="yard"><small>${escapeText(v.nearby[0].name)} · ${t.inside?"Indoors":"Outskirts"}</small>
+  return `<section class="yard"><small>${escapeText(v.nearby[0].name)} · ${depth?"Vault "+depth+" / 2":t.inside?"Indoors":"Outskirts"}</small>
     <h2>${t.foe?escapeText(t.foe.name)+" · "+t.foe.hp+" HP":name}</h2>
     ${t.foe?`<small>You · ${c.hp} HP　▲ Height +2 attack　◈ Cover −2 damage</small>`:""}<div class="plot"><svg viewBox="0 0 600 500" aria-hidden="true">
     <defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="#263c40"/><stop offset="1" stop-color="#0d1c22"/></linearGradient><pattern id="grain" width="21" height="15" patternUnits="userSpaceOnUse"><path d="M3 5l6 2M14 11l4 -1" stroke="#f7d590" stroke-width="2"/><circle cx="11" cy="4" r="1.7" fill="#211a18"/></pattern></defs>
@@ -58,7 +59,8 @@ function homestead(v){
     ${buttons.join("")}</div><div class="actions">${tactics||"Following the party leader"}</div></section>
     <section class="episode"><div class="prose"><small>Field notes · ${t.seen?.length??25}/25 mapped</small><h2>${t.foe?"Round "+t.foe.round:goal}</h2>
     ${c.joined?`<p>Iona · ${c.formation==="screen"?"Shield line":c.formation==="flank"?"Flanking":"Following"}${t.foe?" · One order per round":""}</p>`:""}
-    ${t.foe?`<div class="actions">${moves}</div>`:`<p>${b.target==null?"Walk into the light to uncover nearby tiles or survey the entire floor.":t.inside&&t.empty?"The shelves have been picked clean.":"Walk to the gold marker to "+(t.inside?"check the supplies.":"enter the building.")}</p>`}
+    ${t.foe?`<div class="actions">${moves}</div>`:`<p>${b.target==null?"Walk into the light to uncover nearby tiles or survey the entire floor.":depth?"Reach the gold marker. Return upstairs at any time outside combat.":t.inside&&t.empty?"A narrow stair leads below the empty shelves.":"Walk to the gold marker to "+(t.inside?"check the supplies.":"enter the building.")}</p>`}
+    ${depth===2?"<p>The regent deals +2 damage when starting a turn at 8 HP or less.</p>":""}
     ${t.hunter!=null?"<p>Patrol nearby. Each move draws the hunter closer. You can slip away if cornered.</p>":""}
     <blockquote>${escapeText(c.log.at(-1))}</blockquote><p>Rosehip tonics × ${c.tonics??1}</p>
     ${!t.foe&&b.target!=null&&c.options[tileKey(b.target)]?button("move:"+tileKey(b.target),"Walk to "+goal.toLowerCase()):""}</div></section>`;
@@ -75,7 +77,7 @@ function positionTrail(v,previous){
     b.style.top=b.dataset.y+"%";
   }
   const t=v.chapter.trail,p=previous?.chapter.trail;
-  if(!t||!p||p.at===t.at||t.inside!==p.inside||p.seed!==t.seed||
+  if(!t||!p||p.at===t.at||t.inside!==p.inside||t.depth!==p.depth||p.seed!==t.seed||
      matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   const queue=[[p.at]],seen=new Set([p.at]);
   for(const path of queue){

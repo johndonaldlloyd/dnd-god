@@ -17,8 +17,11 @@ def exchange(c,at):
     t = c["trail"]
     foe = t["foe"]
     high,cover = terrain(t)
-    hit = 3 + 2*(at in high) + (c.get("worn")=="blade")
+    from chapter import weapon_bonus
+    hit = 3 + 2*(at in high) + weapon_bonus(c)
     loss = foe["power"] + (foe["round"]%3==0)*2
+    if t.get("depth")==2 and foe["hp"]<=8:
+        loss+=2
     loss -= 2*(at in cover) + (c.get("worn")=="shield")
     if c.get("joined"):
         hit += 2*(c.get("formation")=="flank")
@@ -28,7 +31,11 @@ def exchange(c,at):
 
 def start(t):
     spawn = next(n for n in [t["board"]["target"],17,22] if n!=t["at"])
-    t["foe"]=dict(name="Toll hunter", hp=11, power=3, at=t.pop("hunter",spawn), round=1)
+    depth=t.get("depth",0)
+    name,hp,power=ENEMIES[depth]
+    t["foe"]=dict(name=name,hp=hp,power=power,at=t.pop("hunter",spawn),round=1)
+    if depth:
+        return f"{name} wakes. Every third strike hits harder."
     return "A toll hunter raises a crossbow. Every third shot hits harder."
 
 
@@ -74,6 +81,14 @@ def resolve(c,key):
     foe["hp"]-=hit
     if foe["hp"]<=0:
         del t["foe"]
+        if t.get("depth")==1:
+            c.setdefault("keys",[]).append(t["site"])
+            c["tonics"]=c.get("tonics",1)+1
+            return "The watchman drops a sluice key and a tonic. The lower stair unlocks."
+        if t.get("depth")==2:
+            c.setdefault("crowns",[]).append(t["site"])
+            c["tonics"]=c.get("tonics",1)+2
+            return "The drowned crown cracks. Two tonics and the River fang are yours. Equip it in Pack."
         c.setdefault("cleared",[]).append(t["site"])
         return "The toll hunter falls. The yard is safe."
     foe.pop("ordered",None)
@@ -83,7 +98,7 @@ def resolve(c,key):
         del c["trail"]
         c.update(dead=True,ending="A bolt slips past your guard. The lantern goes dark.")
         return c["ending"]
-    return f"You deal {hit} and take {loss}. The hunter reloads."
+    return f"You deal {hit} and take {loss}. {foe['name']} prepares another strike."
 
 
 ORDERS={"screen":"Iona · shield line (−2 taken)", "flank":"Iona · flank (+2 dealt)"}
@@ -104,7 +119,7 @@ def patrol(c):
         t.pop("hunter",None)
         return None
     if "hunter" not in t:
-        t["hunter"]=22 if t["at"]!=22 else 17
+        t["hunter"]=next(n for n in (22,17,0,4,20,24,*range(25)) if str(n) not in t["board"]["blocked"] and n!=t["at"] and not near(n,t["at"]))
         return "Glass chimes in your pack. A hunter enters the yard."
     start_at=t["hunter"]
     paths=[[start_at]]
@@ -121,3 +136,24 @@ def patrol(c):
                 paths.append(path+[n])
                 seen.add(n)
     return None
+
+
+FLOORS = ("Light spills through the boards of the store room.",
+          "The pump gallery. A watchman sleeps against the locked sluice.",
+          "The drowned court. Its crowned keeper grows stronger at eight HP or below.")
+ENEMIES = (("Toll hunter",11,3), ("Sluice watchman",9,2), ("Drowned regent",17,3))
+
+
+def gateway(c):
+    t=c["trail"]
+    site=t["site"]
+    depth=t.get("depth",0)
+    if depth==0:
+        return {"deeper":"Descend to pump gallery"}
+    if depth==1:
+        if site in c.get("keys",[]):
+            return {"deeper":"Unlock the drowned court"}
+        return {"challenge":"Wake watchman · lethal"}
+    if site not in c.get("crowns",[]):
+        return {"challenge":"Face regent · lethal"}
+    return {}

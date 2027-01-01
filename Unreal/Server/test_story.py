@@ -230,3 +230,56 @@ class Adventure(unittest.TestCase):
             c=self.step("story_waittrail")
             self.assertNotEqual(previous,c["trail"]["hunter"])
         self.assertNotIn("trail",self.step("story_slip"))
+
+    def test_depths(self):
+        def cross():
+            c=self.step("story_survey")
+            return self.step("story_tile"+chr(97+c["trail"]["board"]["target"]))
+        for key in ("ferry","listen","promise","blade","explore"):
+            self.step("story_"+key)
+        cross()
+        self.step("story_enter")
+        cross()
+        self.step("story_salvage")
+        for depth in (1,2):
+            self.step("story_deeper")
+            c=cross()
+            self.assertEqual(c["trail"]["depth"],depth)
+            with self.assertRaises(ValueError):
+                self.step("story_deeper")
+            self.step("story_challenge")
+            if depth==1:
+                self.step("story_screen")
+            else:
+                self.step("story_flank")
+            for _ in range(6):
+                c=self.step("story_shoot")
+                if not c.get("trail",{}).get("foe"):
+                    break
+            if depth==1:
+                self.assertTrue(c["keys"])
+                if c["hp"]<10:
+                    self.step("story_tonic")
+        self.assertEqual(c["crowns"],[0])
+        with self.assertRaises(ValueError):
+            self.step("story_challenge")
+        self.assertEqual(self.step("story_fang")["worn"],"fang")
+        for _ in range(4):
+            c=self.step("story_backtrack")
+        self.assertNotIn("trail",c)
+
+    def test_hunter_death_and_restore(self):
+        self.step("story_explore")
+        self.step("story_survey")
+        self.step("story_challenge")
+        for _ in range(12):
+            view=self.db.read(self.owner,self.world)["chapter"]
+            if view.get("dead"):
+                break
+            move=next(k for k in view["options"] if k.startswith("story_tile"))
+            self.step(move)
+        self.assertTrue(view["dead"])
+        self.assertFalse(view["options"])
+        with self.assertRaises(ValueError):
+            self.step("story_tonic")
+        self.assertFalse(self.step("restore 2").get("dead"))

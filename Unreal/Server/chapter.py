@@ -172,6 +172,8 @@ def trail_options(c):
     trail=c["trail"]
     board = trail["board"]
     actions = {"backtrack":"Leave building" if trail["inside"] else "Return to district"}
+    if trail.get("depth"):
+        actions["backtrack"]="Climb one floor"
     known = trail.get("seen",range(25))
     if len(known)<25:
         actions["survey"]="Survey the area"
@@ -181,6 +183,8 @@ def trail_options(c):
     if board["target"] == trail["at"]:
         if not trail["inside"]:
             actions["enter"] = "Go inside"
+        elif trail.get("depth") or trail["empty"]:
+            actions.update(vault.gateway(c))
         elif not trail["empty"]:
             actions["salvage"] = "Take rosehip tonic"
     return vault.choices(c,actions)
@@ -196,12 +200,21 @@ def travel(c, key, world, site):
         return "A thin curl of smoke above the roofs. Someone left in a hurry."
     import vault
     trail = c["trail"]
+    if key=="deeper" or (key=="backtrack" and trail.get("depth")):
+        going_down=key=="deeper"
+        trail["depth"]=trail.get("depth",0)+(1 if going_down else -1)
+        set_floor(trail)
+        trail["at"]=22 if going_down else trail["board"]["target"]
+        reveal(c)
+        return vault.FLOORS[trail["depth"]]
     if key=="slip":
         del c["trail"]
         return "You duck into the reeds. The hunter loses the trail."
     if key=="waittrail":
         return vault.patrol(c) or "Boots scrape across the yard."
     if key=="challenge" or trail.get("foe"):
+        if key=="challenge":
+            reveal(c,True)
         return vault.resolve(c,key)
     if key=="survey":
         reveal(c,True)
@@ -226,7 +239,10 @@ def travel(c, key, world, site):
 
 
 def set_floor(trail):
-    board = floor(trail["seed"], trail["inside"])
+    seed=trail["seed"]
+    if trail.get("depth"):
+        seed+=f'/vault/{trail["depth"]}'
+    board = floor(seed, trail["inside"])
     board["blocked"] = {str(n): p for n,p in board["blocked"].items()}
     trail["board"] = board
 
@@ -275,7 +291,8 @@ def options(c):
 
 GEAR = {
     "blade": ("Reed knife", "+1 damage on a successful strike"),
-    "shield": ("Oak buckler", "+2 protection when bracing"),
+    "fang": ("River fang", "+2 damage on a successful hit"),
+    "shield": ("Oak buckler", "+2 when bracing · −1 damage on trails"),
     "tonic": ("Rosehip tonic", "Recover up to 4 HP outside battle"),
 }
 
@@ -284,6 +301,8 @@ def kit(c, locked=False):
     locked = locked or c.get("trail",{}).get("foe") or c.get("dead") or c.get("ending") or c.get("fighting")
     items = []
     for key, (name, effect) in GEAR.items():
+        if key=="fang" and not c.get("crowns"):
+            continue
         worn = key == c.get("worn")
         action = "stow" if worn else key
         count = 1
@@ -433,8 +452,12 @@ def telegraph(c):
     return ("sweep","hook","volley")[(c["round"]-1)%3]
 
 
+def weapon_bonus(c):
+    return {"blade":1, "fang":2}.get(c.get("worn"),0)
+
+
 def battle_options(c):
-    hit = 4 + (c.get("worn") == "blade")
+    hit = 4 + weapon_bonus(c)
     guard = 6 if c.get("worn") == "shield" else 4
     moves={"strike":f"Strike · d20 ≥ 7 for {hit} damage","brace":f"Brace · prevent {guard} damage",
            "retreat":"Retreat · lose battle progress"}
@@ -467,8 +490,8 @@ def fight(c,key):
         die=secrets.randbelow(20)+1
         roll=f"d20 {die} vs 7. "
         damage=8 if die==20 else 4 if die>=7 else 0
-        if damage and c.get("worn")=="blade":
-            damage+=1
+        if damage:
+            damage+=weapon_bonus(c)
     elif key=="skill":
         c["charges"]-=1
         damage=(4,6,0)[c["role"]]
