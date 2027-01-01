@@ -332,6 +332,28 @@ def train(c,key):
         c["hp"]+=2
     return TALENTS[key][2]
 
+RECIPES={
+    "temper":"Temper · rare (+1 attack)",
+    "hollow":"Hollow grind · epic (+1 more attack)",
+    "basket":"Basket hilt · epic (−1 trail damage)",
+}
+
+
+def forge(c,locked=False):
+    # Each site has a single cache and three unique possible victories.
+    total=sum(len(set(c.get(k,[])))*n for k,n in
+              (("searched",1),("cleared",1),("keys",2),("crowns",3)))
+    marks=c.get("marks",[])
+    left=total-sum(1 if m=="temper" else 2 for m in marks)
+    choices={}
+    if not (locked or c.get("dead") or c.get("ending") or c.get("fighting") or c.get("trail",{}).get("foe")):
+        if not marks and left>=1:
+            choices={"temper":RECIPES["temper"]+" · 1 shard"}
+        if marks==["temper"] and left>=2:
+            choices={k:RECIPES[k]+" · 2 shards" for k in ("hollow","basket")}
+    return dict(left=left,recipes=choices,rank=("Common","Rare","Epic")[len(marks)])
+
+
 GEAR = {
     "blade": ("Reed knife", "+1 damage on a successful strike"),
     "fang": ("River fang", "+2 damage on a successful hit"),
@@ -346,6 +368,12 @@ def kit(c, locked=False):
     for key, (name, effect) in GEAR.items():
         if key=="fang" and not c.get("crowns"):
             continue
+        if key=="blade":
+            marks=c.get("marks",[])
+            name=forge(c)["rank"]+" · "+("Guarded " if "basket" in marks else "Keen " if "hollow" in marks else "")+name
+            effect=f"+{knife(c)} damage"+(" · −1 incoming trail damage" if "basket" in marks else "")
+        if key=="tonic" and "herbs" in c.get("learned",[]):
+            effect="Recover up to 6 HP outside battle"
         worn = key == c.get("worn")
         action = "stow" if worn else key
         count = 1
@@ -400,13 +428,16 @@ def describe(data,view,seat):
         text="A staircase spirals down beneath the bell ropes."
     if data.get("fighting"):
         text="A hook whistles past the rail. Choose your footing."
-    return dict(visible_chapter(data),growth=growth(data,seat or view["phase"]!=0),gear=kit(data,seat or view["phase"]!=0),place=place,title=title,text=data.get("ending") or text,
+    return dict(visible_chapter(data),growth=growth(data,seat or view["phase"]!=0),forge=forge(data,seat or view["phase"]!=0),gear=kit(data,seat or view["phase"]!=0),place=place,title=title,text=data.get("ending") or text,
                 options={"story_"+k:v for k,v in available.items()})
 
 
 def advance(c,action,world="",site=0):
     key=action.removeprefix("story_")
-    if key in TALENTS:
+    if key in forge(c)["recipes"]:
+        c.setdefault("marks",[]).append(key)
+        line=RECIPES[key]
+    elif key in TALENTS:
         line=train(c,key)
     elif any(item["action"] == key for item in kit(c)):
         line = use_item(c, key)
@@ -497,8 +528,12 @@ def telegraph(c):
     return ("sweep","hook","volley")[(c["round"]-1)%3]
 
 
+def knife(c):
+    return 1+sum(m in ("temper","hollow") for m in c.get("marks",[]))
+
+
 def weapon_bonus(c):
-    return {"blade":1, "fang":2}.get(c.get("worn"),0)
+    return {"blade":knife(c), "fang":2}.get(c.get("worn"),0)
 
 
 def brace_power(c):

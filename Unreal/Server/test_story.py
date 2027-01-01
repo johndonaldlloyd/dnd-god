@@ -298,3 +298,14 @@ class Adventure(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.step("story_heart")
         self.assertEqual(self.step("restore 7")["growth"]["points"],1)
+
+    def test_forge(self):
+        import chapter
+        c=chapter.start("new 42 0 1 0 0 0 1 Sable",{})
+        c.update(searched=[0,0],keys=[0])
+        for key in ("blade","temper","basket"):
+            chapter.advance(c,"story_"+key)
+        self.assertEqual(chapter.weapon_bonus(c),2)
+        self.assertEqual(chapter.forge(c)["left"],0)
+        with self.assertRaises(ValueError):
+            chapter.advance(c,"story_hollow")

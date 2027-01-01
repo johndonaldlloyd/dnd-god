@@ -146,7 +146,7 @@ function render(v,previous=null){
     <div class="stats"><div>Rations<b>${v.bag.rations}</b></div><div>Seals<b>${v.bag.seals||0}</b></div>
     <div>Ledger<b>${v.receipt?"Held":"Missing"}</b></div></div>
     <article><small>Road passport</small><p>${pass.credits}/12 lessons · Survival +${pass.survival} ${pass.banner?"⚑ Pathfinder":""}</p></article></section>
-    <section>${equipment(v.chapter)}<small>Frontier relics</small>
+    <section>${equipment(v.chapter)}${smithy(v.chapter.forge)}<small>Frontier relics</small>
     ${v.frontier?`<p>${v.coins} coins · ${v.ore} ore</p>`:""}
     ${v.inventory.map((item,i)=>`<article class="${v.selected===i?"here":""}">${item}</article>`).join("")||"<p>No relics collected yet.</p>"}
     ${v.panel===3?`<div class="actions">${moves}</div>`:v.panel===1&&v.legal.includes("2")?button("move:2","Open inventory"):"<p>Manage relics through the frontier menu.</p>"}
@@ -406,4 +406,11 @@ function training(g){
     <p>Find supplies, help Iona and defeat keepers. Earn a point every 100 XP up to level 5. Training outside your class commits your second class.</p>
     ${g.tracks.map(path=>`<h3>${path.name}${path.active?" ◆":""}</h3>
     <div class="actions">${path.nodes.map(n=>n.buy?button("move:story_"+n.key,n.label):`<p>${n.known?"✓":"◇"} ${n.label}</p>`).join("")}</div>`).join("")}</article>`;
+}
+
+function smithy(f){
+  return `<article><small>Camp forge · ${f.left} shards</small><h2>${f.rank} reed knife</h2>
+  <p>Cache +1 · Hunter +1 · Watchman +2 · Regent +3</p>
+  ${f.rank==="Epic"?"<p>Fully forged</p>":"<p>Temper for one shard. Spend two more on one permanent finish.</p>"}
+  <div class="actions">${Object.entries(f.recipes).map(([k,s])=>button("move:story_"+k,s)).join("")}</div></article>`;
 }

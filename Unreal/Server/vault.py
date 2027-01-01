@@ -29,6 +29,7 @@ def exchange(c,at):
         loss -= 2*(c.get("formation")=="screen")
     hit+=int("aim" in c.get("learned",[]))
     loss-=int("iron" in c.get("learned",[]))
+    loss-=int(c.get("worn")=="blade" and "basket" in c.get("marks",[]))
     return hit,max(0,loss)
 
 
