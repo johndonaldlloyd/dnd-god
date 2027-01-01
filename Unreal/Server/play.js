@@ -215,6 +215,7 @@ function realmPanel(v){
   </div>`;
 }
 function render(v,previous=null){
+  useDistrict(v);
   const local=v.nearby[0],job=v.bag.quest||v.offer,pass=v.passport;
   const labels=commands(v);
   const action=k=>button("move:"+k,`<kbd>${k}</kbd> ${labels[k]||""}`);

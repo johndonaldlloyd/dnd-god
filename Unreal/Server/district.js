@@ -1,9 +1,11 @@
 "use strict";
 // Walkable paving in the painted plate's 530 x 662 coordinate space.
 // A waypoint never spends a turn. Landmark commands go through the normal move API.
-const sites={chapel:[148,282],bridge:[294,260],quay:[222,352],ferry:[333,422]};
-const siteNames={chapel:"Chapel",bridge:"Bridge",quay:"Quay",ferry:"Ferry house"};
-const paving=[[125,285],[194,275],[271,243],[329,266],[316,286],[353,322],[321,374],[318,397],[350,425],[272,462],[241,489],[262,606],[189,606],[197,485],[92,418],[134,354],[109,312]];
+let activePort=riverPort,{sites,siteNames,paving}=activePort;
+function useDistrict(v){
+  activePort=biomeFor(v).port;
+  ({sites,siteNames,paving}=activePort);
+}
 const length2d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 function onRoad([x,y]){
@@ -21,7 +23,7 @@ function clearRoad(a,b){
 function route(a,b){
   if(clearRoad(a,b))return [b];
   // Only the narrow southern approach and the ferry bend need intermediate steps.
-  const joins=[[222,451],[287,417],[231,344],[226,475]];
+  const joins=activePort.joins;
   for(const m of joins)if(clearRoad(a,m)&&clearRoad(m,b))return [m,b];
   for(const m of joins)for(const n of joins)
     if(clearRoad(a,m)&&clearRoad(m,n)&&clearRoad(n,b))return [m,n,b];
@@ -130,6 +132,7 @@ function mountField(v,previous){
   }
   // Keep controls outside the camera transform. Screen taps use its live inverse.
   const lens=el.closest(".lens"),plate=el.parentElement;
+  plate.style.backgroundImage="url("+activePort.art+")";
   const camera=lens.parentElement.querySelector('[data-op="camera"]');
   camera.hidden=reduced;
   function track(dt){
@@ -175,15 +178,14 @@ function mountField(v,previous){
     const box=el.getBoundingClientRect();
     const p=[530*(e.clientX-box.left)/box.width,662*(e.clientY-box.top)/box.height];
     if(!c.ending){
-      if(Math.abs(p[0]-326)<25&&p[1]>=132&&p[1]<=213)return highlight("bridge");
-      if(!c.stolen&&!c.joined&&Math.abs(p[0]-358)<24&&p[1]>=345&&p[1]<=426)return highlight("ferry");
+      if(Math.abs(p[0]-activePort.guard[0])<25&&p[1]>=activePort.guard[1]-81&&p[1]<=activePort.guard[1])return highlight("bridge");
+      if(!c.stolen&&!c.joined&&Math.abs(p[0]-activePort.ferry[0])<24&&p[1]>=activePort.ferry[1]-81&&p[1]<=activePort.ferry[1])return highlight("ferry");
     }
     for(const [key,xy] of Object.entries(sites)){
       if(c.options["story_"+key]&&length2d(p,[xy[0],xy[1]-26])<30)return highlight(key);
     }
-    if(c.options.story_chapel&&p[0]<175&&p[1]>112&&p[1]<258)return highlight("chapel");
-    if(!c.ending&&c.options.story_bridge&&p[0]>305&&p[1]<235&&Math.abs(p[0]+p[1]-540)<63)return highlight("bridge");
-    if(!c.ending&&c.options.story_ferry&&p[0]>355&&p[1]>310&&p[1]<423)return highlight("ferry");
+    const hit=landmarkAt(activePort,p);
+    if(hit&&c.options["story_"+hit])return highlight(hit);
     if(onRoad(p))go(p);
     else if(p[1]>205){
       const nearest=Object.values(sites).sort((a,b)=>length2d(p,a)-length2d(p,b))[0];
@@ -192,7 +194,7 @@ function mountField(v,previous){
   };
   document.querySelector('[data-op="focus"]').onclick=()=>go(sites[c.place]);
   const resident=document.querySelector(".residentMark");
-  const stops=[[146,397],[157,331],[256,448],[274,305]];
+  const stops=activePort.stops;
   const stop=stops[v.routine.stop],origin=stops[previous?.routine?.stop]||stop;
   const arrival=performance.now();
   let last=performance.now(),visible=true;
@@ -267,9 +269,9 @@ function mountField(v,previous){
     const actors=[];
     if(!c.dead)actors.push([c.kin,x,y,73,"#27776cbd",w.flip,moved&&!reduced?Math.floor(w.distance/16)%4:null]);
     if(c.joined)actors.push(follow("iona",-1,dt));
-    else if(!c.stolen)actors.push(["iona",358,426,61]);
+    else if(!c.stolen)actors.push(["iona",...activePort.ferry,61]);
     if(v.paired)actors.push(follow("ally",1,dt));
-    if(!c.ending)actors.push(["guard",326,213,70]);
+    if(!c.ending)actors.push(["guard",...activePort.guard,70]);
     const u=(Math.sin(t*.46)+1)/2;
     if(resident){
       const [sx,sy]=mix(origin,stop,reduced?1:Math.min(1,(now-arrival)/1100));

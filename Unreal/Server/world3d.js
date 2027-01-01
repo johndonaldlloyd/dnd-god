@@ -15,7 +15,12 @@ const World3D=(()=>{
     if(b)b.textContent="3D";
   }
   async function toggle(){
-    if(active)reset();
+    if(active){
+      if(position&&walk?.id===position.id&&walk.camp===position.camp&&onRoad(position.at)){
+        walk.at=position.at;walk.eye=null;walk.path=[];walk.place=position.place;
+      }
+      reset();
+    }
     else{
       note("Preparing 3D…");
       try{
@@ -24,6 +29,8 @@ const World3D=(()=>{
           s.onload=resolve;s.onerror=reject;s.src="/babylon.js";document.head.append(s);
         });
         if(!BABYLON.Engine.isSupported())throw Error("WebGL unavailable");
+        if(walk&&walk.id===state?.id&&walk.camp===state.camp)
+          position={id:walk.id,camp:walk.camp,at:walk.at,place:walk.place};
         active=true;document.querySelector('[data-op="dimension"]').textContent="2D";
         note("");
       }catch{
@@ -90,7 +97,7 @@ const World3D=(()=>{
     camera.mode=B.Camera.ORTHOGRAPHIC_CAMERA;
     function resize(){
       const ratio=engine.getRenderWidth()/engine.getRenderHeight();
-      const h=Math.max(10,8.35/ratio);
+      const h=Math.min(22,21/ratio,Math.max(10,12/ratio));
       camera.orthoTop=h;camera.orthoBottom=-h;camera.orthoLeft=-h*ratio;camera.orthoRight=h*ratio;
     }
     scene.clearColor=new B.Color4(.13,.28,.32,1);
@@ -98,7 +105,8 @@ const World3D=(()=>{
     sky.intensity=.65;sky.groundColor=C("#675464");
     const sun=new B.DirectionalLight("sun",new V(.65,-1,-.46),scene);
     sun.diffuse=C(c.campaign.tone==="Dread"?"#bcc8fa":"#ffe0ae");sun.intensity=.57;
-    let seed=17+v.camp;
+    const land=landscape(v),{port,center,width,zones}=land;
+    let seed=land.seed;
     const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
     const mats=new Map(),batches=new Map();
     function paint(mesh,color,fixed=true){
@@ -123,10 +131,12 @@ const World3D=(()=>{
       const m=M.CreateCylinder("facet",{diameterTop:2*top,diameterBottom:2*r,height:h,tessellation:sides},scene);
       m.position.set(x,y,z);return paint(m,color,fixed);
     }
-    const point=([x,y])=>new V((x-222)/12,0,(352-y)/12);
+    // Undo the fixed camera's foreshortening for both rendering and picking.
+    const tilt=23.15/Math.hypot(23.15,21),[ox,oy]=port.sites.quay;
+    const point=([x,y])=>new V((x-ox)/12,0,(oy-y)/(12*tilt));
     function pine(x,z,s){
       cone(x,s,z,.17*s,2*s,"#573932");
-      const shade=["#26635a","#245044","#407154","#af5531","#e39037"][Math.floor(random()*5)];
+      const trees=land.biome.trees,shade=trees[Math.floor(random()*trees.length)];
       for(let j=0;j<3;j++)cone(x,(1.5+j*.83)*s,z,(1.23-.23*j)*s,2.05*s,shade,.05,7);
     }
     function house(x,z,s,tower=false){
@@ -146,109 +156,85 @@ const World3D=(()=>{
     }
     // South of the original quay a continuous raised causeway leads into woods.
     // Field coordinates stay in the same local units so saved turns are untouched.
-    function center(y){return 222+Math.sin(Math.max(0,y-633)/102)*41;}
-    function width(y){return y<630?32:y<710?54:y<896?41:79;}
     function passable(p){
-      return p[1]<524?onRoad(p):p[1]<=1050&&Math.abs(p[0]-center(p[1]))<=width(p[1]);
+      return p[1]<=port.gate[1]?onRoad(p):p[1]<=land.end&&Math.abs(p[0]-center(p[1]))<=width(p[1]);
     }
     function journey(a,b){
-      if(Math.max(a[1],b[1])<524)return route(a,b);
-      const gate=[222,523],points=[];
-      if(a[1]<524)points.push(...route(a,gate));
-      const from=Math.max(523,a[1]),to=Math.max(523,b[1]),sign=Math.sign(to-from);
+      if(Math.max(a[1],b[1])<=port.gate[1])return route(a,b);
+      const gate=port.gate,edge=gate[1],points=[];
+      if(a[1]<=edge)points.push(...route(a,gate));
+      const from=Math.max(edge,a[1]),to=Math.max(edge,b[1]),sign=Math.sign(to-from);
       if(Math.abs(to-from)>60){
         points.push([center(from),from]);
         for(let y=from+sign*35;Math.abs(to-y)>35;y+=sign*35)points.push([center(y),y]);
         points.push([center(to),to]);
       }
-      if(b[1]<524)points.push(gate,...route(gate,b));else points.push(b);
+      if(b[1]<=edge)points.push(gate,...route(gate,b));else points.push(b);
       return points;
     }
     function scenery(){
-      // Cast shadows, dressed paving and a timber market make the square legible.
-      function shade(x,z,w,d){
-        const disc=cone(x,.083,z,w,.014,"#806e69",w,12);
-        disc.scaling.z=d/w;
-      }
-      for(const x of [-1,1]){
-        for(let j=0;j<4;j++){
-          const a=x*(6.8+j*.25),b=-2-j*.96;
-          box(a,.48,b,1,.9,.9,"#75402a");
-          box(a,.88,b,1.05,.12,.95,"#bb8144");
-          box(a,.38,b-.48,.11,.83,.1,"#c4985e");
-        }
-        for(const z of [-6,2]){
-          const a=x*8.2;
-          shade(a+.6,z,2,.75);
-          for(const offset of [-1,1])box(a+offset,1.1,z,.09,2.3,.12,"#573932");
-          box(a,.61,z,2.6,1.1,1.1,"#77442e");
-          for(let i=-3;i<=3;i++)box(a+i*.4,2.3,z,.395,.16,1.9,i%2?"#f9d59b":x<0?"#b33229":"#176b72").rotation.x=-.22;
-        }
-      }
-      for(let i=0;i<70;i++){
-        const a=random()*18-9,b=random()*17-8;
-        if(Math.abs(a)<3.5||!onRoad([222+a*12,352-b*12]))continue;
-        box(a,.084,b,.14,.022,.26,i%2?"#c58233":"#c3552c").rotation.y=random()*6;
-      }
-      for(let i=0;i<16;i++){
-        const a=Math.sin(i*Math.PI/8),b=Math.cos(i*Math.PI/8);
-        box(3.06*a,.119,3.06*b,.19,.02,.19,"#75402a").rotation.y=Math.PI/4;
-      }
-      // Overlapping banks hide seams along the waterline.
-      for(let i=0;i<14;i++){
-        const x=i*2-13;
-        cone(x,-.64,-24-random()*2,2.45,1,["#395c48","#638546"][i%2],2.26);
-      }
-      box(0,-.59,-50,86,.96,54,"#425d38");
-      for(let j=0;j<41;j++){
-        const z=-22-j,x=(center(352-z*12)-222)/12;
-        const span=width(352-z*12)/12;
-        box(x,-.052,z,span*2+.34,.18,1.2,j%3?"#a78456":"#9c774d");
+      const [w,h]=port.size;
+      const floor=M.CreateGround("district",{width:w/12,height:h/(12*tilt),subdivisions:36},scene);
+      floor.position.copyFrom(point([w/2,h/2]));
+      floor.isPickable=false;
+      const ink=new B.StandardMaterial("paint",scene);
+      ink.disableLighting=true;
+      ink.emissiveTexture=new B.Texture(port.art,scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE,
+        undefined,()=>{failed=true;});
+      ink.emissiveColor=B.Color3.Black();
+      ink.specularColor=B.Color3.Black();
+      floor.material=ink;
+      // Feather the authored exit over the generated forest floor.
+      const rgba=[];
+      const uv=floor.getVerticesData(B.VertexBuffer.UVKind);
+      for(let i=1;i<uv.length;i+=2)rgba.push(1,1,1,Math.min(1,uv[i]*14));
+      floor.setVerticesData(B.VertexBuffer.ColorKind,rgba);
+      floor.hasVertexAlpha=true;
+      ink.transparencyMode=B.Material.MATERIAL_ALPHABLEND;
+      floor.alphaIndex=-1;
+      const base=point(land.exit);
+      box(base.x,-.72,base.z,86,.96,86,land.biome.soil);
+      land.rows.forEach((row,j)=>{
+        const {x,z}=point(row.at),span=row.width/12;
+        box(x,-.14,z,span*2+.4,.18,1.46,land.biome.stone);
         for(const s of [-1,1]){
-          const edge=x+s*(span+.26);
-          cone(edge,.08,z,.3+random()*.29,.35,"#677050",.25,6);
-          if(j%2===1)pine(edge+s*(.88+random()*2),z,1+random()*.72);
+          const edge=x+s*(span+.48);
+          cone(edge,.03,z,.4+random()*.29,.35,"#595546",.25,6);
+          if(j>2&&j%land.biome.density===1)pine(edge+s*(1.5+random()*2),z,1+random()*.72);
           if(j%7===0){
             box(edge,1,z,.13,2,.13,"#573932");
             box(edge,2,z,.38,.56,.38,"#ffcc62");
           }
-          if(j%3===0)pine(edge+s*6,z,1.7);
+          if(j>2&&j%3===0)pine(edge+s*6,z,1.7);
         }
-      }
-      for(let i=0;i<3;i++){
-        const z=-51-i*3;
-        cone(-9,1.5,z,2.2,3.4,i%2?"#ca9d62":"#914333",.18,4).rotation.y=.785;
-      }
-      house(0,-62,4,true);
+      });
+      const tower=point(land.tower);
+      house(tower.x,tower.z,4,true);
+      return ink.emissiveTexture;
     }
-    function district(){
-      box(0,-1.25,0,140,1,160,"#216b77");
-      box(0,-.54,-.6,24,1,21,"#62834e");
-      box(0,-.33,-16,7,.55,16,"#624133");
-      for(let i=0;i<26;i++)box(0,0,-9-i*.55,6.6,.14,.52,i%3?"#a77249":"#ba8252");
-      for(let i=0;i<7;i++)for(const x of [-3.25,3.25])box(x,.3,-9-i*2.25,.32,1.7,.32,"#5b3b30");
-      for(let z=-10;z<=10;z++)for(let x=-12;x<=12;x++){
-        if(!onRoad([222+12*x,352-12*z]))continue;
-        const color=["#b9a18d","#cdb8a0","#ac998e","#b9a18d"][Math.floor(random()*4)];
-        box(x,.005,z,.985,.12,.985,color);
-      }
-      for(let i=0;i<3;i++)cone(0,.074+i*.01,0,3.3-i*.24,.02,["#716053","#dfb569","#9c8977"][i],3.3-i*.24,24);
-      for(let i=0;i<8;i++)box(0,.12,0,.11,.04,5.2,"#dfb569").rotation.y=i*Math.PI/8;
-      house(-7,8,4,true);house(11,-4,3.8);house(-11,1,3.2);
-      box(6,-.21,16,4.8,.5,15,"#a99b85");
-      for(const x of [3.7,8.3])for(let z=9;z<22;z+=2)box(x,.37,z,.4,1.2,1.92,"#70655e");
-      for(let i=0;i<45;i++){
-        const x=random()*22-11,z=random()*18-9;
-        if(onRoad([222+12*x,352-12*z])||Math.abs(x)<4||z>4&&x>2)continue;
-        pine(x,z,.45+random()*.6);
-      }
-      for(let i=0;i<135;i++)box(random()*48-24,-.71,random()*50-25,.5+random()*2,.04,.07,"#47969a");
-      for(const [x,z] of [[-4,5],[4,7],[7,-5],[-4,-8],[4,-8]]){
-        cone(x,1,z,.08,2,"#573932",.08);
-        box(x,2,z,.38,.53,.38,"#ffcc62");cone(x,2.4,z,.39,.33,"#403643",0,4);
-      }
+    function atmosphere(){
+      if(calm)return ()=>{};
+      const glow=new B.DynamicTexture("amber",64,scene,false);
+      const g=glow.getContext(),gradient=g.createRadialGradient(32,32,0,32,32,32);
+      gradient.addColorStop(0,"#fff7cd");gradient.addColorStop(.28,"#ffa62c66");
+      gradient.addColorStop(1,"#ed740000");g.fillStyle=gradient;g.fillRect(0,0,64,64);
+      glow.hasAlpha=true;glow.update();
+      const lights=new B.StandardMaterial("lamplight",scene);
+      lights.disableLighting=true;lights.emissiveTexture=glow;lights.opacityTexture=glow;
+      lights.alphaMode=B.Engine.ALPHA_ADD;
+      const lamps=port.lamps.map(at=>{
+        const plane=M.CreatePlane("lamp",{size:3.4},scene);
+        plane.position.copyFrom(point(at));plane.position.y=.06;
+        plane.billboardMode=B.Mesh.BILLBOARDMODE_ALL;
+        plane.material=lights;plane.isPickable=false;
+        return plane;
+      });
+      let t=0;
+      return dt=>{
+        t+=dt;
+        lamps.forEach((m,i)=>m.scaling.setAll(.95+.14*Math.sin(t*3+i)+.055*Math.cos(t*7+i)));
+      };
     }
-    // Rigid armour pieces attached to an articulated Babylon skeleton.
     function actor(color,gear="blade"){
       const root=new B.Mesh("figure",scene);
       root.scaling.setAll(1.28);
@@ -262,6 +248,7 @@ const World3D=(()=>{
       const band=(joint,y,base,h,top,tint)=>bind(cone(0,y,0,base,h,tint,top,8,false),joint);
       const shade=cone(0,.125,0,.56,.015,"#493940",.56,16,false);
       shade.parent=root;shade.scaling.z=.74;
+      shade.material.unfreeze();shade.material.alpha=.49;shade.material.freeze();
       band(hips,.04,.36,.34,.29,color);
       band(spine,.41,.27,.6,.39,color);
       band(spine,.18,.31,.1,.31,leather);
@@ -270,6 +257,14 @@ const World3D=(()=>{
       block(spine,0,.45,.31,.085,.39,.07,gold);
       const cape=bone("cloak",spine,0,.64,-.26);
       block(cape,0,-.54,0,.63,1.12,.085,color);
+      block(cape,0,-1.04,-.05,.63,.05,.025,gold);
+      block(cape,0,-.39,-.05,.08,.56,.025,gold);
+      band(hips,-.07,.39,.055,.38,gold);
+      if(gear){
+        band(head,.5,.305,.25,.08,metal);
+        band(head,.4,.32,.06,.32,gold);
+        block(head,0,.63,-.12,.075,.16,.44,color);
+      }
       band(head,.19,.228,.43,.26,skin);
       band(head,.39,.31,.29,.18,leather);
       block(head,0,.32,.22,.42,.07,.11,gold);
@@ -280,7 +275,8 @@ const World3D=(()=>{
         const thigh=bone("thigh"+side,hips,side*.155,0,0);
         const calf=bone("shin"+side,thigh,0,-.41,0);
         block(head,side*.104,.217,.239,.06,.055,.03,leather);
-        band(arm,0,.19,.22,.145,metal);
+        band(arm,0,.215,.22,.145,gear?metal:color);
+        band(arm,-.1,.215,.045,.21,gold);
         band(arm,-.22,.104,.29,.13,color);
         band(hand,-.15,.1,.28,.124,leather);
         band(hand,-.33,.095,.13,.086,skin);
@@ -421,13 +417,15 @@ const World3D=(()=>{
       return {update,step:()=>false,resize:()=>{}};
     }
     if(c.fighting)return duel();
-    district();scenery();
+    let failed=false;
+    const art=scenery(),flicker=atmosphere();
     for(const group of batches.values())if(group.length>1)B.Mesh.MergeMeshes(group,true,true);
     const hero=actor(["#126479","#832c42","#62408f"][c.kin]||"#126479",c.worn);
     const ring=paint(M.CreateTorus("leader",{diameter:1.58,thickness:.065,tessellation:40},scene),"#ffcc62",false);
-    ring.parent=hero;ring.position.y=.15;
-    if(!position||position.id!==v.id||position.camp!==v.camp)position={id:v.id,camp:v.camp,at:sites[c.place],place:c.place};
+    hero.rotation.y=2.65;hero.scaling.setAll(2.32);ring.parent=hero;ring.position.y=.15;
+    if(!position||position.id!==v.id||position.camp!==v.camp)position={id:v.id,camp:v.camp,at:port.sites[c.place],place:c.place};
     const w=position;
+    canvas.dataset.landscape=String(land.seed);
     let path=[],drag=null,vector=null;
     const go=p=>{if(calm){w.at=p;path=[];}else path=journey(w.at,p);};
     const host=canvas.parentNode;
@@ -437,16 +435,16 @@ const World3D=(()=>{
     guide.onclick=e=>{
       e.stopPropagation();
       if(v.seat||c.dead||busy)return;
-      if(w.at[1]>890&&c.options.story_explore)run("move:story_explore");
-      else go(w.at[1]>780?sites[c.place]:[center(962),962]);
+      if(w.at[1]>=zones[3]&&c.options.story_explore)run("move:story_explore");
+      else go(w.at[1]>zones[2]?port.sites[c.place]:land.exit);
     };
     const centre=host.querySelector('[data-op="focus"]');
-    centre.onclick=()=>go(sites[c.place]);
-    if(c.place!==w.place){go(sites[c.place]);w.place=c.place;}
-    const targets=[["chapel",[-7,7]],["bridge",[6,9]],["ferry",[11,-5]]];
+    centre.onclick=()=>go(port.sites[c.place]);
+    if(c.place!==w.place){go(port.sites[c.place]);w.place=c.place;}
+
     function step([dx,dy]){
       const p=[w.at[0]+dx*14,w.at[1]+dy*14];
-      if(passable(p)&&(Math.max(w.at[1],p[1])>=524||clearRoad(w.at,p)))go(p);
+      if(passable(p)&&(Math.max(w.at[1],p[1])>port.gate[1]||clearRoad(w.at,p)))go(p);
       return true;
     }
     function release(){drag=vector=null;}
@@ -467,15 +465,16 @@ const World3D=(()=>{
       const q=ray.origin.add(ray.direction.scale(-ray.origin.y/ray.direction.y));
       const pick=scene.pick(e.offsetX,e.offsetY,m=>!!m.metadata?.person);
       if(pick?.hit)return run(pick.pickedMesh.metadata.person);
-      for(const [key,[x,z]] of targets)if(Math.hypot(q.x-x,q.z-z)<2.8)return inspectTarget(v,key);
-      const dest=[222+q.x*12,352-q.z*12];
+      const dest=[ox+q.x*12,oy-q.z*12*tilt];
+      const target=landmarkAt(port,dest);
+      if(target&&c.options["story_"+target])return inspectTarget(v,target);
       if(passable(dest))go(dest);
     };
     function population(){
       const people=[];
       function add(name,color,stops,op){
         const model=actor(color,"");
-        model.scaling.setAll(1.08);
+        model.rotation.y=3.4;model.scaling.setAll(1.8);
         const proxy=box(0,1.25,0,1.4,2.6,1.4,"#164f50",false);
         proxy.parent=model;proxy.visibility=0;proxy.metadata={person:op};
         const label=document.createElement("button");
@@ -488,13 +487,13 @@ const World3D=(()=>{
         people.push({model,label,stops,index:0,pause:1.4+random()*2});
       }
       const local=v.nearby[0];
-      const stops=[[158,370],[177,331],[255,415],[267,298]];
+      const stops=port.stops;
       const at=stops[v.routine.stop];
       add(local.resident,"#c47028",[at,[211,367],[242,351]],"resident");
-      if(!c.ending)add("Collector","#802737",[[295,254],[281,267]],"interact:bridge");
-      if(!c.stolen)add("Iona","#447156",c.joined?[]:[[320,421],[288,432]],"interact:ferry");
+      if(!c.ending)add("Collector","#802737",[port.guard,port.sites.bridge],"interact:bridge");
+      if(!c.stolen)add("Iona","#447156",c.joined?[]:[port.ferry,port.sites.ferry],"interact:ferry");
       v.council.forEach((member,i)=>{
-        const route=i?[[250,940],[235,870],[260,972]]:[[188,980],[202,918],[175,950]];
+        const route=land.council[i%land.council.length];
         add(member.name,i?"#804655":"#3a6283",route,"interact:advice"+i);
       });
       return dt=>{
@@ -524,7 +523,7 @@ const World3D=(()=>{
             }
           }else if(nearby)m.rotation.y=Math.atan2(delta.x,delta.z);
           m.pose(dt,stride);
-          const q=V.Project(m.position.add(new V(0,2.95,0)),B.Matrix.Identity(),scene.getTransformMatrix(),viewport);
+          const q=V.Project(m.position.add(new V(0,4.65,0)),B.Matrix.Identity(),scene.getTransformMatrix(),viewport);
           const x=q.x/viewport.width,y=q.y/viewport.height;
           p.label.hidden=x<.07||x>.93||y<.16||y>.79||c.dead;
           if(!p.label.hidden){
@@ -544,7 +543,7 @@ const World3D=(()=>{
         const d=length2d(w.at,path[0]);
         w.at=d<=dt*110?path.shift():mix(w.at,path[0],dt*110/d);
       }
-      const zone=w.at[1]>890?"camp":w.at[1]>780?"wood":w.at[1]>600?"bank":w.at[1]>477?"crossing":"quay";
+      const zone=w.at[1]>=zones[3]?"camp":w.at[1]>zones[2]?"wood":w.at[1]>zones[1]?"bank":w.at[1]>zones[0]?"crossing":"quay";
       if(canvas.dataset.zone!==zone){
         canvas.dataset.zone=zone;
         guide.hidden=v.seat||c.dead;
@@ -554,11 +553,16 @@ const World3D=(()=>{
       if(length2d(w.at,old)>.01)hero.rotation.y=Math.atan2(w.at[0]-old[0],old[1]-w.at[1]);
       hero.pose(dt,length2d(old,w.at)/12);
       V.LerpToRef(eye,hero.position,calm?1:1-Math.exp(-dt*9),eye);
+      const hw=camera.orthoRight*12,hh=camera.orthoTop*12;
+      eye.x=Math.min(port.size[0]-ox-hw,Math.max(hw-ox,eye.x*12))/12;
+      eye.z=Math.min(eye.z,(oy-hh-9)/(12*tilt));
       camera.position.copyFrom(eye).addInPlaceFromFloats(0,24,-21);
       camera.setTarget(eye.add(new V(0,.85,0)));
+      if(failed)throw Error("Missing landscape");
+      flicker(dt);
       residents(dt);
       scene.render();
-      if(!canvas.dataset.ready)canvas.dataset.ready="true";
+      if(art.isReady()&&!canvas.dataset.ready)canvas.dataset.ready="true";
     }
     return {step,resize,update};
   }

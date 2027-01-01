@@ -25,7 +25,7 @@ import runtime3d
 if runtime3d.ready():
     FILES["/babylon.js"]=runtime3d.ASSET
 
-for asset in ("world3d.js","homestead.webp","trails.js","portraits.webp","stride.webp","interior.js","chapel.webp","landing.webp","district.js","district.css","district.webp","cast.webp","span.webp"):
+for asset in ("landscape.js","world3d.js","homestead.webp","trails.js","portraits.webp","stride.webp","interior.js","chapel.webp","landing.webp","district.js","district.css","district.webp","cast.webp","span.webp"):
     FILES["/"+asset]=ROOT/asset
 
 
