@@ -120,7 +120,7 @@ function render(v,previous=null){
     <div class="dock" role="group" aria-label="Campaign panels">
     ${tabs.map((t,i)=>button("tab:"+t,[battle?"Battle":"Map","Talk","Pack","Realm","Party"][i])).join("")}</div>
     <div data-panel="field" class="field">
-    ${v.phase===0?`<div class="explore ${v.chapter.fighting?"fighting":v.chapter.place==="chapel"?"halls":""}">${v.chapter.fighting?bridgeView(v):v.chapter.place==="chapel"?interior(v):fieldMap(v)}${chapterPanel(v)}</div>
+    ${v.phase===0?`<div class="explore ${v.chapter.fighting?"fighting":v.chapter.place==="chapel"?"halls":""}">${v.chapter.trail?homestead(v):(v.chapter.fighting?bridgeView(v):v.chapter.place==="chapel"?interior(v):fieldMap(v))+chapterPanel(v)}</div>
     <details class="roads"><summary>Regional roads · ${local.name} · ${v.watches} watches</summary>`:""}
     <div class="split"><section>
     ${battle?`<small>${["Lead","Ally","Foe"][v.turn]} acting · ${v.steps} steps</small>
@@ -159,7 +159,7 @@ function render(v,previous=null){
     <div id="code"></div>${v.seat?"":`<div class="row">${input("target","Earlier turn number")}${button("restore","Restore solo")}</div>`}</section>
     <section><small>Nearby settlements</small>${v.nearby.map(r=>`<article>${r.name} · ${r.resident} · Trust ${r.trust}<br>${r.food} food · ${r.danger} threats · ${r.visits} visits</article>`).join("")}</section>
     <section><small>Settlement watch</small><p>${report?"Day "+report.day+" · "+report.report:"Optional · Let towns forage, patrol and train every hour while away."}</p>
-    ${v.seat?"":button("move:clock",report?.running?"Pause watch":"Start watch")}
+    ${v.seat||v.chapter.trail?"":button("move:clock",report?.running?"Pause watch":"Start watch")}
     ${report?`<details><summary>Road reports · nearest first</summary>${report.towns.map(t=>`<p>${t.name} · ${t.food} food · ${t.danger} threats · ${t.trained} veterans</p>`).join("")}</details>`:""}</section></div>`;
   const journal=document.getElementById("journal");
   for(const line of [...v.lines.slice(v.phase===0?1:0),...(v.help?["Guest assistance ready."]:[])]){
@@ -167,6 +167,11 @@ function render(v,previous=null){
   }
   if(battle)journal.insertAdjacentHTML("beforeend",people);
   placeRoads();
+  positionTrail(v,previous);
+  for(const f of main.querySelectorAll("[data-face]")){
+    f.style.setProperty("--x",f.dataset.face%3*50+"%");
+    f.style.setProperty("--y",Math.floor(f.dataset.face/3)*50+"%");
+  }
   encounterControls(v);
   fillPlan();
   showDialogue(v);
@@ -244,7 +249,7 @@ async function run(op){
       if(action==="leave"&&state.seat)await lobby();else await read(state.id);
       if(/^[1-9]$/.test(action)&&tab==="field"&&state?.phase===0)window.scrollTo(0,0);
       if(tab!=="pack"&&action.startsWith("story_")&&state){
-        if(state.chapter.place==="chapel"&&!state.chapter.ending){
+        if(state.chapter.trail||action==="story_backtrack"||state.chapter.place==="chapel"&&!state.chapter.ending){
           window.scrollTo(0,0);
         }else if(!state.chapter.fighting&&!sites[action.slice(6)]&&action!=="story_retreat"){
           document.querySelector(".episode")?.scrollIntoView({block:"start"});

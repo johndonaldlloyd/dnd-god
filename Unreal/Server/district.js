@@ -35,6 +35,7 @@ function fieldMap(v){
   return `<div class="stage"><div class="plate ${c.campaign.tone.toLowerCase()}">
     <canvas width="1060" height="1324" aria-label="The ferry district. Tap cobbles to walk or use the named destinations."></canvas>
     ${markers}
+    ${c.options.story_explore?button("move:story_explore","Outskirts ↗","trailhead"):""}
     ${!c.dead?'<button class="residentMark" data-op="resident" aria-label="Speak with the local resident"><span>…</span></button>':""}
     </div><div class="maptools">${button("roads","Roads")}${button("focus","Centre")}${button("inspect",c.ending?"Epilogue":({ferry:"Talk to Iona",chapel:"Investigate",bridge:"Face collector",quay:"Journal"})[c.place],"primary")}</div>
     <div class="travelTip">${v.seat?"Following the party leader":c.dead?"Fallen":c.ending?"Take the road onward":flood?"Flood in "+(6-(c.tide||0))+" trips · up to −3 HP":"Tap the path to walk · Names to travel"}</div>${encounter(v)}</div>`;
@@ -329,12 +330,12 @@ function placeRoads(){
 function encounter(v){
   const resident=v.nearby[0];
   const moves=v.choices.filter(c=>["share","take","accept","resolve","abandon"].includes(c.key));
-  return `<dialog id="resident"><div class="row"><small>${resident.trade} · Trust ${resident.trust}</small>
+  return `<dialog id="resident"><div class="row">
   ${button("dismiss","Close")}</div>
   ${face(resident)}
-  <small>${v.routine.shift} · ${escapeText(v.routine.task)}</small>
+  <small>Trust ${resident.trust} · ${v.routine.shift} · ${escapeText(v.routine.task)}</small>
   <p class="answer" aria-live="polite">“${escapeText(v.greeting)}”</p>
-  <div class="actions">${button("topic:memory","Your story")}${button("topic:work","Your work")}${button("topic:road","The road")}</div>
+  <div class="actions topics">${button("topic:memory","Your story")}${button("topic:work","Your work")}${button("topic:road","The road")}</div>
   ${v.bag.quest||v.offer?`<p class="objective">${escapeText((v.bag.quest||v.offer).title)}</p>`:""}
   <div class="actions">${moves.map(c=>button("move:"+c.key,escapeText(c.label))).join("")}
   ${button("tab:talk","Speak freely")}</div></dialog>`;
@@ -352,8 +353,9 @@ function encounterControls(v){
   dialog.addEventListener("close",()=>document.querySelector(".residentMark")?.focus({preventScroll:true}));
 }
 function stepHero(event){
-  if(tab!=="field"||!state||state.seat||state.chapter.dead||busy||document.querySelector("dialog[open]"))return;
+  if(tab!=="field"||!state||state.seat||state.chapter.dead||(busy&&!refresh)||document.querySelector("dialog[open]"))return;
   const direction={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[event.key];
+  if(direction&&state.chapter.trail){event.preventDefault();trailStep(direction);return;}
   if(direction&&inside?.step){event.preventDefault();inside.step(direction);return;}
   if(!walk||!direction||!document.querySelector(".plate"))return;
   event.preventDefault();
@@ -375,7 +377,7 @@ const memories=[
   "I used to wave the boats through. Then they gave me a book and a price per head."
 ];
 function face(local){
-  return `<div class="closeup" style="--x:${local.id%3*50}%;--y:${Math.floor(local.id/3)*50}%">
+  return `<div class="closeup" data-face="${local.id}">
     <div></div><h2>${escapeText(local.resident)}<small>${escapeText(local.trade)} · ${escapeText(local.name)}</small></h2></div>`;
 }
 function answer(v,topic){

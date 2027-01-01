@@ -157,3 +157,32 @@ class Adventure(unittest.TestCase):
         self.step("story_brace")
         self.step("story_retreat")
         self.assertEqual(self.step("restore 1")["worn"], "shield")
+
+    def test_outskirts(self):
+        def walk(trail):
+            self.step("story_tile"+chr(97+trail["board"]["target"]))
+        yard = self.step("story_explore")["trail"]
+        with self.assertRaises(ValueError):
+            self.step("story_enter")
+        with self.assertRaises(Conflict):
+            self.step("dawn")
+        with self.assertRaises(ValueError):
+            self.step("story_tile"+chr(97+int(next(iter(yard["board"]["blocked"])))))
+        walk(yard)
+        room = self.step("story_enter")["trail"]
+        walk(room)
+        self.assertEqual(self.step("story_salvage")["tonics"], 2)
+        with self.assertRaises(ValueError):
+            self.step("story_salvage")
+        self.assertEqual(self.step("story_backtrack")["trail"]["board"],yard["board"])
+        self.assertNotIn("trail",self.step("story_backtrack"))
+        self.assertTrue(self.step("story_explore")["trail"]["empty"])
+        self.assertEqual(self.step("restore 3")["trail"],room)
+
+    def test_tonic(self):
+        self.bells()
+        self.step("story_winch")
+        refreshed = self.step("story_tonic")
+        self.assertEqual((refreshed["hp"],refreshed["tonics"]), (10,0))
+        with self.assertRaises(ValueError):
+            self.step("story_tonic")

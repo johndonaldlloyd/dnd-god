@@ -21,7 +21,7 @@ FILES = {"/": ROOT/"index.html", "/story.js": ROOT/"story.js", "/play.js": ROOT/
          "/worlds.jpg": ROOT.parent/"Content/Creator/Worlds.jpg"}
 
 
-for asset in ("portraits.webp","stride.webp","interior.js","chapel.webp","landing.webp","district.js","district.css","district.webp","cast.webp","span.webp"):
+for asset in ("homestead.webp","trails.js","portraits.webp","stride.webp","interior.js","chapel.webp","landing.webp","district.js","district.css","district.webp","cast.webp","span.webp"):
     FILES["/"+asset]=ROOT/asset
 
 

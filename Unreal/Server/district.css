@@ -150,3 +150,17 @@ footer{z-index:10}
   #resident[open] .closeup>div{animation:pushin 8s ease-out both}
   @keyframes pushin{to{transform:translate(-50%,-45%) scale(1.09)}}
 }
+.trailhead{position:absolute;right:10px;top:12px;z-index:2;color:#fce3ad;border:1px solid #d6ae65;background:#102323ec}
+.yard{margin:0;text-align:center;background:radial-gradient(ellipse,#48472e 0%,#122320 60%,#081412 90%);padding:18px 0}
+.yard h2{margin:6px 0 0;font:26px Georgia;color:#ffdba0}
+.plot{position:relative;isolation:isolate;width:100%;aspect-ratio:6/5}
+.plot svg{display:block}
+.plot>svg{width:100%;height:100%;filter:drop-shadow(0 15px 10px #0009)}
+.plot .step{position:absolute;transform:translate(-50%,-50%);width:19%;height:12%;min-height:0;clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%);background:transparent;border:0;box-shadow:none;padding:0}
+.plot .step:is(:hover,:focus-visible){background:#ffe68c75}
+.yard .actions{padding:12px}
+#resident .topics{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#resident .topics button{padding:4px}
+#resident .row{justify-content:flex-end;position:absolute;right:22px;top:18px;z-index:1}
+#resident .closeup{height:min(28dvh,260px)}
+.plot .traveller{pointer-events:none}

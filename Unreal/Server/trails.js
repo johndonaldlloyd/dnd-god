@@ -1,0 +1,81 @@
+"use strict";
+
+function tileKey(n){return "story_tile"+String.fromCharCode(97+n);}
+function homestead(v){
+  const c=v.chapter,t=c.trail,b=t.board;
+  const x=n=>300+(n%5-Math.floor(n/5))*57;
+  const y=n=>202+(n%5+Math.floor(n/5))*30;
+  const cells=Array.from({length:25},(_,n)=>n).sort((a,b)=>y(a)-y(b));
+  const tiles=[],props=[],buttons=[];
+  const name=t.inside?"Store room":["The dyer’s house","Orchard cottage","The lookout"][b.building];
+  const goal=t.inside?t.empty?"Empty stores":"Supplies":"Doorway";
+  const ground=t.inside?"#85583c":["#708044","#8b743b","#597064"][b.tint];
+  for(const n of cells){
+    const a=x(n),d=y(n),target=n===b.target;
+    const prop=target?t.inside?t.empty?null:4:b.building:b.blocked[n];
+    const edge=n%5===0||n<5;
+    if(t.inside&&edge){
+      for(const dx of n===0?[-57,57]:[n<5?57:-57]){
+      tiles.push(`<path d="M${a} ${d-30}l${dx} 30v-96l${-dx} -30z" fill="${dx>0?"#70412c":"#412a21"}" stroke="#b38558" stroke-width="4"/>`);}
+    }
+    const color=target?"#efc668":b.blocked[n]!=null?"#211e1866":"#edd39647";
+    tiles.push(`<g transform="translate(${a} ${d})">
+      <path d="M-57 0L0 30L57 0V21L0 51L-57 21Z" fill="#352b24" stroke="#604535"/>
+      <path d="M-57 0L0 -30L57 0L0 30Z" fill="${ground}" stroke="${color}" stroke-width="${target?4:1.5}"/>
+      <path d="M-44 0L0 -23L44 0L0 23Z" fill="url(#grain)" opacity="${.25+(n*7%9)/20}"/>
+      ${t.inside?'<path d="M-38 -10L19 20M-19 -20L38 10" stroke="#2d180d66" stroke-width="2"/>':""}</g>`);
+    if(prop!=null){
+      const size=target&&!t.inside?148:prop===4?73:101;
+      props.push(`<ellipse cx="${a}" cy="${d}" rx="41" ry="16" fill="#14130b72"/>
+        <svg x="${a-size/2}" y="${d-size+12}" width="${size}" height="${size}" viewBox="${prop%3*400} ${Math.floor(prop/3)*400} 400 400" overflow="hidden"><image href="/homestead.webp" width="1200" height="1200"/></svg>`);
+    }
+    if(n===t.at){
+      props.push(`<g class="traveller"><ellipse cx="${a}" cy="${d}" rx="27" ry="13" fill="#0e2323b0" stroke="#7efcdd" stroke-width="3"/>
+       <svg x="${a-37}" y="${d-88}" width="74" height="90" viewBox="${c.kin*100} 0 100 150" overflow="hidden"><image href="/heroes.png" width="300" height="150" preserveAspectRatio="none"/></svg></g>`);
+    }
+    if(c.options[tileKey(n)])buttons.push(`<button class="step" data-x="${a/6}" data-y="${d/5}" data-op="move:${tileKey(n)}" aria-label="${target?goal:c.options[tileKey(n)]}"></button>`);
+  }
+  const act=k=>c.options[k]?button("move:"+k,c.options[k],"primary"):"";
+  return `<section class="yard"><small>${escapeText(v.nearby[0].name)} · ${t.inside?"Indoors":"Outskirts"}</small>
+    <h2>${name}</h2><div class="plot"><svg viewBox="0 0 600 500" aria-hidden="true">
+    <defs><pattern id="grain" width="21" height="15" patternUnits="userSpaceOnUse"><path d="M3 5l6 2M14 11l4 -1" stroke="#f7d590" stroke-width="2"/><circle cx="11" cy="4" r="1.7" fill="#211a18"/></pattern></defs>
+    ${tiles.join("")}${props.join("")}
+    <path d="M${x(b.target)-11} ${y(b.target)-7}l11 12 11 -12" fill="none" stroke="#ffe59b" stroke-width="6"/></svg>
+    ${buttons.join("")}</div><div class="actions">${v.seat?"Following the party leader":act("story_enter")+act("story_salvage")+act("story_backtrack")}</div></section>
+    <section class="episode"><div class="prose"><small>Field notes</small><h2>${goal}</h2>
+    <p>${t.inside&&t.empty?"The shelves have been picked clean.":"Walk to the gold marker to "+(t.inside?"check the supplies.":"enter the building.")}</p>
+    <blockquote>${escapeText(c.log.at(-1))}</blockquote><p>Rosehip tonics × ${c.tonics??1}</p>
+    ${!v.seat&&t.at!==b.target?button("move:"+tileKey(b.target),"Walk to "+goal.toLowerCase()):""}</div></section>`;
+}
+function trailStep(direction){
+  const t=state.chapter.trail,n=t.at+direction[0]+5*direction[1];
+  if(Math.abs(n%5-t.at%5)<=1&&state.chapter.options[tileKey(n)])run("move:"+tileKey(n));
+}
+
+// Animate the shortest connected route only after the server accepts a destination.
+function positionTrail(v,previous){
+  for(const b of main.querySelectorAll(".step[data-x]")){
+    b.style.left=b.dataset.x+"%";
+    b.style.top=b.dataset.y+"%";
+  }
+  const t=v.chapter.trail,p=previous?.chapter.trail;
+  if(!t||!p||p.at===t.at||t.inside!==p.inside||p.seed!==t.seed||
+     matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const queue=[[p.at]],seen=new Set([p.at]);
+  for(const path of queue){
+    const n=path.at(-1);
+    if(n===t.at){
+      const frames=path.map(m=>{
+        const dx=m%5-n%5,dy=Math.floor(m/5)-Math.floor(n/5);
+        return {transform:`translate(${57*(dx-dy)}px,${30*(dx+dy)}px)`};
+      });
+      main.querySelector(".traveller")?.animate(frames,Math.min(1050,155*(path.length-1)));
+      return;
+    }
+    for(const m of [n+1,n-1,n+5,n-5]){
+      if(m<0||m>=25||Math.abs(m%5-n%5)>1||seen.has(m)||m in t.board.blocked)continue;
+      queue.push([...path,m]);
+      seen.add(m);
+    }
+  }
+}
