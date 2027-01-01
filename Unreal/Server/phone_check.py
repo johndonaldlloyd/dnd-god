@@ -26,6 +26,15 @@ with sync_playwright() as p:
     assert page.evaluate("document.body.scrollWidth")<=360
     tap("create")
     turn(0)
+    # Inspect the painted bridge guard. Looking or cancelling never spends a turn.
+    canvas=page.locator(".plate canvas")
+    box=canvas.bounding_box()
+    canvas.tap(position={"x":box["width"]*326/530,"y":box["height"]*179/662})
+    page.locator('#interaction[open] [data-op="commit:story_bridge"]').wait_for()
+    page.keyboard.press("Escape")
+    page.locator("#interaction").wait_for(state="hidden")
+    tap("focus")
+    turn(0)
     # Free steps should never advance the server turn.
     page.locator('.plate canvas').tap(position={"x":145,"y":298})
     assert page.evaluate("walk.at[1]>390")
@@ -125,7 +134,12 @@ with sync_playwright() as p:
     turn(10)
     tap("tab:field")
     for n,key in enumerate(["bridge","fight","skill","right","drop","skill"],11):
-        tap("move:story_"+key)
+        if key=="skill":
+            tap("interact:collector")
+            turn(n-1)
+            tap("commit:story_skill")
+        else:
+            tap("move:story_"+key)
         turn(n)
         if key=="fight":
             assert page.locator(".combatBar").is_visible()
@@ -153,6 +167,23 @@ with sync_playwright() as p:
     page.locator(".nativeBoard .stepTile").first.tap()
     turn(6)
     print("Walk, local resident, road network and native combat passed")
+    # Complete road work entirely through the resident and on-map prompts.
+    tap("home")
+    tap("create")
+    turn(0)
+    tap("resident")
+    tap("move:accept")
+    turn(1)
+    destination=page.evaluate("String(state.bag.quest.dest+1)")
+    page.locator('#interaction[open] [data-op="commit:'+destination+'"]').wait_for()
+    page.keyboard.press("Escape")
+    tap("interact:work")
+    turn(1)
+    tap("commit:"+destination)
+    turn(2)
+    tap("commit:resolve")
+    turn(3)
+    assert page.evaluate("state.bag.seals===1 && !state.bag.quest")
     assert not errors,errors
     print(page.locator(".mast small").inner_text())
     browser.close()

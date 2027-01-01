@@ -200,3 +200,21 @@ footer{z-index:10}
 .combatBar .withdraw{color:#efb8a4}
 .fighting .targets span{font-size:12px}
 .roadJob{scroll-margin-top:48px}.battleHint{font:14px/1.4 system-ui;margin:8px 0;color:#ffe5b6}
+
+/* Local inspections keep the world in view. */
+#interaction{width:min(450px,96vw);max-height:58dvh;margin:auto auto max(10px,env(safe-area-inset-bottom));background:linear-gradient(140deg,#192e2c,#091518);border:1px solid #b8995d;color:#fff0d7;box-shadow:0 8px 40px #000a;padding:12px 16px 16px;border-radius:14px}
+#interaction::backdrop{background:linear-gradient(#0612140a,#06121488)}
+#interaction .row{justify-content:space-between}
+#interaction h2{font-size:24px;color:#ffdd99;margin:4px 0}
+#interaction p{font-size:16px;margin:8px 0 12px}
+#interaction .actions{display:grid;gap:6px}
+#interaction button{padding:8px 12px}
+#interaction .risk{color:#ffb89f;border-color:#b46951}
+.nearAction,.plot .worldTarget,.enemyTarget{position:absolute;z-index:3;background:#0b1b20ed;border:1px solid #e3c47f;color:#ffe6ad;border-radius:20px;min-height:40px;font:600 13px system-ui;padding:5px 10px}
+.nearAction{bottom:82px;left:50%;transform:translateX(-50%)}
+.plot .worldTarget{clip-path:none;width:auto;height:auto;min-height:32px;font-size:12px;padding:4px 8px}
+.enemyTarget{left:50%;top:11%;width:24%;height:25%;transform:translateX(-50%);background:transparent;color:transparent;border:1px solid #ffc58585;border-radius:50%}
+.enemyTarget:is(:focus-visible,:hover){border-color:#ffda81;background:#ffa8361c}
+.lens:not(.tracking)~.fieldGoal{top:8px;right:38%}
+.lens:not(.tracking)~.fieldGoal button{font-size:12px;max-width:100%;padding:6px 8px}
+.lens:not(.tracking) .trailhead{top:8px;right:6px;padding:6px 8px;font-size:14px}

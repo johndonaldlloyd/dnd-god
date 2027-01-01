@@ -63,6 +63,66 @@ function pick(i){
   main.querySelectorAll(".cards button").forEach((b,n)=>b.setAttribute("aria-pressed",String(i===n)));
 }
 let tab="field";
+// Inspecting a target is local. Only a second, explicit action reaches the turn API.
+function inspectTarget(v,key){
+  const c=v.chapter,t=c.trail,card=document.querySelector("#interaction");
+  if(!card||tab!=="field"||v.phase!==0)return;
+  let title,body,keys=[],extra="",road="";
+  if(key==="work"&&v.bag.quest&&!c.fighting&&!t&&!v.seat){
+    const job=v.bag.quest,id=String(job.dest+1);
+    title=job.title;
+    const finish=v.choices.find(a=>a.key==="resolve");
+    body=finish?"You have arrived. Collect your reward here.":"Destination · "+v.towns[job.dest];
+    road=finish?button("commit:resolve",escapeText(finish.label)):
+      v.legal.includes(id)?button("commit:"+id,"Travel · "+v.costs[job.dest]+" watches"):button("roads","Show the road network");
+  }else if(key==="collector"&&c.fighting){
+    title="Collector · "+c.enemy+" HP";
+    body=v.seat?"Support the party leader.":"Choose an action or close to change lanes. The collector attacks after your move.";
+    keys=["strike","skill","drop","brace","assist","retreat"];
+  }else if(t){
+    if(key==="enemy"&&t.foe){
+      title=t.foe.name+" · "+t.foe.hp+" HP";
+      body=t.foe.intent||"Every third attack hits harder.";
+      keys=["shoot","disrupt","screen","flank","escape"];
+    }else if(key==="archer"&&t.foe?.support!=null){
+      title="Supporting archer";body="Adds 2 damage to incoming attacks.";keys=["disrupt"];
+    }else if(key==="hunter"&&t.hunter!=null){
+      title="Toll hunter";body="The patrol closes in when you move.";keys=["challenge","slip","waittrail"];
+    }else if(key==="site"&&!t.foe&&t.board.target!=null){
+      const at=t.at===t.board.target;
+      title=t.route?.name||(t.depth?"Vault":t.inside?"Store room":"Doorway");
+      body=at?(c.log.at(-1)||"You are here."):"Walk to the gold marker first."+(t.hunter!=null?" The hunter will advance.":"");
+      keys=at?["enter","salvage","deeper","challenge","gather","cross","backtrack"]:[tileKey(t.board.target).slice(6)];
+    }else return;
+  }else if(key in sites&&!c.fighting){
+    const here=c.place===key;
+    title=here?c.title:siteNames[key];
+    if(here){
+      body=c.text;
+      const last=c.log.at(-1);
+      if(last&&last!==c.title&&last!==body)body+=" "+last;
+      keys=["listen","pressure","promise","confide","testify","signal","unlock","fight"];
+      if(c.options.story_quay)keys.push("quay");
+    }else{
+      body=({chapel:"Investigate the missing names.",ferry:"Visit the ferry house.",bridge:"Meet the collector. You can hear him out before deciding whether to fight.",quay:"Return to the district."})[key];
+      if(c.options["story_"+key])keys=[key];
+      else if(c.options.story_quay){keys=["quay"];body+=" Return to the quay first.";}
+    }
+    if(keys.some(k=>k in sites)&&c.campaign.law==="Rising water"&&!c.flooded)
+      extra='<p class="risk">Flood in '+(6-(c.tide||0))+' trips · up to −3 HP</p>';
+  }else return;
+  const actions=keys.filter(k=>c.options["story_"+k]).map(k=>{
+    const label=k in sites?"Travel to "+siteNames[k]:c.options["story_"+k];
+    return button("commit:story_"+k,escapeText(label),["fight","challenge","pressure","unlock"].includes(k)?"risk":"");
+  }).join("");
+  card.innerHTML=`<div class="row"><small>${escapeText(sceneName(v))}</small>${button("dismiss","Close")}</div>
+    <h2>${escapeText(title)}</h2><p>${escapeText(body)}</p>${extra}
+    <div class="actions">${road||actions|| (v.seat?"Your party leader chooses the next move.":"No action available here.")}</div>`;
+  card.onclick=e=>{if(e.target.closest("button"))card.close();};
+  card.showModal();
+  card.scrollTop=0;
+}
+
 function sceneName(v){
   if(v.tiles||v.chapter.fighting||v.chapter.trail?.foe)return "Battle";
   if(v.chapter.trail)return "Explore";
@@ -159,6 +219,7 @@ function render(v,previous=null){
     ${button("tab:field",sceneName(v))}${button("tab:quests","Quests")}${button("tab:menu","Menu")}</div>
     ${campaignMenu(v)}
     <div data-panel="field" class="field">
+    <dialog id="interaction" aria-label="Scene actions"></dialog>
     ${v.phase===0?`<div class="explore ${v.chapter.fighting?"fighting":v.chapter.place==="chapel"?"halls":""}">${v.chapter.trail?homestead(v):(v.chapter.fighting?bridgeView(v):v.chapter.place==="chapel"?interior(v):fieldMap(v))+chapterPanel(v)}</div>
     <details class="roads" ${v.chapter.fighting||v.chapter.trail?.foe?"hidden":""}><summary>Regional roads · ${local.name} · ${v.watches} watches</summary>`:""}
     <div class="split"><section>
@@ -245,6 +306,7 @@ async function run(op){
   if(op!=="poll")note("");
   const [cmd,arg]=op.split(":");
   try{
+    if(cmd==="interact")inspectTarget(state,arg);
     if(cmd==="resident")document.querySelector("#resident").showModal();
     if(cmd==="inspect"){
       const episode=document.querySelector(".episode");
@@ -283,21 +345,33 @@ async function run(op){
       document.getElementById("code").innerHTML=`<input readonly aria-label="Invitation" value="${invite}">`;
     }
     if(cmd==="poll")await read(state.id,state.version);
-    if(cmd==="move"||cmd==="restore"){
+    if(cmd==="move"||cmd==="commit"||cmd==="restore"){
       const action=cmd==="restore"?"restore "+value("target"):arg;
       if(cmd==="restore"&&!confirm("Return to this checkpoint and dismiss any guest?"))return;
       await api("move",{id:state.id,version:state.version,action,nonce:crypto.randomUUID().replaceAll("-","")});
       if(tab==="quests"&&/^[1-9]$/.test(action))tab="field";
       if(tab!=="pack"&&!/^story_(pledge|releasejob|deliverjob)/.test(action)&&action.startsWith("story_"))tab="field";
       if(action==="leave"&&state.seat)await lobby();else await read(state.id);
+      if(tab==="field"&&action==="resolve")note("Road work complete · +1 seal");
+      if(tab==="field"&&action==="accept"&&state?.bag.quest)inspectTarget(state,"work");
       if(tab==="quests"&&["accept","resolve","abandon"].includes(action)){
         const book=document.querySelector(".questBook");
         (book?.querySelector(".roadJob")||book)?.scrollIntoView({block:"start"});
         note(action==="resolve"?"Road work complete · +1 seal":action==="accept"?"Road work accepted":"Road work abandoned");
       }
-      if(/^[1-9]$/.test(action)&&tab==="field"&&state?.phase===0)window.scrollTo(0,0);
+      if(/^[1-9]$/.test(action)&&tab==="field"&&state?.phase===0){
+        window.scrollTo(0,0);
+        if(cmd==="commit"&&state.choices.some(a=>a.key==="resolve"))inspectTarget(state,"work");
+      }
       if(tab==="field"&&action.startsWith("story_")&&state){
-        if(state.chapter.trail||action==="story_cross"||action==="story_backtrack"||state.chapter.place==="chapel"&&!state.chapter.ending){
+        const c=state.chapter;
+        if(cmd==="commit"&&state.phase===0&&!c.ending&&!c.fighting&&!c.trail&&["bridge","ferry"].includes(c.place)){
+          window.scrollTo(0,0);
+          inspectTarget(state,c.place);
+        }else if(cmd==="commit"&&c.trail&&!c.trail.foe&&c.trail.at===c.trail.board.target&&action.startsWith("story_tile")){
+          window.scrollTo(0,0);
+          inspectTarget(state,"site");
+        }else if(state.chapter.trail||action==="story_cross"||action==="story_backtrack"||state.chapter.place==="chapel"&&!state.chapter.ending){
           window.scrollTo(0,0);
         }else if(!state.chapter.fighting&&!sites[action.slice(6)]&&action!=="story_retreat"){
           document.querySelector(".episode")?.scrollIntoView({block:"start"});
@@ -316,7 +390,7 @@ async function run(op){
 }
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(b)run(b.dataset.op);});
 document.addEventListener("keydown",e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches("input,select,textarea")||document.querySelector("dialog[open]"))return;
+  if(document.querySelector("dialog[open]")||e.ctrlKey||e.altKey||e.metaKey||e.target.matches("input,select,textarea"))return;
   stepHero(e);
   if(e.repeat)return;
   const k=e.key.toUpperCase();

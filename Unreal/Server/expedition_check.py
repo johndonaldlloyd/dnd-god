@@ -54,9 +54,11 @@ with sync_playwright() as p:
         turn(n-1)
         assert lead.evaluate("state.chapter.trail")==guest.evaluate("state.chapter.trail")
         assert guest.locator(".plot button").count()==0
-        tap("move:"+lead.evaluate("tileKey(state.chapter.trail.board.target)"))
+        tap("interact:site")
+        turn(n-1)
+        tap("commit:"+lead.evaluate("tileKey(state.chapter.trail.board.target)"))
         turn(n)
-        tap("move:story_"+action)
+        tap("commit:story_"+action)
         turn(n+1)
     assert guest.evaluate("state.chapter.tonics")==2
     tap("move:story_backtrack")
@@ -74,8 +76,19 @@ with sync_playwright() as p:
             move("survey")
         move(lead.evaluate("tileKey(state.chapter.trail.board.target).slice(6)"))
 
-    for key in ("ferry","listen","promise","explore"):
-        move(key)
+    # Follow Iona's dialogue through recruitment without visiting another panel.
+    if lead.locator(".lens.tracking").count():
+        tap("camera")
+    canvas=lead.locator(".plate canvas")
+    box=canvas.bounding_box()
+    canvas.tap(position={"x":box["width"]*358/530,"y":box["height"]*398/662})
+    turn(12)
+    for n,key in enumerate(("ferry","listen","promise"),13):
+        tap("commit:story_"+key)
+        turn(n)
+    assert lead.evaluate("state.chapter.joined")
+    lead.locator('#interaction [data-op="dismiss"]').tap()
+    move("explore")
     cross()
     move("enter")
     cross()
@@ -85,7 +98,10 @@ with sync_playwright() as p:
         move("challenge")
         move("screen" if depth==1 else "flank",guest)
         for _ in range(6):
-            move("shoot")
+            n=lead.evaluate("state.version")
+            tap("interact:enemy")
+            tap("commit:story_shoot")
+            turn(n+1)
             if not lead.evaluate("state.chapter.trail.foe"):
                 break
         if depth==1 and lead.evaluate("state.chapter.hp<10"):
