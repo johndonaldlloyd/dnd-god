@@ -28,7 +28,12 @@ function homestead(v){
       <path d="M-57 0L0 -30L57 0L0 30Z" fill="${!t.lit||t.lit.includes(n)?ground:"#424939"}" stroke="${color}" stroke-width="${target?4:1.5}"/>
       <path d="M-44 0L0 -23L44 0L0 23Z" fill="url(#grain)" opacity="${.25+(n*7%9)/20}"/>
       ${t.inside?'<path d="M-38 -10L19 20M-19 -20L38 10" stroke="#2d180d66" stroke-width="2"/>':""}</g>`);
-    if(prop!=null){
+    if(t.foe){
+      const mark=(t.high.includes(n)?"▲":"")+(t.cover.includes(n)?"◈":"");
+      tiles.push(`<text x="${a}" y="${d+7}" font-size="22" fill="#fff4c3" text-anchor="middle">${mark}</text>`);
+      if(t.foe.at===n)props.push(actorToken(a,d,235,"#a62c30"));
+    }
+    if(prop!=null&&!(t.foe&&target)){
       const size=target&&!t.inside?148:prop===4?73:101;
       props.push(`<ellipse cx="${a}" cy="${d}" rx="41" ry="16" fill="#14130b72"/>
         <svg x="${a-size/2}" y="${d-size+12}" width="${size}" height="${size}" viewBox="${prop%3*400} ${Math.floor(prop/3)*400} 400 400" overflow="hidden"><image href="/homestead.webp" width="1200" height="1200"/></svg>`);
@@ -40,16 +45,19 @@ function homestead(v){
     if(c.options[tileKey(n)])buttons.push(`<button class="step" data-x="${a/6}" data-y="${d/5}" data-op="move:${tileKey(n)}" aria-label="${target?goal:c.options[tileKey(n)]}"></button>`);
   }
   const act=k=>c.options[k]?button("move:"+k,c.options[k],"primary"):"";
+  const tactics=Object.keys(c.options).filter(k=>!k.startsWith("story_tile")).map(act).join("");
+  const moves=Object.keys(c.options).filter(k=>k.startsWith("story_tile")).map(act).join("");
   return `<section class="yard"><small>${escapeText(v.nearby[0].name)} · ${t.inside?"Indoors":"Outskirts"}</small>
-    <h2>${name}</h2><div class="plot"><svg viewBox="0 0 600 500" aria-hidden="true">
+    <h2>${t.foe?escapeText(t.foe.name)+" · "+t.foe.hp+" HP":name}</h2>
+    ${t.foe?`<small>You · ${c.hp} HP　▲ Height +2 attack　◈ Cover −2 damage</small>`:""}<div class="plot"><svg viewBox="0 0 600 500" aria-hidden="true">
     <defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="#263c40"/><stop offset="1" stop-color="#0d1c22"/></linearGradient><pattern id="grain" width="21" height="15" patternUnits="userSpaceOnUse"><path d="M3 5l6 2M14 11l4 -1" stroke="#f7d590" stroke-width="2"/><circle cx="11" cy="4" r="1.7" fill="#211a18"/></pattern></defs>
     ${tiles.join("")}${props.join("")}
     <path visibility="${b.target==null?"hidden":"visible"}" d="M${x(b.target)-11} ${y(b.target)-7}l11 12 11 -12" fill="none" stroke="#ffe59b" stroke-width="6"/></svg>
-    ${buttons.join("")}</div><div class="actions">${v.seat?"Following the party leader":act("story_survey")+act("story_enter")+act("story_salvage")+act("story_backtrack")}</div></section>
+    ${buttons.join("")}</div><div class="actions">${v.seat?"Following the party leader":tactics}</div></section>
     <section class="episode"><div class="prose"><small>Field notes · ${t.seen?.length??25}/25 mapped</small><h2>${goal}</h2>
-    <p>${b.target==null?"Walk into the light to uncover nearby tiles or survey the entire floor.":t.inside&&t.empty?"The shelves have been picked clean.":"Walk to the gold marker to "+(t.inside?"check the supplies.":"enter the building.")}</p>
+    ${t.foe?`<div class="actions">${moves}</div>`:`<p>${b.target==null?"Walk into the light to uncover nearby tiles or survey the entire floor.":t.inside&&t.empty?"The shelves have been picked clean.":"Walk to the gold marker to "+(t.inside?"check the supplies.":"enter the building.")}</p>`}
     <blockquote>${escapeText(c.log.at(-1))}</blockquote><p>Rosehip tonics × ${c.tonics??1}</p>
-    ${!v.seat&&b.target!=null&&t.at!==b.target?button("move:"+tileKey(b.target),"Walk to "+goal.toLowerCase()):""}</div></section>`;
+    ${!t.foe&&!v.seat&&b.target!=null&&t.at!==b.target?button("move:"+tileKey(b.target),"Walk to "+goal.toLowerCase()):""}</div></section>`;
 }
 function trailStep(direction){
   const t=state.chapter.trail,n=t.at+direction[0]+5*direction[1];
@@ -82,4 +90,9 @@ function positionTrail(v,previous){
       seen.add(m);
     }
   }
+}
+
+function actorToken(a,d,col,color){
+  return `<ellipse cx="${a}" cy="${d}" rx="31" ry="12" fill="${color}" stroke="#ffc773"/>
+    <svg x="${a-28}" y="${d-88}" width="56" height="88" viewBox="${col} 0 240 400" overflow="hidden"><image href="/cast.webp" width="1000" height="400" preserveAspectRatio="none"/></svg>`;
 }

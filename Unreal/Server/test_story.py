@@ -189,3 +189,16 @@ class Adventure(unittest.TestCase):
         self.assertEqual((refreshed["hp"],refreshed["tonics"]), (10,0))
         with self.assertRaises(ValueError):
             self.step("story_tonic")
+
+    def test_hunter(self):
+        import vault
+        self.step("story_explore")
+        self.step("story_survey")
+        c = self.step("story_challenge")
+        with self.assertRaises(ValueError):
+            self.step("story_blade")
+        self.assertIn("story_tiler",c["options"])
+        c = self.step("story_tiler")
+        self.assertEqual(vault.exchange(c,17)[0],5)
+        self.assertEqual(vault.exchange(c,17)[1],1 if 17 in c["trail"]["cover"] else 3)
+        self.assertNotIn("foe",self.step("story_escape")["trail"])

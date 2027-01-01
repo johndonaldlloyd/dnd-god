@@ -160,10 +160,16 @@ def visible_chapter(c):
     clipped = dict(b, blocked={n:p for n,p in b["blocked"].items() if int(n) in seen})
     if b["target"] not in seen:
         clipped.update(target=None, building=None)
+    if t.get("foe"):
+        import vault
+        high, cover = vault.terrain(t)
+        return dict(c,trail=dict(t,board=clipped,high=high,cover=cover))
     return dict(c,trail=dict(t,board=clipped))
 
 
-def trail_options(trail):
+def trail_options(c):
+    import vault
+    trail=c["trail"]
     board = trail["board"]
     actions = {"backtrack":"Leave building" if trail["inside"] else "Return to district"}
     known = trail.get("seen",range(25))
@@ -177,7 +183,7 @@ def trail_options(trail):
             actions["enter"] = "Go inside"
         elif not trail["empty"]:
             actions["salvage"] = "Take rosehip tonic"
-    return actions
+    return vault.choices(c,actions)
 
 
 def travel(c, key, world, site):
@@ -189,6 +195,9 @@ def travel(c, key, world, site):
         reveal(c)
         return "A thin curl of smoke above the roofs. Someone left in a hurry."
     trail = c["trail"]
+    if key=="challenge" or trail.get("foe"):
+        import vault
+        return vault.resolve(c,key)
     if key=="survey":
         reveal(c,True)
         return "You climb to a vantage point and trace the paths by lantern light."
@@ -223,7 +232,7 @@ def options(c):
     if c.get("fighting"):
         return battle_options(c)
     if c.get("trail"):
-        return trail_options(c["trail"])
+        return trail_options(c)
     place=c.get("place","quay")
     if place=="chapel" and c.get("below"):
         return landing_options(c)
@@ -267,7 +276,7 @@ GEAR = {
 
 
 def kit(c, locked=False):
-    locked = locked or c.get("dead") or c.get("ending") or c.get("fighting")
+    locked = locked or c.get("trail",{}).get("foe") or c.get("dead") or c.get("ending") or c.get("fighting")
     items = []
     for key, (name, effect) in GEAR.items():
         worn = key == c.get("worn")
