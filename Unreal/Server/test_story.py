@@ -162,6 +162,8 @@ class Adventure(unittest.TestCase):
         def walk(trail):
             self.step("story_tile"+chr(97+trail["board"]["target"]))
         yard = self.step("story_explore")["trail"]
+        self.assertIsNone(yard["board"]["target"])
+        yard = self.step("story_survey")["trail"]
         with self.assertRaises(ValueError):
             self.step("story_enter")
         with self.assertRaises(Conflict):
@@ -170,6 +172,7 @@ class Adventure(unittest.TestCase):
             self.step("story_tile"+chr(97+int(next(iter(yard["board"]["blocked"])))))
         walk(yard)
         room = self.step("story_enter")["trail"]
+        room = self.step("story_survey")["trail"]
         walk(room)
         self.assertEqual(self.step("story_salvage")["tonics"], 2)
         with self.assertRaises(ValueError):
@@ -177,7 +180,7 @@ class Adventure(unittest.TestCase):
         self.assertEqual(self.step("story_backtrack")["trail"]["board"],yard["board"])
         self.assertNotIn("trail",self.step("story_backtrack"))
         self.assertTrue(self.step("story_explore")["trail"]["empty"])
-        self.assertEqual(self.step("restore 3")["trail"],room)
+        self.assertEqual(self.step("restore 5")["trail"],room)
 
     def test_tonic(self):
         self.bells()
@@ -186,3 +189,97 @@ class Adventure(unittest.TestCase):
         self.assertEqual((refreshed["hp"],refreshed["tonics"]), (10,0))
         with self.assertRaises(ValueError):
             self.step("story_tonic")
+
+    def test_hunter(self):
+        import vault
+        self.step("story_explore")
+        self.step("story_survey")
+        c = self.step("story_challenge")
+        with self.assertRaises(ValueError):
+            self.step("story_blade")
+        self.assertIn("story_tiler",c["options"])
+        c = self.step("story_tiler")
+        self.assertEqual(vault.exchange(c,17)[0],5)
+        self.assertEqual(vault.exchange(c,17)[1],1 if 17 in c["trail"]["cover"] else 3)
+        self.assertNotIn("foe",self.step("story_escape")["trail"])
+
+    def test_guest_formation(self):
+        for key in ("ferry","listen","promise","explore","survey","challenge"):
+            self.step("story_"+key)
+        with self.db.transaction() as sql:
+            sql("UPDATE worlds SET guest=? WHERE id=?",self.guest,self.world)
+        self.db.change(self.guest,self.world,6,"help","story_flank")
+        for key in ("story_screen","story_shoot"):
+            with self.assertRaises(PermissionError):
+                self.db.change(self.guest,self.world,7,"again",key)
+        c=self.step("story_shoot")
+        self.assertEqual(c["trail"]["foe"]["hp"],6)
+        self.assertIn("story_screen",c["options"])
+
+    def test_patrol_chases_and_allows_escape(self):
+        for key in ("explore","survey","enter","survey"):
+            c=self.step("story_"+key)
+            if key=="survey":
+                self.step("story_tile"+chr(97+c["trail"]["board"]["target"]))
+        self.step("story_salvage")
+        c=self.step("story_backtrack")
+        for _ in range(25):
+            if "story_slip" in c["options"]:
+                break
+            previous=c["trail"]["hunter"]
+            c=self.step("story_waittrail")
+            self.assertNotEqual(previous,c["trail"]["hunter"])
+        self.assertNotIn("trail",self.step("story_slip"))
+
+    def test_depths(self):
+        def cross():
+            c=self.step("story_survey")
+            return self.step("story_tile"+chr(97+c["trail"]["board"]["target"]))
+        for key in ("ferry","listen","promise","blade","explore"):
+            self.step("story_"+key)
+        cross()
+        self.step("story_enter")
+        cross()
+        self.step("story_salvage")
+        for depth in (1,2):
+            self.step("story_deeper")
+            c=cross()
+            self.assertEqual(c["trail"]["depth"],depth)
+            with self.assertRaises(ValueError):
+                self.step("story_deeper")
+            self.step("story_challenge")
+            if depth==1:
+                self.step("story_screen")
+            else:
+                self.step("story_flank")
+            for _ in range(6):
+                c=self.step("story_shoot")
+                if not c.get("trail",{}).get("foe"):
+                    break
+            if depth==1:
+                self.assertTrue(c["keys"])
+                if c["hp"]<10:
+                    self.step("story_tonic")
+        self.assertEqual(c["crowns"],[0])
+        with self.assertRaises(ValueError):
+            self.step("story_challenge")
+        self.assertEqual(self.step("story_fang")["worn"],"fang")
+        for _ in range(4):
+            c=self.step("story_backtrack")
+        self.assertNotIn("trail",c)
+
+    def test_hunter_death_and_restore(self):
+        self.step("story_explore")
+        self.step("story_survey")
+        self.step("story_challenge")
+        for _ in range(12):
+            view=self.db.read(self.owner,self.world)["chapter"]
+            if view.get("dead"):
+                break
+            move=next(k for k in view["options"] if k.startswith("story_tile"))
+            self.step(move)
+        self.assertTrue(view["dead"])
+        self.assertFalse(view["options"])
+        with self.assertRaises(ValueError):
+            self.step("story_tonic")
+        self.assertFalse(self.step("restore 2").get("dead"))

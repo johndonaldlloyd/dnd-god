@@ -52,6 +52,33 @@ async def measure(location):
             return ws
         sockets = await asyncio.gather(*(subscribe(i) for i in range(100)))
 
+        async def raid(i):
+            w=worlds[i]
+            lead,guest=accounts[2*i:2*i+2]
+            route = ("ferry listen promise blade explore survey walk enter survey walk salvage "
+                     "deeper survey walk challenge screen shoot shoot shoot "
+                     "deeper survey walk challenge flank shoot shoot shoot fang "
+                     "backtrack backtrack backtrack backtrack").split()
+            for n,key in enumerate(route,1):
+                view=await call("read",lead,**w)
+                if key=="walk":
+                    key="tile"+chr(97+view["chapter"]["trail"]["board"]["target"])
+                actor=guest if key in ("screen","flank") else lead
+                await call("move",actor,**w,action="story_"+key,version=n,nonce=secrets.token_hex(16))
+                assert (await sockets[i].receive_json(timeout=30))["version"]==n+1
+                other=await call("read",guest,**w)
+                assert other["version"]==n+1
+            assert other["chapter"]["worn"]=="fang"
+            assert other["chapter"]["crowns"]==[0] and "trail" not in other["chapter"]
+            await sockets[i].close()
+            return len(route)
+
+        if os.getenv("VAULT_LOAD")=="1":
+            start=time.monotonic()
+            counts=await asyncio.gather(*(raid(i) for i in range(100)))
+            print(sum(counts),"vault turns across 100 pairs",round(time.monotonic()-start,3),"s")
+            return
+
         async def advance(i):
             w = worlds[i]
             lead, guest = accounts[2*i:2*i+2]

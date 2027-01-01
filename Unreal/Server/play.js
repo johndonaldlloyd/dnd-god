@@ -393,9 +393,9 @@ function equipment(c){
   const glyph={blade:"M6 23L20 9L28 4L23 13L9 26ZM4 18L14 28M8 24L3 29",
     shield:"M16 3L28 8Q28 24 16 29Q4 24 4 8ZM16 4V28M6 13H26",
     tonic:"M11 3H21V7H19V12A9 9 0 1 1 13 12V7H11ZM8 19H24"};
-  return `<small>Bridge kit · ${c.hp} HP</small><p>One hand free for gear. Changes lock in battle.</p>
+  return `<small>Expedition kit · ${c.hp} HP</small><p>One hand free for gear. Changes lock in battle.</p>
     ${c.gear.map(i=>`<article class="kit ${i.worn?"here":""}">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="${glyph[i.key]}"/></svg>
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="${glyph[i.key]||glyph.blade}"/></svg>
     <div><b>${i.name}${i.worn?" · Equipped":i.key==="tonic"?" × "+i.count:""}</b><p>${i.effect}</p></div>
     ${i.action?button("move:story_"+i.action,i.worn?"Stow":i.key==="tonic"?"Drink":"Equip"):""}</article>`).join("")}`;
 }
