@@ -36,7 +36,16 @@ Use one standalone editor player with the game viewport focused. The blockout us
 - At Headwater, look just past the crates on the right. F should raise the gate for sharing and lower it for diversion. R fills the gap facing the road. Restart Play and check that both changes remain. Inspect before and after F to compare tomorrow’s local reserves without advancing time.
 - From fresh saves press N three times. Inspect Reedbank for a closed market and one shortage day. Return upstream, press F, R, H. Deliver with H downstream. Repeat the haul once. Advance a day and verify Reedbank trades again. Restart Play and check both reserves. Compare with sharing on day zero without repairing.
 
-One writer only. Saved/Valley-0.txt and Valley-1.txt rotate on accepted orders. Shut down play and move both files together to a backup folder to start fresh. A torn or damaged v1 slot falls back to its valid sibling. The next accepted order replaces the damaged copy. This first journal supports 50,000 actions, uses an accidental-corruption check and trusts the local user. It stores the valley only. Browser saves are untouched. No multiplayer, network authority, real art, persistent NPC integration or offline time progression yet.
+One writer only. Saved/Valley-0.txt and Valley-1.txt rotate on accepted orders. Shut down play and move both files together to a backup folder to start fresh. A torn or damaged v1 slot falls back to its valid sibling. The next accepted order replaces the damaged copy. This first journal supports 50,000 actions, uses an accidental-corruption check and trusts the local user. It stores the valley only. Browser saves are untouched. The valley has no multiplayer, network authority, finished art or offline time progression yet.
+
+### Two witnesses on the water road
+
+In standalone Play, close the board with B. Walk beside a worker and hold E within 1.8 metres to listen. Release E or walk away to dismiss the account. Listening never spends water, advances time, writes a save or places a marker. On the board E keeps its existing action.
+
+- Look for Pell in teal beside the Headwater sluice. Sedge wears rust red by the Reedbank stall and visits the eastern houses while it is closed. Workers change posts immediately when trade changes.
+- Starting fresh, press F at Headwater. Pell sees the change. Walk to Sedge before advancing time, then press N. Compare the two accounts. At dawn couriers bring the latest witnessed news to each open market. Closed destinations wait for a trading dawn. Reports keep the day of the event and can go stale.
+- Compare two fresh valleys. In the first, load at Headwater with H, deliver at Reedbank with H, then press N. In the second, press N first, then make the same trip. Both finish day one with three upstream and four downstream. Only the first delivery had a witness. Reopening a stall cannot give Sedge a memory of an arrival missed while away.
+- Restart Play and compare the accounts again. The existing valley-v1 journal reconstructs each worker's latest observations and reports. Like the valley, these belong to the shared local prototype, independent of campaign slots. No hero identity or conversation history is stored.
 
 ### Move or recover a valley
 

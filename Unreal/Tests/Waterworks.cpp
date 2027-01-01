@@ -1,4 +1,4 @@
-#include "../Source/Stillwater/Waterworks.h"
+#include "../Source/Stillwater/ValleyWorkers.h"
 #include <cassert>
 #include <random>
 using namespace StillwaterValley;
@@ -63,6 +63,8 @@ int main()
         }
         Valley B;
         assert(B.Load(A.Save()) && B.Save()==A.Save() && A.Day==B.Day);
+        for (Worker Who:{Worker::Keeper,Worker::Clerk})
+            assert(Listen(A,Who)==Listen(B,Who));
         assert(A.Carrying==B.Carrying && A.Diverted==B.Diverted && A.Repaired==B.Repaired);
         for(int I=0;I<2;++I) assert(A.Towns[I].Water==B.Towns[I].Water &&
             A.Towns[I].ShortageDays==B.Towns[I].ShortageDays);

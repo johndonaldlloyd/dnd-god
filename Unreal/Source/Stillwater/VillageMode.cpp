@@ -6,6 +6,8 @@
 #include "HAL/FileManager.h"
 #include "InputCoreTypes.h"
 #include "Components/StaticMeshComponent.h"
+#include "ValleyWorkers.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -124,6 +126,34 @@ void AVillageMode::StartPlay()
     if (GetNetMode()!=NM_Standalone) return;
     FValleyFiles Disk;
     Saves.Open(Disk);
+    if (Saves.Writable())
+    {
+        // Workers stand clear of the moving gate and stall. Neither blocks the street.
+        using StillwaterValley::Worker;
+        for (Worker Who : {Worker::Keeper,Worker::Clerk})
+        {
+            const bool Keeper=Who==Worker::Keeper;
+            const auto Post=StillwaterValley::Station(Saves.View(),Who);
+            auto Part=[&](UStaticMesh* Mesh,double Z,FVector Size,FColor Tint)
+            {
+                AActor* Piece=Place(Mesh,FVector(Post.X,Post.Y,Z),Size);
+                if (!Piece) return Piece;
+                Piece->SetActorEnableCollision(false);
+                if (!Keeper) ClerkPieces.Add(TWeakObjectPtr<AActor>(Piece));
+                auto* Shape=CastChecked<UStaticMeshComponent>(Piece->GetRootComponent());
+                if (auto* Paint=Shape->CreateDynamicMaterialInstance(0))
+                    Paint->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(Tint));
+                return Piece;
+            };
+            auto* Body=Part(Cube,66,{44,54,132},Keeper ? FColor(31,104,111) : FColor(159,66,45));
+            if (Keeper) KeeperBody=Body;
+            Part(Sphere,154,{48,48,48},Keeper ? FColor(172,113,79) : FColor(110,71,52));
+            Part(Cube,115,{50,60,12},Keeper ? FColor(202,151,63) : FColor(239,211,158));
+            if (Keeper) Part(Cube,178,{54,54,17},FColor(55,55,62));
+            else Part(Sphere,177,{54,54,32},FColor(58,37,31));
+        }
+    }
+
     if (Saves.State()!=StillwaterValley::Recovery::Ready)
         if (auto* PC=Scene->GetFirstPlayerController()) PC->ClientMessage(ValleyWarning(Saves.State()));
     Ready=true;
@@ -166,6 +196,19 @@ void AVillageMode::RefreshWaterworks()
             Actor->SetActorEnableCollision(Show);
         }
     };
+    // Rebuild text only after loading or committing, never per HUD frame.
+    using StillwaterValley::Worker;
+    for (Worker Who : {Worker::Keeper,Worker::Clerk})
+    {
+        auto& Lines=Who==Worker::Keeper ? KeeperLines : ClerkLines;
+        Lines.Reset();
+        for (const auto& Line:StillwaterValley::Listen(Valley,Who))
+            Lines.Add(UTF8_TO_TCHAR(Line.c_str()));
+    }
+    const auto Post=StillwaterValley::Station(Valley,Worker::Clerk);
+    for (const auto& Piece:ClerkPieces)
+        if (AActor* Actor=Piece.Get())
+            Actor->SetActorLocation(FVector(Post.X,Post.Y,Actor->GetActorLocation().Z));
     Visible(Patch,Valley.Repaired);
     if (AActor* Panel=Gate.Get())
     {
@@ -175,6 +218,20 @@ void AVillageMode::RefreshWaterworks()
     }
     for (int I=0;I<Stalls.Num();++I) Visible(Stalls[I],Valley.Towns[I/4].Trading());
     for (int I=0;I<Stores.Num();++I) Visible(Stores[I],I%8<Valley.Towns[I/8].Water);
+}
+
+const TArray<FString>* AVillageMode::HearWorker(const FVector& Listener) const
+{
+    using StillwaterValley::Worker;
+    if (!Ready || !Saves.Writable()) return nullptr;
+    auto Near=[&](Worker Who)
+    {
+        const auto Post=StillwaterValley::Station(Saves.View(),Who);
+        return Post.WithinEarshot(Listener.X,Listener.Y,Listener.Z);
+    };
+    if (KeeperBody.IsValid() && Near(Worker::Keeper)) return &KeeperLines;
+    if (!ClerkPieces.IsEmpty() && ClerkPieces[0].IsValid() && Near(Worker::Clerk)) return &ClerkLines;
+    return nullptr;
 }
 
 void AVillageMode::Tick(float DeltaSeconds)
