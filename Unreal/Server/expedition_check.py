@@ -47,8 +47,22 @@ with sync_playwright() as p:
     tap("move:story_explore")
     turn(3)
     lead.wait_for_function("() => !busy")
-    lead.keyboard.press("ArrowUp")
+    # Preview the step from 22 to 17. Release commits one shared move.
+    plot=lead.locator(".plot")
+    lead.wait_for_timeout(400)
+    bounds=plot.bounding_box()
+    touch=lead.context.new_cdp_session(lead)
+    def finger(event,x=0,y=0):
+        point={"x":bounds["x"]+x*bounds["width"]/600,"y":bounds["y"]+y*bounds["height"]/500}
+        touch.send("Input.dispatchTouchEvent",{"type":event,"touchPoints":[] if event=="touchEnd" else [point]})
+    finger("touchStart",186,382)
+    finger("touchMove",218,365)
+    finger("touchMove",243,352)
+    lead.wait_for_function('() => document.querySelector(".walkLine").getAttribute("points")')
+    turn(3)
+    finger("touchEnd")
     turn(4)
+    assert guest.evaluate("state.chapter.trail.at")==17
     for n,action in [(6,"enter"),(9,"salvage")]:
         tap("move:story_survey")
         turn(n-1)

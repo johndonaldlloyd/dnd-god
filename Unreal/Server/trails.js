@@ -42,7 +42,7 @@ function homestead(v){
         <svg x="${a-size/2}" y="${d-size+12}" width="${size}" height="${size}" viewBox="${prop%3*400} ${Math.floor(prop/3)*400} 400 400" overflow="hidden"><image href="/homestead.webp" width="1200" height="1200"/></svg>`);
     }
     if(n===t.at){
-      if(c.joined)props.push(actorToken(a+(c.formation==="flank"?42:-30),d-9,0,"#428f93"));
+      if(c.joined)props.push('<g class="companion">'+actorToken(a+(c.formation==="flank"?42:-30),d-9,0,"#428f93")+"</g>");
       props.push(`<g class="traveller"><ellipse cx="${a}" cy="${d}" rx="27" ry="13" fill="#0e2323b0" stroke="#7efcdd" stroke-width="3"/>
        <svg x="${a-37}" y="${d-88}" width="74" height="90" viewBox="${c.kin*100} 0 100 150" overflow="hidden"><image href="/heroes.png" width="300" height="150" preserveAspectRatio="none"/></svg></g>`);
     }
@@ -61,15 +61,16 @@ function homestead(v){
     if(b.target!==t.hunter)target(b.target,"site",b.target!==t.at?"Go here":c.options.story_enter?"Enter":c.options.story_salvage?"Loot":"Inspect");
   }
   const act=k=>c.options[k]?button("move:"+k,c.options[k],"primary"):"";
+  const breadcrumb=t.route?"Crossing":depth?"Yard › Store room › "+name:t.inside?"Yard › Store room":"Outskirts";
   const tactics=Object.keys(c.options).filter(k=>!k.startsWith("story_tile")).map(act).join("");
   const moves=Object.keys(c.options).filter(k=>k.startsWith("story_tile")).map(act).join("");
-  return `<section class="yard"><small>${escapeText(v.nearby[0].name)} · ${depth?"Vault "+depth+" / 2":t.inside?"Indoors":"Outskirts"}</small>
+  return `<section class="yard"><small>${escapeText(v.nearby[0].name)} · ${breadcrumb}</small>
     <h2>${t.foe?escapeText(t.foe.name)+" · "+t.foe.hp+" HP":name}</h2>
-    ${t.foe?`<small>You · ${c.hp} HP　▲ Height +2 attack　◈ Cover −2 damage</small>`:""}${t.foe?.intent?`<p class="objective">${escapeText(t.foe.intent)}</p>`:""}<div class="plot"><svg viewBox="0 0 600 500" aria-hidden="true">
+    ${t.foe?`<small>You · ${c.hp} HP　▲ Height +2 attack　◈ Cover −2 damage</small>`:""}${t.foe?.intent?`<p class="objective">${escapeText(t.foe.intent)}</p>`:""}<div class="plot${!v.seat&&!t.foe?" roaming":""}"><svg viewBox="0 0 600 500" aria-hidden="true">
     <defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="#263c40"/><stop offset="1" stop-color="#0d1c22"/></linearGradient><pattern id="grain" width="21" height="15" patternUnits="userSpaceOnUse"><path d="M3 5l6 2M14 11l4 -1" stroke="#f7d590" stroke-width="2"/><circle cx="11" cy="4" r="1.7" fill="#211a18"/></pattern></defs>
-    ${tiles.join("")}${props.join("")}
+    ${tiles.join("")}<polyline class="walkLine" fill="none" stroke="#fff4a3" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 13"/>${props.join("")}
     <path visibility="${b.target==null?"hidden":"visible"}" d="M${x(b.target)-11} ${y(b.target)-7}l11 12 11 -12" fill="none" stroke="#ffe59b" stroke-width="6"/></svg>
-    ${buttons.join("")}</div><div class="actions">${tactics||"Following the party leader"}</div></section>
+    ${buttons.join("")}</div>${!v.seat&&!t.foe?'<div class="walkHint">Tap a tile or drag a route · Release to walk</div>':""}<div class="actions">${tactics||"Following the party leader"}</div></section>
     <section class="episode"><div class="prose"><small>Field notes · ${t.seen?.length??25}/25 mapped</small><h2>${t.foe?"Round "+t.foe.round:goal}</h2>
     ${c.joined?`<p>Iona · ${c.formation==="screen"?"Shield line":c.formation==="flank"?"Flanking":"Following"}${t.foe?" · One order per round":""}</p>`:""}
     ${t.foe?`<div class="actions">${moves}</div>`:`<p>${b.target==null?"Walk into the light to uncover nearby tiles or survey the entire floor.":t.route?"Walk to the marked exit. Travel costs apply when you cross.":depth?"Reach the gold marker. Return upstairs at any time outside combat.":t.inside&&t.empty?"A narrow stair leads below the empty shelves.":"Walk to the gold marker to "+(t.inside?"check the supplies.":"enter the building.")}</p>`}
@@ -84,34 +85,82 @@ function trailStep(direction){
   if(Math.abs(n%5-t.at%5)<=1&&state.chapter.options[tileKey(n)])run("move:"+tileKey(n));
 }
 
-// Animate the shortest connected route only after the server accepts a destination.
+// Use the same projected coordinates for movement, targeting and camera transitions.
+function ground(n){
+  return [300+57*(n%5-Math.floor(n/5)),202+30*(n%5+Math.floor(n/5))];
+}
+function sameFloor(p,t){
+  return p&&t&&p.seed===t.seed&&p.inside===t.inside&&(p.depth||0)===(t.depth||0);
+}
+function trailPath(t,start,end){
+  const queue=[[start]],seen=new Set([start]);
+  for(const path of queue){
+    const n=path.at(-1);
+    if(n===end)return path;
+    for(const m of [n+1,n-1,n+5,n-5]){
+      if(m<0||m>=25||Math.abs(m%5-n%5)>1||seen.has(m)||m in t.board.blocked||
+         (t.seen&&!t.seen.includes(m)))continue;
+      queue.push([...path,m]);seen.add(m);
+    }
+  }
+  return [];
+}
+function dragRoute(plot,t){
+  const line=plot.querySelector(".walkLine");
+  let hold=null;
+  plot.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary||e.button||e.target.closest(".worldTarget"))return;
+    hold={id:e.pointerId,x:e.clientX,y:e.clientY};
+  });
+  function clear(){line.setAttribute("points","");hold=null;}
+  plot.onpointercancel=clear;
+  plot.onlostpointercapture=e=>{if(e.target===plot)clear();};
+  plot.onpointermove=e=>{
+    if(hold?.id!==e.pointerId)return;
+    if(!hold.drag&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)<10)return;
+    hold.drag=true;
+    plot.setPointerCapture(e.pointerId);
+    const box=plot.getBoundingClientRect();
+    const x=((e.clientX-box.left)*600/box.width-300)/57,y=((e.clientY-box.top)*500/box.height-202)/30;
+    const col=Math.round((x+y)/2),row=Math.round((y-x)/2),n=row*5+col;
+    const path=col>=0&&row>=0&&col<5&&row<5&&state.chapter.options[tileKey(n)]?trailPath(t,t.at,n):[];
+    hold.end=path.at(-1);
+    line.setAttribute("points",path.map(ground).join(" "));
+  };
+  plot.onpointerup=e=>{
+    if(e.pointerId!==hold?.id)return;
+    const end=hold.end;
+    clear();
+    if(end!=null)run("move:"+tileKey(end));
+  };
+}
 function positionTrail(v,previous){
   for(const b of main.querySelectorAll(".step[data-x]")){
     b.style.left=b.dataset.x+"%";
     b.style.top=b.dataset.y+"%";
   }
-  const t=v.chapter.trail,p=previous?.chapter.trail;
-  if(!t||!p||p.at===t.at||t.inside!==p.inside||t.depth!==p.depth||p.seed!==t.seed||
-     matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  const queue=[[p.at]],seen=new Set([p.at]);
-  for(const path of queue){
-    const n=path.at(-1);
-    if(n===t.at){
-      const frames=path.map(m=>{
-        const dx=m%5-n%5,dy=Math.floor(m/5)-Math.floor(n/5);
-        return {transform:`translate(${57*(dx-dy)}px,${30*(dx+dy)}px)`};
-      });
-      main.querySelector(".traveller")?.animate(frames,Math.min(1050,155*(path.length-1)));
-      return;
-    }
-    for(const m of [n+1,n-1,n+5,n-5]){
-      if(m<0||m>=25||Math.abs(m%5-n%5)>1||seen.has(m)||m in t.board.blocked)continue;
-      queue.push([...path,m]);
-      seen.add(m);
-    }
+  const t=v.chapter.trail,p=previous?.chapter.trail,plot=main.querySelector(".plot");
+  if(plot&&!t.foe&&!v.seat)dragRoute(plot,t);
+  if(!previous||tab!=="field"||(!p&&!t)||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  if(!sameFloor(p,t)){
+    const inward=!p||t&&(t.depth||0)+(t.inside?1:0)>(p.depth||0)+(p.inside?1:0);
+    (plot||main.querySelector(".lens"))?.animate([
+      {opacity:.45,transform:inward?"translateY(18px) scale(.94)":"translateY(-12px) scale(1.07)"},
+      {opacity:1,transform:"none"}],{duration:330,easing:"ease-out"});
+    return;
   }
+  if(t.at===p.at)return;
+  const path=trailPath(t,p.at,t.at);
+  if(path.length<2)return;
+  const [x,y]=ground(t.at);
+  const frames=path.map(n=>{
+    const [a,b]=ground(n);
+    return {transform:`translate(${a-x}px,${b-y}px)`};
+  });
+  const duration=Math.min(1100,160*(frames.length-1));
+  plot.querySelector(".traveller")?.animate(frames,duration);
+  plot.querySelector(".companion")?.animate(frames,{duration,delay:95,fill:"backwards"});
 }
-
 function actorToken(a,d,col,color){
   return `<ellipse cx="${a}" cy="${d}" rx="31" ry="12" fill="${color}" stroke="#ffc773"/>
     <svg x="${a-28}" y="${d-88}" width="56" height="88" viewBox="${col} 0 240 400" overflow="hidden"><image href="/cast.webp" width="1000" height="400" preserveAspectRatio="none"/></svg>`;
