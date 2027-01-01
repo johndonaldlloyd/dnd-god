@@ -10,7 +10,7 @@ function homestead(v,previous){
   const depth=t.depth||0;
   const name=t.route?escapeText(t.route.biome):depth?["","Pump gallery","Drowned court"][depth]:b.target==null?"Uncharted ground":t.inside?"Store room":["The dyer’s house","Orchard cottage","The lookout"][b.building];
   const goal=t.route?escapeText(t.route.name):depth===2?(c.crowns?.includes(t.site)?"Broken throne":"The regent"):depth===1?"Sluice gate":b.target==null?"Follow the lantern":t.inside?t.empty?"Empty stores":"Supplies":"Doorway";
-  const ground=t.route?["#896438","#376b68","#63585a"][t.route.kind]:depth?["","#385e63","#52384f"][depth]:t.inside?"#85583c":["#708044","#8b743b","#597064"][b.tint];
+  const groundColor=t.route?["#896438","#376b68","#63585a"][t.route.kind]:depth?["","#385e63","#52384f"][depth]:t.inside?"#85583c":["#708044","#8b743b","#597064"][b.tint];
   for(const n of cells){
     const a=x(n),d=y(n),target=n===b.target;
     if(n===t.hunter)props.push('<g class="pursuer">'+actorToken(a,d,235,"#c4392b")+"</g>");
@@ -27,7 +27,7 @@ function homestead(v,previous){
     const color=target?"#efc668":b.blocked[n]!=null?"#211e1866":"#edd39647";
     tiles.push(`<g transform="translate(${a} ${d})">
       <path d="M-57 0L0 30L57 0V21L0 51L-57 21Z" fill="#352b24" stroke="#604535"/>
-      <path d="M-57 0L0 -30L57 0L0 30Z" fill="${!t.lit||t.lit.includes(n)?ground:"#424939"}" stroke="${color}" stroke-width="${target?4:1.5}"/>
+      <path d="M-57 0L0 -30L57 0L0 30Z" fill="${!t.lit||t.lit.includes(n)?groundColor:"#424939"}" stroke="${color}" stroke-width="${target?4:1.5}"/>
       <path d="M-44 0L0 -23L44 0L0 23Z" fill="url(#grain)" opacity="${.25+(n*7%9)/20}"/>
       ${t.inside?'<path d="M-38 -10L19 20M-19 -20L38 10" stroke="#2d180d66" stroke-width="2"/>':""}</g>`);
     if(t.foe){
