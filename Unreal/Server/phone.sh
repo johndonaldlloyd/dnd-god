@@ -25,6 +25,7 @@ export PYTHONDONTWRITEBYTECODE=1
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
+python runtime3d.py || echo "3D runtime unavailable. Continuing in 2D."
 tmp=$(mktemp -d ./.worker.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 "${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror engine.cpp -o "$tmp/engine"

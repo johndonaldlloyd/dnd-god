@@ -84,6 +84,7 @@ function figure(g,kind,x,y,height,glow,flip=false,step=null){
 }
 let walk=null,frame=0,visibility=null;
 function stopField(){
+  World3D.stop();
   cancelAnimationFrame(frame);
   visibility?.disconnect();
   visibility=null;
@@ -98,6 +99,7 @@ function mountField(v,previous){
   const arena=document.querySelector(".nativeBoard canvas,.spanScene canvas");
   if(arena)return mountBattle(v,arena,previous);
   if(!el)return;
+  if(World3D.enabled()&&World3D.mount(v,previous,el))return;
   const c=v.chapter, reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Cap the overlay's backing store on phones. The painted plate stays full resolution.
   const scale=Math.min(2,Math.max(1,el.clientWidth*(reduced?1:1.6)*devicePixelRatio/530));
@@ -470,6 +472,7 @@ function encounterControls(v){
 function stepHero(event){
   if(tab!=="field"||!state||state.seat||state.chapter.dead||(busy&&!refresh)||document.querySelector("dialog[open]"))return;
   const direction={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[event.key];
+  if(direction&&World3D.step(direction)){event.preventDefault();return;}
   if(direction&&state.chapter.trail){event.preventDefault();trailStep(direction);return;}
   if(direction&&inside?.step){event.preventDefault();inside.step(direction);return;}
   if(!walk||!direction||!document.querySelector(".plate"))return;
