@@ -220,7 +220,7 @@ function render(v,previous=null){
     ${campaignMenu(v)}
     <div data-panel="field" class="field">
     <dialog id="interaction" aria-label="Scene actions"></dialog>
-    ${v.phase===0?`<div class="explore ${v.chapter.fighting?"fighting":v.chapter.place==="chapel"?"halls":""}">${v.chapter.trail?homestead(v):(v.chapter.fighting?bridgeView(v):v.chapter.place==="chapel"?interior(v):fieldMap(v))+chapterPanel(v)}</div>
+    ${v.phase===0?`<div class="explore ${v.chapter.fighting?"fighting":v.chapter.place==="chapel"?"halls":""}">${v.chapter.trail?homestead(v,previous):(v.chapter.fighting?bridgeView(v):v.chapter.place==="chapel"?interior(v):fieldMap(v))+chapterPanel(v)}</div>
     <details class="roads" ${v.chapter.fighting||v.chapter.trail?.foe?"hidden":""}><summary>Regional roads · ${local.name} · ${v.watches} watches</summary>`:""}
     <div class="split"><section>
     ${battle?`<small>${["Lead","Ally","Foe"][v.turn]} acting · ${v.steps} steps</small>

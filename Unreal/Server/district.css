@@ -221,3 +221,4 @@ footer{z-index:10}
 
 .plot.roaming{touch-action:none;user-select:none}
 .walkHint{color:#e9d6ae;font:13px system-ui;margin:2px auto 10px}
+.hitNumber{font:900 31px system-ui;stroke:#160d0b;stroke-width:6;paint-order:stroke;text-anchor:middle}
