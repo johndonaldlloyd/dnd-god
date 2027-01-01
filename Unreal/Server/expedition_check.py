@@ -123,6 +123,17 @@ with sync_playwright() as p:
                 assert page.locator(".exchange .hitNumber").count()>=1
             if not lead.evaluate("state.chapter.trail.foe"):
                 break
+        for page in (lead,guest):
+            page.locator(".lootTag").wait_for()
+            assert page.evaluate("state.chapter.trail.drop.count")==depth+1
+        if depth==1:
+            before=lead.evaluate("state.chapter.forge.left")
+            tap("interact:loot")
+            n=lead.evaluate("state.version")
+            tap("commit:story_collect")
+            turn(n+1)
+            assert guest.evaluate("state.chapter.forge.left")==before+2
+            assert guest.locator(".lootTag").count()==0
         if depth==1 and lead.evaluate("state.chapter.hp<10"):
             tap("tab:pack")
             move("tonic")

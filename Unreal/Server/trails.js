@@ -77,6 +77,18 @@ function homestead(v,previous){
       tracks=`<path d="M${u} ${w-26}l49 26 -49 26 -49 -26Z" fill="#c8352855" stroke="#ffb292" stroke-width="4" stroke-dasharray="7 5"/>`;
     }
   }
+  if(t.drop){
+    const {at,count}=t.drop;
+    const [u,w]=ground(at);
+    props.push(`<g transform="translate(${u} ${w})" class="drop">
+      <ellipse rx="42" ry="18" fill="#ffb12150" stroke="#ffe58e" stroke-width="3"/>
+      <path d="M-25 0L-30 -65H30L25 0Z" fill="#ffcc452e"/>
+      <g stroke="#fff1ac" stroke-width="2">
+      <path fill="#e58524" d="M-22 -28L-8 -20L0 2L-18 -5Z M24 -36L23 -11L1 2L8 -22Z"/>
+      <path fill="#ffce58" d="M0 -51L12 -27L0 0L-10 -29Z"/>
+      <path fill="#fff3bd" d="M0 -51L2 -27L-10 -29Z"/></g></g>`);
+    buttons.push(`<button class="step worldTarget lootTag" data-x="${u/6}" data-y="${(w-18)/5}" data-op="interact:loot">◆ ×${count}</button>`);
+  }
   const act=k=>c.options[k]?button("move:"+k,c.options[k],"primary"):"";
   const breadcrumb=t.route?"Crossing":depth?"Yard › Store room › "+name:t.inside?"Yard › Store room":"Outskirts";
   const tactics=Object.keys(c.options).filter(k=>!k.startsWith("story_tile")&&!k.startsWith("story_clear")).map(act).join("");
@@ -95,6 +107,7 @@ function homestead(v,previous){
     ${depth===2?"<p>The regent deals +2 damage when starting a turn at 8 HP or less.</p>":""}
     ${t.hunter!=null?"<p>Patrol nearby. Each move draws the hunter closer. You can slip away if cornered.</p>":""}
     
+    ${t.drop?"<p>Unclaimed shards go to your forge when you leave this floor.</p>":""}
     ${obstacles?`<details><summary>Nearby obstacles</summary><div class="actions">${obstacles}</div></details>`:""}
     ${b.works!=null?"<p>◈ Barricade · stand here to block 2 damage.</p>":""}
     <blockquote>${escapeText(c.log.at(-1))}</blockquote><p>Rosehip tonics × ${c.tonics??1}</p>

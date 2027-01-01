@@ -185,6 +185,8 @@ def trail_options(c):
     if trail.get("depth"):
         actions["backtrack"]="Climb one floor"
     known = trail.get("seen",range(25))
+    if trail.get("drop"):
+        actions["collect"]=f'Collect shards × {trail["drop"]["count"]}'
     if trail.get("terrainVersion") and not trail.get("foe") and "works" not in trail["board"]:
         for cell in sorted(map(int,board["blocked"])):
             if cell in known and distance(cell,trail["at"])==1:
@@ -215,13 +217,20 @@ def trail_options(c):
 def travel(c, key, world, site):
     if key == "explore":
         seed = f'{world}/{c["region"]}/{site}'
-        c["trail"] = dict(seed=seed, site=site, inside=False, at=22, pursuitVersion=1, terrainVersion=1,
+        c["trail"] = dict(seed=seed, site=site, inside=False, at=22, pursuitVersion=1, terrainVersion=1, lootVersion=1,
                           empty=site in c.get("searched", []))
         set_floor(c["trail"],c)
         reveal(c)
         return "A thin curl of smoke above the roofs. Someone left in a hurry."
     import vault
     trail = c["trail"]
+    # Shards are derived from victory flags. A drop temporarily reserves its
+    # share. Removing it makes those shards spendable exactly once.
+    if key=="collect":
+        count=trail.pop("drop")["count"]
+        return f"Forge shards collected × {count}."
+    if key in ("deeper","backtrack","enter"):
+        trail.pop("drop",None)
     if key=="deeper" or (key=="backtrack" and trail.get("depth")):
         going_down=key=="deeper"
         trail["depth"]=trail.get("depth",0)+(1 if going_down else -1)
@@ -387,6 +396,7 @@ def forge(c,locked=False):
               (("searched",1),("cleared",1),("keys",2),("crowns",3)))
     marks=c.get("marks",[])
     left=total+len(c.get("favors",{}))+c.get("oreFound",0)-sum(1 if m=="temper" else 2 for m in marks)
+    left-=c.get("trail",{}).get("drop",{}).get("count",0)
     choices={}
     if not (locked or c.get("dead") or c.get("ending") or c.get("fighting") or c.get("trail",{}).get("foe")):
         if not marks and left>=1:
