@@ -120,7 +120,7 @@ function render(v,previous=null){
     <div class="dock" role="group" aria-label="Campaign panels">
     ${tabs.map((t,i)=>button("tab:"+t,[battle?"Battle":"Map","Talk","Pack","Realm","Party"][i])).join("")}</div>
     <div data-panel="field" class="field">
-    ${v.phase===0?`<div class="explore ${v.chapter.fighting?"fighting":v.chapter.place==="chapel"?"halls":""}">${v.chapter.fighting?bridgeView(v):v.chapter.place==="chapel"?interior(v):fieldMap(v)}${chapterPanel(v)}</div>
+    ${v.phase===0?`<div class="explore ${v.chapter.fighting?"fighting":v.chapter.place==="chapel"?"halls":""}">${v.chapter.trail?homestead(v):(v.chapter.fighting?bridgeView(v):v.chapter.place==="chapel"?interior(v):fieldMap(v))+chapterPanel(v)}</div>
     <details class="roads"><summary>Regional roads · ${local.name} · ${v.watches} watches</summary>`:""}
     <div class="split"><section>
     ${battle?`<small>${["Lead","Ally","Foe"][v.turn]} acting · ${v.steps} steps</small>
@@ -137,7 +137,7 @@ function render(v,previous=null){
     <section class="dm"><label>Dungeon Master<select id="model">${v.models.map(m=>`<option ${m===selectedModel?"selected":""}>${m}</option>`).join("")}</select></label>
     <p>Offline stays local. Choosing a provider sends scene details when you ask.</p>
     ${button("tell","Narrate scene")}<p role="status" id="story"></p></section><section><small>${local.trade} · Trust ${local.trust}</small>
-    <h2>${local.resident}</h2><p>“${v.greeting}”</p>
+    ${face(local)}<p>“${v.greeting}”</p>
     ${job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
     <div class="actions">${battle?button("tab:field","Return to battle"):orders||"No decisions available."}</div>
     ${local.history.slice(0,-1).map(h=>`<article>${h}</article>`).join("")}</section>
@@ -146,7 +146,7 @@ function render(v,previous=null){
     <div class="stats"><div>Rations<b>${v.bag.rations}</b></div><div>Seals<b>${v.bag.seals||0}</b></div>
     <div>Ledger<b>${v.receipt?"Held":"Missing"}</b></div></div>
     <article><small>Road passport</small><p>${pass.credits}/12 lessons · Survival +${pass.survival} ${pass.banner?"⚑ Pathfinder":""}</p></article></section>
-    <section><small>Equipment</small>
+    <section>${equipment(v.chapter)}<small>Frontier relics</small>
     ${v.frontier?`<p>${v.coins} coins · ${v.ore} ore</p>`:""}
     ${v.inventory.map((item,i)=>`<article class="${v.selected===i?"here":""}">${item}</article>`).join("")||"<p>No relics collected yet.</p>"}
     ${v.panel===3?`<div class="actions">${moves}</div>`:v.panel===1&&v.legal.includes("2")?button("move:2","Open inventory"):"<p>Manage relics through the frontier menu.</p>"}
@@ -159,7 +159,7 @@ function render(v,previous=null){
     <div id="code"></div>${v.seat?"":`<div class="row">${input("target","Earlier turn number")}${button("restore","Restore solo")}</div>`}</section>
     <section><small>Nearby settlements</small>${v.nearby.map(r=>`<article>${r.name} · ${r.resident} · Trust ${r.trust}<br>${r.food} food · ${r.danger} threats · ${r.visits} visits</article>`).join("")}</section>
     <section><small>Settlement watch</small><p>${report?"Day "+report.day+" · "+report.report:"Optional · Let towns forage, patrol and train every hour while away."}</p>
-    ${v.seat?"":button("move:clock",report?.running?"Pause watch":"Start watch")}
+    ${v.seat||v.chapter.trail?"":button("move:clock",report?.running?"Pause watch":"Start watch")}
     ${report?`<details><summary>Road reports · nearest first</summary>${report.towns.map(t=>`<p>${t.name} · ${t.food} food · ${t.danger} threats · ${t.trained} veterans</p>`).join("")}</details>`:""}</section></div>`;
   const journal=document.getElementById("journal");
   for(const line of [...v.lines.slice(v.phase===0?1:0),...(v.help?["Guest assistance ready."]:[])]){
@@ -167,6 +167,11 @@ function render(v,previous=null){
   }
   if(battle)journal.insertAdjacentHTML("beforeend",people);
   placeRoads();
+  positionTrail(v,previous);
+  for(const f of main.querySelectorAll("[data-face]")){
+    f.style.setProperty("--x",f.dataset.face%3*50+"%");
+    f.style.setProperty("--y",Math.floor(f.dataset.face/3)*50+"%");
+  }
   encounterControls(v);
   fillPlan();
   showDialogue(v);
@@ -240,11 +245,11 @@ async function run(op){
       const action=cmd==="restore"?"restore "+value("target"):arg;
       if(cmd==="restore"&&!confirm("Return to this checkpoint and dismiss any guest?"))return;
       await api("move",{id:state.id,version:state.version,action,nonce:crypto.randomUUID().replaceAll("-","")});
-      if(action.startsWith("story_"))tab="field";
+      if(tab!=="pack"&&action.startsWith("story_"))tab="field";
       if(action==="leave"&&state.seat)await lobby();else await read(state.id);
       if(/^[1-9]$/.test(action)&&tab==="field"&&state?.phase===0)window.scrollTo(0,0);
-      if(action.startsWith("story_")&&state){
-        if(state.chapter.place==="chapel"&&!state.chapter.ending){
+      if(tab!=="pack"&&action.startsWith("story_")&&state){
+        if(state.chapter.trail||action==="story_backtrack"||state.chapter.place==="chapel"&&!state.chapter.ending){
           window.scrollTo(0,0);
         }else if(!state.chapter.fighting&&!sites[action.slice(6)]&&action!=="story_retreat"){
           document.querySelector(".episode")?.scrollIntoView({block:"start"});
@@ -383,3 +388,14 @@ async function start(){
   await run("home");note(message);
 }
 start();
+
+function equipment(c){
+  const glyph={blade:"M6 23L20 9L28 4L23 13L9 26ZM4 18L14 28M8 24L3 29",
+    shield:"M16 3L28 8Q28 24 16 29Q4 24 4 8ZM16 4V28M6 13H26",
+    tonic:"M11 3H21V7H19V12A9 9 0 1 1 13 12V7H11ZM8 19H24"};
+  return `<small>Bridge kit · ${c.hp} HP</small><p>One hand free for gear. Changes lock in battle.</p>
+    ${c.gear.map(i=>`<article class="kit ${i.worn?"here":""}">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="${glyph[i.key]}"/></svg>
+    <div><b>${i.name}${i.worn?" · Equipped":i.key==="tonic"?" × "+i.count:""}</b><p>${i.effect}</p></div>
+    ${i.action?button("move:story_"+i.action,i.worn?"Stow":i.key==="tonic"?"Drink":"Equip"):""}</article>`).join("")}`;
+}

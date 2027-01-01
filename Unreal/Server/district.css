@@ -100,7 +100,6 @@ footer{z-index:10}
 #resident{max-width:min(440px,94vw);background:radial-gradient(ellipse at 20% 0%,#3c493e,#0a1919 70%);color:#fbebd2;padding:22px;border:1px solid var(--gold)}
 #resident::backdrop{background:#030d11a8;backdrop-filter:blur(3px)}
 #resident .row{justify-content:space-between;margin-bottom:20px}
-.localPortrait{float:left;margin-right:15px;width:82px;height:105px;background:url(/cast.webp) right top/400% auto;border-bottom:1px solid var(--gold)}
 #resident .actions{clear:both}
 .atlas{position:relative;isolation:isolate;aspect-ratio:1.18;margin:18px 0;background:radial-gradient(#49706b55,#061016b0);overflow:hidden;min-height:275px}
 .atlas:before{content:"";position:absolute;inset:0;background:url(/worlds.jpg) top center/auto 300%;opacity:.32;filter:sepia(.6);z-index:-1}
@@ -134,3 +133,34 @@ footer{z-index:10}
 .halls .episode .actions button:first-child{background:#23423e;color:#ffebbe}
 .halls .actions button[data-op="move:story_rescue"],.halls .actions button[data-op="move:story_arrest"]{flex-basis:100%}
 .room .onward{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);white-space:nowrap;color:#122124;background:#f6d69f}
+.kit{display:flex;gap:10px;align-items:center;padding:12px 8px}
+.kit svg{width:34px;flex:none;stroke:#eac483;stroke-width:1.5;fill:#c39b5826}
+.kit p{font:14px/1.35 system-ui;margin:5px 0;color:#bdcfc4}
+.kit button{margin-left:auto;padding:6px 10px}
+#resident{width:420px;padding:16px;max-height:92dvh}
+#resident .row{margin:0 0 8px}
+.closeup{position:relative;isolation:isolate;background:#111;width:100%;height:min(29dvh,260px);overflow:hidden;margin:0 0 13px;border-bottom:1px solid #c0914b}
+.closeup>div{position:absolute;width:101%;aspect-ratio:1;top:47%;left:50%;transform:translate(-50%,-45%);background:url(/portraits.webp) var(--x) var(--y)/300% 300%;z-index:-1}
+.closeup h2{position:absolute;inset:auto 0 0;color:#ffdfac;margin:0;padding:46px 14px 14px;background:linear-gradient(transparent,#091515f5);font:30px Georgia;text-shadow:0 1px 4px #111}
+.closeup small{display:block;color:#ffe9c4;font:11px system-ui;letter-spacing:2px;text-transform:uppercase}
+#resident .answer{min-height:4.3em;font:18px/1.4 Georgia;margin:10px 0}
+#resident button{font-size:14px;padding:8px}
+#resident button[aria-pressed=true]{border-color:#fedc98;color:#fedc98;background:#304738}
+@media(prefers-reduced-motion:no-preference){
+  #resident[open] .closeup>div{animation:pushin 8s ease-out both}
+  @keyframes pushin{to{transform:translate(-50%,-45%) scale(1.09)}}
+}
+.trailhead{position:absolute;right:10px;top:12px;z-index:2;color:#fce3ad;border:1px solid #d6ae65;background:#102323ec}
+.yard{margin:0;text-align:center;background:radial-gradient(ellipse,#48472e 0%,#122320 60%,#081412 90%);padding:18px 0}
+.yard h2{margin:6px 0 0;font:26px Georgia;color:#ffdba0}
+.plot{position:relative;isolation:isolate;width:100%;aspect-ratio:6/5}
+.plot svg{display:block}
+.plot>svg{width:100%;height:100%;filter:drop-shadow(0 15px 10px #0009)}
+.plot .step{position:absolute;transform:translate(-50%,-50%);width:19%;height:12%;min-height:0;clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%);background:transparent;border:0;box-shadow:none;padding:0}
+.plot .step:is(:hover,:focus-visible){background:#ffe68c75}
+.yard .actions{padding:12px}
+#resident .topics{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#resident .topics button{padding:4px}
+#resident .row{justify-content:flex-end;position:absolute;right:22px;top:18px;z-index:1}
+#resident .closeup{height:min(28dvh,260px)}
+.plot .traveller{pointer-events:none}

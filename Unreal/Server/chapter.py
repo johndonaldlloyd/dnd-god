@@ -108,15 +108,94 @@ def ring(c,key):
     return "The bells fall silent. A whistle answers from the bridge. The collector is on alert (+2 HP once per fight). Try again."
 
 
+
+def connected(blocked):
+    seen = {22}
+    todo = [22]
+    for tile in todo:
+        for n in (tile-5, tile+5, tile-1, tile+1):
+            if 0 <= n < 25 and abs(n%5 - tile%5) <= 1 and n not in blocked and n not in seen:
+                seen.add(n)
+                todo.append(n)
+    return seen
+
+
+def floor(seed, indoor):
+    # Stable across Python versions. Reject any obstacle that seals a passage.
+    import hashlib
+    digest = hashlib.sha256(f"bank-v1/{seed}/{indoor}".encode()).digest()
+    target = 1 + digest[25]%3
+    blocked = {}
+    for cell in sorted(range(25), key=digest.__getitem__):
+        if cell in (22, target, target+5, 17):
+            continue
+        prop = (4, 4, 8) if indoor else (3, 5, 6, 7, 8)
+        blocked[cell] = prop[digest[cell]%len(prop)]
+        if len(connected(blocked)) + len(blocked) != 25:
+            del blocked[cell]
+        if len(blocked) == (5 if indoor else 7):
+            break
+    return dict(blocked=blocked, target=target, building=digest[26]%3, tint=digest[27]%3)
+
+
+def trail_options(trail):
+    board = trail["board"]
+    actions = {"backtrack":"Leave building" if trail["inside"] else "Return to district"}
+    for n in range(25):
+        if str(n) not in board["blocked"] and n != trail["at"]:
+            actions["tile"+chr(97+n)] = f"Walk to {chr(65+n%5)}{1+n//5}"
+    if board["target"] == trail["at"]:
+        if not trail["inside"]:
+            actions["enter"] = "Go inside"
+        elif not trail["empty"]:
+            actions["salvage"] = "Take rosehip tonic"
+    return actions
+
+
+def travel(c, key, world, site):
+    if key == "explore":
+        seed = f'{world}/{c["region"]}/{site}'
+        c["trail"] = dict(seed=seed, site=site, inside=False, at=22,
+                          empty=site in c.get("searched", []))
+        set_floor(c["trail"])
+        return "A thin curl of smoke above the roofs. Someone left in a hurry."
+    trail = c["trail"]
+    if key.startswith("tile"):
+        trail["at"] = ord(key[-1])-97
+        return None
+    if key == "salvage":
+        trail["empty"] = True
+        c.setdefault("searched", []).append(trail["site"])
+        c["tonics"] = c.get("tonics", 1) + 1
+        return "One sealed tonic tucked into the straw. Added to your pack."
+    if key == "backtrack" and not trail["inside"]:
+        del c["trail"]
+        return "You rejoin the river road."
+    trail["inside"] = key == "enter"
+    set_floor(trail)
+    trail["at"] = 22 if trail["inside"] else trail["board"]["target"]
+    return "A cold hearth. A sweet smell beneath the dust." if trail["inside"] else "Back in the yard."
+
+
+def set_floor(trail):
+    board = floor(trail["seed"], trail["inside"])
+    board["blocked"] = {str(n): p for n,p in board["blocked"].items()}
+    trail["board"] = board
+
+
 def options(c):
     if c.get("ending"):
         return {}
     if c.get("fighting"):
         return battle_options(c)
+    if c.get("trail"):
+        return trail_options(c["trail"])
     place=c.get("place","quay")
     if place=="chapel" and c.get("below"):
         return landing_options(c)
     moves={k:PLACES[k][0] for k in EXITS[place]}
+    if place!="chapel":
+        moves["explore"]="Explore the outskirts"
     if place=="chapel" and c["campaign"]["law"]=="Sanctuary" and not c.get("blessed"):
         moves["pray"]="Ring the bell · gain 3 HP once"
     if place=="bridge":
@@ -146,6 +225,44 @@ def options(c):
     return moves
 
 
+GEAR = {
+    "blade": ("Reed knife", "+1 damage on a successful strike"),
+    "shield": ("Oak buckler", "+2 protection when bracing"),
+    "tonic": ("Rosehip tonic", "Recover up to 4 HP outside battle"),
+}
+
+
+def kit(c, locked=False):
+    locked = locked or c.get("dead") or c.get("ending") or c.get("fighting")
+    items = []
+    for key, (name, effect) in GEAR.items():
+        worn = key == c.get("worn")
+        action = "stow" if worn else key
+        count = 1
+        if key == "tonic":
+            count = c.get("tonics", 1)
+            if not count or c["hp"] >= max_health(c):
+                action = None
+        items.append(dict(key=key, name=name, effect=effect, count=count, worn=worn,
+                          action=None if locked else action))
+    return items
+
+
+def max_health(c):
+    return 10 + 4 * (c["role"] == 0) + 3 * bool(c.get("blessed"))
+
+
+def use_item(c, key):
+    if key == "tonic":
+        gain = min(4, max_health(c) - c["hp"])
+        c.update(hp=c["hp"] + gain, tonics=c.get("tonics", 1) - 1)
+        return f"The bitter draught restores {gain} HP."
+    if key == "stow":
+        return GEAR[c.pop("worn")][0] + " stowed."
+    c["worn"] = key
+    return GEAR[key][0] + " equipped."
+
+
 def describe(data,view,seat):
     place=data.get("place","quay")
     available={} if seat or view["phase"]!=0 else options(data)
@@ -170,15 +287,21 @@ def describe(data,view,seat):
         text="A staircase spirals down beneath the bell ropes."
     if data.get("fighting"):
         text="A hook whistles past the rail. Choose your footing."
-    return dict(data,place=place,title=title,text=data.get("ending") or text,
+    return dict(data,gear=kit(data,seat or view["phase"]!=0),place=place,title=title,text=data.get("ending") or text,
                 options={"story_"+k:v for k,v in available.items()})
 
 
-def advance(c,action):
+def advance(c,action,world="",site=0):
     key=action.removeprefix("story_")
-    if key not in options(c):
+    if any(item["action"] == key for item in kit(c)):
+        line = use_item(c, key)
+    elif key not in options(c):
         raise ValueError("Unavailable story move")
-    if key=="readbook":
+    elif key=="explore" or c.get("trail"):
+        line = travel(c, key, world, site)
+        if line is None:
+            return
+    elif key=="readbook":
         c["verse"]=VERSES[c["region"]]
         line="Three pulls open the passage. A wrong sequence alerts the collector (+2 HP in battle)."
     elif key in ("sun","reed","moon"):
@@ -260,7 +383,9 @@ def telegraph(c):
 
 
 def battle_options(c):
-    moves={"strike":"Strike · d20 ≥ 7 for 4 damage","brace":"Brace · prevent 4 damage",
+    hit = 4 + (c.get("worn") == "blade")
+    guard = 6 if c.get("worn") == "shield" else 4
+    moves={"strike":f"Strike · d20 ≥ 7 for {hit} damage","brace":f"Brace · prevent {guard} damage",
            "retreat":"Retreat · lose battle progress"}
     if c["lane"]>0:
         moves["left"]="← Step left"
@@ -286,11 +411,13 @@ def fight(c,key):
     elif key=="right":
         c["lane"]+=1
     elif key=="brace":
-        block=4
+        block=6 if c.get("worn")=="shield" else 4
     elif key=="strike":
         die=secrets.randbelow(20)+1
         roll=f"d20 {die} vs 7. "
         damage=8 if die==20 else 4 if die>=7 else 0
+        if damage and c.get("worn")=="blade":
+            damage+=1
     elif key=="skill":
         c["charges"]-=1
         damage=(4,6,0)[c["role"]]

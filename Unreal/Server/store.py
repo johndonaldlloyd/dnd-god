@@ -147,7 +147,7 @@ class Store:
         _, passport = simulate(f"passport {home} {view['level']} {marks or 0}")
         view.update(civilians=settlements.summary(civilians,view),passport=passport, visitor=hero or "Ally", home=home)
         view["chapter"]=chapter.describe(chapter.load(sql,world,version),view,seat)
-        if view["chapter"].get("dead") or view["chapter"].get("fighting"):
+        if view["chapter"].get("trail") or view["chapter"].get("dead") or view["chapter"].get("fighting"):
             view.update(legal="",choices=[],worldActions=[])
         return dict(view, id=world, version=version, seat=seat, paired=bool(guest))
 
@@ -181,7 +181,7 @@ class Store:
                         raise PermissionError
                     story["aid"]=True
                 else:
-                    chapter.advance(story,action)
+                    chapter.advance(story,action,world,view["camp"])
                 chapter.save(sql,world,current+1,story)
                 self.append(sql,world,current+1,actor,nonce,action,save,flag)
                 return current+1
@@ -198,7 +198,7 @@ class Store:
                 sql("UPDATE worlds SET guest=NULL,invite=NULL WHERE id=?", world)
                 command = "step 0 0 0 -"
             else:
-                if story.get("fighting") or story.get("dead"):
+                if story.get("trail") or story.get("fighting") or story.get("dead"):
                     raise Conflict
                 save, flag = self.checkpoint(sql, world, current)
                 if (action=="clock" or action in regions.ACTIONS) and seat:

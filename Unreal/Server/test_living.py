@@ -12,3 +12,15 @@ class Routine(unittest.TestCase):
         for key, value, word in [("food", 1, "Rationing"), ("trust", -1, "Locking"), ("danger", 7, "Barricading")]:
             town[key] = value
             self.assertIn(word, routine(town, 1, 6)["task"])
+
+
+class Layout(unittest.TestCase):
+    def test_reachable_and_repeatable(self):
+        from chapter import floor, connected
+        for seed in range(200):
+            for interior in (True, False):
+                board = floor(seed, interior)
+                self.assertEqual(board, floor(seed, interior))
+                reached = connected(board["blocked"])
+                self.assertIn(board["target"], reached)
+                self.assertEqual(len(reached)+len(board["blocked"]), 25)

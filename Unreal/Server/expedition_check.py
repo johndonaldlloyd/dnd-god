@@ -1,0 +1,64 @@
+"""Two touch screens and a disposable local server. No provider or credentials needed."""
+import os
+from playwright.sync_api import sync_playwright
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
+    lead, guest = [browser.new_page(viewport={"width":360,"height":780},is_mobile=True,
+                                    has_touch=True) for _ in range(2)]
+    errors = []
+    for page in (lead, guest):
+        page.set_default_timeout(10000)
+        page.on("pageerror",lambda e: errors.append(str(e)))
+        page.goto("http://127.0.0.1:8787")
+        page.locator('[data-op="register"]').tap()
+        page.locator("#hero").wait_for()
+
+    def tap(op, page=lead):
+        page.locator(f'button[data-op="{op}"]:visible').first.tap()
+
+    def turn(n):
+        for page in (lead, guest):
+            page.locator(".mast small").filter(has_text=f"Turn {n}").wait_for()
+            assert page.evaluate("document.body.scrollWidth<=innerWidth")
+
+    tap("create")
+    tap("tab:party")
+    tap("invite")
+    guest.fill("#invite",lead.locator("#code input").input_value())
+    tap("join",guest)
+    turn(1)
+    tap("tab:field")
+    tap("resident")
+    lead.wait_for_function("""() => getComputedStyle(document.querySelector("#resident .closeup>div")).backgroundImage.includes("portraits.webp")""")
+    tap("topic:memory")
+    assert "bowl" in lead.locator(".answer").inner_text()
+    tap("topic:work")
+    assert lead.evaluate("state.routine.task") in lead.locator(".answer").inner_text()
+    tap("dismiss")
+    tap("tab:pack")
+    tap("move:story_blade")
+    turn(2)
+    assert "Equipped" in lead.locator(".kit.here").inner_text()
+    tap("tab:field")
+    tap("move:story_explore")
+    turn(3)
+    lead.wait_for_function("() => !busy")
+    lead.keyboard.press("ArrowUp")
+    turn(4)
+    for n,action in [(5,"enter"),(7,"salvage")]:
+        assert lead.evaluate("state.chapter.trail")==guest.evaluate("state.chapter.trail")
+        assert guest.locator(".plot button").count()==0
+        tap("move:"+lead.evaluate("tileKey(state.chapter.trail.board.target)"))
+        turn(n)
+        tap("move:story_"+action)
+        turn(n+1)
+    assert guest.evaluate("state.chapter.tonics")==2
+    tap("move:story_backtrack")
+    turn(9)
+    tap("move:story_backtrack")
+    turn(10)
+    assert not errors, errors
+    print("Two players completed a shared outing with one loot award.")
+    browser.close()
