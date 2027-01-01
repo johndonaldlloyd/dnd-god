@@ -339,3 +339,25 @@ class Adventure(unittest.TestCase):
         c=self.step("restore 2")
         self.assertEqual(c["forge"]["left"],0)
         self.assertEqual(self.db.read(self.owner,self.world)["nearby"][0]["trust"],-2)
+
+class Earthworks(unittest.TestCase):
+    def test_local_cover_persists_and_cannot_be_farmed(self):
+        import chapter, vault
+        c={"region":0}
+        chapter.travel(c,"explore","fixture",0)
+        t=c["trail"]
+        chapter.reveal(c,True)
+        cell=int(next(iter(t["board"]["blocked"])))
+        action="clear"+chr(97+cell)
+        t["at"]=next(i for i in range(25) if str(i) not in t["board"]["blocked"] and vault.near(i,cell))
+        self.assertIn(action,chapter.options(c))
+        chapter.travel(c,action,"fixture",0)
+        self.assertNotIn(str(cell),t["board"]["blocked"])
+        self.assertIn(cell,vault.terrain(t)[1])
+        self.assertFalse(any(k.startswith("clear") for k in chapter.options(c)))
+        chapter.travel(c,"backtrack","fixture",0)
+        chapter.travel(c,"explore","fixture",0)
+        self.assertEqual(c["trail"]["board"]["works"],cell)
+        chapter.travel(c,"backtrack","fixture",0)
+        chapter.travel(c,"explore","fixture",1)
+        self.assertNotIn("works",c["trail"]["board"])

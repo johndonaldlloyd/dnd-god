@@ -80,7 +80,11 @@ function inspectTarget(v,key){
     body=v.seat?"Support the party leader.":"Choose an action or close to change lanes. The collector attacks after your move.";
     keys=["strike","skill","drop","brace","assist","retreat"];
   }else if(t){
-    if(key==="enemy"&&t.foe){
+    if(/^clear[a-y]$/.test(key)&&c.options["story_"+key]){
+      title="Open a shortcut";
+      body="Clear this obstacle and turn the debris into low cover. You can build once per floor. Standing on it blocks 2 damage.";
+      keys=[key];
+    }else if(key==="enemy"&&t.foe){
       title=t.foe.name+" · "+t.foe.hp+" HP";
       body=t.foe.intent||"Every third attack hits harder.";
       keys=["shoot","disrupt","screen","flank","escape"];

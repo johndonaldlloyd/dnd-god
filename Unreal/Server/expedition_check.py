@@ -151,6 +151,26 @@ with sync_playwright() as p:
     move("gather")
     move("cross")
     assert guest.evaluate("state.camp")==route[1]["dest"]
+    # Work from an adjacent free tile. Both clients should see the same new passage.
+    move("explore")
+    move("survey")
+    key=lead.evaluate("""() => {
+      const t=state.chapter.trail;
+      return Object.keys(state.chapter.options).find(k=>k.startsWith('story_tile')&&
+        Object.keys(t.board.blocked).some(b=>{
+          const a=k.charCodeAt(k.length-1)-97;
+          return Math.abs(a%5-b%5)+Math.abs(Math.floor(a/5)-Math.floor(b/5))===1;
+        })).slice(6);
+    }""")
+    move(key)
+    op=lead.evaluate("Object.keys(state.chapter.options).find(k=>k.startsWith('story_clear'))")
+    lead.locator(".prose details summary").first.tap()
+    lead.locator('.prose [data-op="interact:'+op[6:]+'"]').tap()
+    n=lead.evaluate("state.version")
+    tap("commit:"+op)
+    turn(n+1)
+    for page in (lead,guest):
+        assert page.evaluate("state.chapter.trail.board.works")==ord(op[-1])-97
     assert not errors, errors
     print("Two players cleared the vault, fulfilled a request, trained, forged and crossed the wilds.")
     browser.close()

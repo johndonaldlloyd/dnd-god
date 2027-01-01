@@ -9,7 +9,7 @@ def terrain(t):
     blocked = t["board"]["blocked"]
     free = [n for n in range(25) if str(n) not in blocked]
     high = [n for n in free if n in (17,7) or (n+t["site"])%7==0]
-    cover = [n for n in free if any(near(n,int(b)) for b in blocked)]
+    cover = [n for n in free if n==t["board"].get("works") or any(near(n,int(b)) for b in blocked)]
     return high,cover
 
 

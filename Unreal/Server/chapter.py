@@ -142,11 +142,16 @@ def distance(a,b):
     return abs(a%5-b%5)+abs(a//5-b//5)
 
 
-def reveal(c, survey=False):
-    t = c["trail"]
+def floor_id(t):
     key = f'{t["site"]}/{int(t["inside"])}/{t.get("depth",0)}'
     if t.get("route"):
         key="road/"+t["route"]["edge"]
+    return key
+
+
+def reveal(c, survey=False):
+    t=c["trail"]
+    key=floor_id(t)
     maps = c.setdefault("maps", {})
     lit = [n for n in range(25) if distance(n,t["at"]) <= 2]
     t["lit"] = lit
@@ -180,6 +185,11 @@ def trail_options(c):
     if trail.get("depth"):
         actions["backtrack"]="Climb one floor"
     known = trail.get("seen",range(25))
+    if trail.get("terrainVersion") and not trail.get("foe") and "works" not in trail["board"]:
+        for cell in sorted(map(int,board["blocked"])):
+            if cell in known and distance(cell,trail["at"])==1:
+                label=f"Clear {chr(65+cell%5)}{1+cell//5} · build cover"
+                actions["clear"+chr(97+cell)]=label+(" · patrol advances" if "hunter" in trail else "")
     if len(known)<25:
         actions["survey"]="Survey the area"
     for n in known:
@@ -205,9 +215,9 @@ def trail_options(c):
 def travel(c, key, world, site):
     if key == "explore":
         seed = f'{world}/{c["region"]}/{site}'
-        c["trail"] = dict(seed=seed, site=site, inside=False, at=22, pursuitVersion=1,
+        c["trail"] = dict(seed=seed, site=site, inside=False, at=22, pursuitVersion=1, terrainVersion=1,
                           empty=site in c.get("searched", []))
-        set_floor(c["trail"])
+        set_floor(c["trail"],c)
         reveal(c)
         return "A thin curl of smoke above the roofs. Someone left in a hurry."
     import vault
@@ -215,10 +225,17 @@ def travel(c, key, world, site):
     if key=="deeper" or (key=="backtrack" and trail.get("depth")):
         going_down=key=="deeper"
         trail["depth"]=trail.get("depth",0)+(1 if going_down else -1)
-        set_floor(trail)
+        set_floor(trail,c)
         trail["at"]=22 if going_down else trail["board"]["target"]
         reveal(c)
         return vault.FLOORS[trail["depth"]]
+    if key.startswith("clear"):
+        cell=ord(key[-1])-97
+        c.setdefault("earthworks",{})[floor_id(trail)]=cell
+        del trail["board"]["blocked"][str(cell)]
+        trail["board"]["works"]=cell
+        line="A new path opens. The low barricade blocks 2 damage while you stand there."
+        return line+" "+(vault.patrol(c) or "") if "hunter" in trail else line
     if key=="gather":
         route=trail["route"]
         c.setdefault("gathered",[]).append(route["edge"])
@@ -252,18 +269,22 @@ def travel(c, key, world, site):
         del c["trail"]
         return "You rejoin the river road."
     trail["inside"] = key == "enter"
-    set_floor(trail)
+    set_floor(trail,c)
     trail["at"] = 22 if trail["inside"] else trail["board"]["target"]
     reveal(c)
     return vault.patrol(c) or ("A cold hearth. A sweet smell beneath the dust." if trail["inside"] else "Back in the yard.")
 
 
-def set_floor(trail):
+def set_floor(trail,c=None):
     seed=trail["seed"]
     if trail.get("depth"):
         seed+=f'/vault/{trail["depth"]}'
     board = floor(seed, trail["inside"])
     board["blocked"] = {str(n): p for n,p in board["blocked"].items()}
+    works=(c or {}).get("earthworks",{}).get(floor_id(trail))
+    if works is not None and str(works) in board["blocked"]:
+        del board["blocked"][str(works)]
+        board["works"]=works
     trail["board"] = board
 
 
