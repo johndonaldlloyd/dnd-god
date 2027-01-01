@@ -126,6 +126,9 @@ function mountField(v,previous){
   };
   document.querySelector('[data-op="focus"]').onclick=()=>go(sites[c.place]);
   const resident=document.querySelector(".residentMark");
+  const stops=[[146,397],[157,331],[256,448],[274,305]];
+  const stop=stops[v.routine.stop],origin=stops[previous?.routine?.stop]||stop;
+  const arrival=performance.now();
   let last=0,visible=true;
   if("IntersectionObserver" in window){
     visibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;});
@@ -162,7 +165,8 @@ function mountField(v,previous){
     if(!c.ending)actors.push(["guard",326,213,70]);
     const u=(Math.sin(t*.46)+1)/2;
     if(resident){
-      const px=123+131*u,py=414+32*u;
+      const [sx,sy]=mix(origin,stop,reduced?1:Math.min(1,(now-arrival)/1100));
+      const px=sx+32*(u-.5),py=sy+9*(u-.5);
       actors.push(["local",px,py,56,false,Math.cos(t*.46)>0]);
       resident.style.left=px/530*100+"%";
       resident.style.top=(py-36)/662*100+"%";
@@ -329,6 +333,7 @@ function encounter(v){
   ${button("dismiss","Close")}</div>
   <div class="localPortrait"></div>
   <h2>${escapeText(resident.resident)} of ${escapeText(resident.name)}</h2>
+  <small>${v.routine.shift} · ${escapeText(v.routine.task)}</small>
   <p>“${escapeText(v.greeting)}”</p>
   ${v.bag.quest||v.offer?`<p class="objective">${escapeText((v.bag.quest||v.offer).title)}</p>`:""}
   <div class="actions">${moves.map(c=>button("move:"+c.key,escapeText(c.label))).join("")}

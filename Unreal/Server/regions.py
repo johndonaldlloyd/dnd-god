@@ -81,6 +81,7 @@ def describe(sql,world,view,civilians):
         choices.append(dict(key="take",label="Seize supplies · +1 ration, lose trust"))
     view.update(bag=bag,choices=choices)
     society.describe(view,civilians)
+    view["routine"]=routine(local, (civilians or {}).get("day",0) + view.get("day",0), view["watches"])
     choices.extend(quest_choices(view))
     advise(view)
     if view["phase"]==2:
@@ -230,3 +231,24 @@ def advise(view):
         first="We can spare food today." if bag["rations"]>1 else "Our provisions are running low."
         second="Patrols first. This road is exposed." if local["danger"] else "Keep a watch in reserve for the climb."
     view["council"]=[dict(name="Lark",bond=lark,line=first),dict(name="Tarn",bond=tarn,line=second)]
+
+
+WORK = ("Grinding rye", "Checking the moorings", "Drying feverfew",
+        "Counting lambs", "Copying petitions", "Mending sails",
+        "Tempering nails", "Marking safe paths", "Inspecting permits")
+
+
+def routine(local, day, watches):
+    # Rotate shifts on settlement days and advance on travel watches.
+    shift = (day - watches + local["id"]) % 4
+    stop = shift
+    task = ("Opening the stalls", WORK[local["id"]], "Sharing supper", "Keeping watch")[shift]
+    if local["danger"] >= 6:
+        stop, task = 3, "Barricading the approach"
+    elif local["trust"] < 0:
+        stop, task = 1, "Locking the storeroom"
+    elif local["food"] < 5:
+        stop, task = 0, "Rationing the last sacks"
+    elif local["decision"] == "share" and shift != 3:
+        stop, task = 2, "Feeding the road crew"
+    return dict(shift=("Dawn", "Day", "Dusk", "Night")[shift], stop=stop, task=task)
