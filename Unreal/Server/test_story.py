@@ -361,3 +361,23 @@ class Earthworks(unittest.TestCase):
         chapter.travel(c,"backtrack","fixture",0)
         chapter.travel(c,"explore","fixture",1)
         self.assertNotIn("works",c["trail"]["board"])
+
+class Drops(unittest.TestCase):
+    def test_shards_are_reserved_until_collected_or_leaving(self):
+        import chapter
+        for method in ("collect","backtrack"):
+            c=chapter.start("new 42 0 1 0 0 0 1 Sable",{})
+            chapter.advance(c,"story_explore")
+            chapter.advance(c,"story_survey")
+            chapter.advance(c,"story_challenge")
+            t=c["trail"]
+            t["foe"]["hp"]=1
+            at=t["foe"]["at"]
+            chapter.advance(c,"story_shoot")
+            self.assertEqual(t["drop"]["at"],at)
+            self.assertEqual(chapter.forge(c)["left"],0)
+            chapter.advance(c,"story_"+method)
+            self.assertEqual(chapter.forge(c)["left"],1)
+            with self.assertRaises(ValueError):
+                chapter.advance(c,"story_collect")
+            self.assertEqual(chapter.forge(c)["left"],1)

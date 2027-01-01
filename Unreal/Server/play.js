@@ -80,7 +80,11 @@ function inspectTarget(v,key){
     body=v.seat?"Support the party leader.":"Choose an action or close to change lanes. The collector attacks after your move.";
     keys=["strike","skill","drop","brace","assist","retreat"];
   }else if(t){
-    if(/^clear[a-y]$/.test(key)&&c.options["story_"+key]){
+    if(key==="loot"&&t.drop){
+      title=t.drop.name+" · "+t.drop.count+" forge shard"+(t.drop.count===1?"":"s");
+      body="Collect now to use at the forge. Leaving this floor collects them automatically.";
+      keys=["collect"];
+    }else if(/^clear[a-y]$/.test(key)&&c.options["story_"+key]){
       title="Open a shortcut";
       body="Clear this obstacle and turn the debris into low cover. You can build once per floor. Standing on it blocks 2 damage.";
       keys=[key];

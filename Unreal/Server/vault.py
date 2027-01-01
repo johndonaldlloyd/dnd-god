@@ -97,6 +97,9 @@ def resolve(c,key):
         hit=0
     foe["hp"]-=hit
     if foe["hp"]<=0:
+        if t.get("lootVersion"):
+            depth=t.get("depth",0)
+            t["drop"]=dict(at=foe["at"],name=foe["name"],count=depth+1)
         del t["foe"]
         if t.get("depth")==1:
             c.setdefault("keys",[]).append(t["site"])

@@ -223,3 +223,8 @@ footer{z-index:10}
 .walkHint{color:#e9d6ae;font:13px system-ui;margin:2px auto 10px}
 .hitNumber{font:900 31px system-ui;stroke:#160d0b;stroke-width:6;paint-order:stroke;text-anchor:middle}
 .pursuitNote{color:#ffcca8;background:#461c18;border-left:3px solid #ff9068;padding:8px;font:600 14px system-ui;margin:6px 0}
+.plot .lootTag{font-size:13px;border-color:#ffd368;color:#ffe495;background:#392511ed;min-height:32px;padding:4px 7px}
+@media(prefers-reduced-motion:no-preference){
+  .drop ellipse{animation:treasure 1.7s ease-in-out infinite alternate}
+  @keyframes treasure{to{fill:#ffb121a1;stroke-width:5}}
+}
