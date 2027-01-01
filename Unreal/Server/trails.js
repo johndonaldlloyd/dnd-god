@@ -12,6 +12,7 @@ function homestead(v){
   const ground=t.inside?"#85583c":["#708044","#8b743b","#597064"][b.tint];
   for(const n of cells){
     const a=x(n),d=y(n),target=n===b.target;
+    if(n===t.hunter)props.push(actorToken(a,d,235,"#c4392b"));
     if(t.seen&&!t.seen.includes(n)){
       tiles.push(`<path transform="translate(${a} ${d})" d="M-57 0L0 -30L57 0L0 30Z" fill="url(#mist)" stroke="#344644"/>`);
       continue;
@@ -58,8 +59,9 @@ function homestead(v){
     <section class="episode"><div class="prose"><small>Field notes · ${t.seen?.length??25}/25 mapped</small><h2>${t.foe?"Round "+t.foe.round:goal}</h2>
     ${c.joined?`<p>Iona · ${c.formation==="screen"?"Shield line":c.formation==="flank"?"Flanking":"Following"}${t.foe?" · One order per round":""}</p>`:""}
     ${t.foe?`<div class="actions">${moves}</div>`:`<p>${b.target==null?"Walk into the light to uncover nearby tiles or survey the entire floor.":t.inside&&t.empty?"The shelves have been picked clean.":"Walk to the gold marker to "+(t.inside?"check the supplies.":"enter the building.")}</p>`}
+    ${t.hunter!=null?"<p>Patrol nearby. Each move draws the hunter closer. You can slip away if cornered.</p>":""}
     <blockquote>${escapeText(c.log.at(-1))}</blockquote><p>Rosehip tonics × ${c.tonics??1}</p>
-    ${!t.foe&&!v.seat&&b.target!=null&&t.at!==b.target?button("move:"+tileKey(b.target),"Walk to "+goal.toLowerCase()):""}</div></section>`;
+    ${!t.foe&&b.target!=null&&c.options[tileKey(b.target)]?button("move:"+tileKey(b.target),"Walk to "+goal.toLowerCase()):""}</div></section>`;
 }
 function trailStep(direction){
   const t=state.chapter.trail,n=t.at+direction[0]+5*direction[1];

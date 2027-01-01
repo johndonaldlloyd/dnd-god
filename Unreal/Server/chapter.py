@@ -194,9 +194,14 @@ def travel(c, key, world, site):
         set_floor(c["trail"])
         reveal(c)
         return "A thin curl of smoke above the roofs. Someone left in a hurry."
+    import vault
     trail = c["trail"]
+    if key=="slip":
+        del c["trail"]
+        return "You duck into the reeds. The hunter loses the trail."
+    if key=="waittrail":
+        return vault.patrol(c) or "Boots scrape across the yard."
     if key=="challenge" or trail.get("foe"):
-        import vault
         return vault.resolve(c,key)
     if key=="survey":
         reveal(c,True)
@@ -204,7 +209,7 @@ def travel(c, key, world, site):
     if key.startswith("tile"):
         trail["at"] = ord(key[-1])-97
         reveal(c)
-        return None
+        return vault.patrol(c)
     if key == "salvage":
         trail["empty"] = True
         c.setdefault("searched", []).append(trail["site"])
@@ -217,7 +222,7 @@ def travel(c, key, world, site):
     set_floor(trail)
     trail["at"] = 22 if trail["inside"] else trail["board"]["target"]
     reveal(c)
-    return "A cold hearth. A sweet smell beneath the dust." if trail["inside"] else "Back in the yard."
+    return vault.patrol(c) or ("A cold hearth. A sweet smell beneath the dust." if trail["inside"] else "Back in the yard.")
 
 
 def set_floor(trail):

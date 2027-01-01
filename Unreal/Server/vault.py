@@ -28,7 +28,7 @@ def exchange(c,at):
 
 def start(t):
     spawn = next(n for n in [t["board"]["target"],17,22] if n!=t["at"])
-    t["foe"]=dict(name="Toll hunter", hp=11, power=3, at=spawn, round=1)
+    t["foe"]=dict(name="Toll hunter", hp=11, power=3, at=t.pop("hunter",spawn), round=1)
     return "A toll hunter raises a crossbow. Every third shot hits harder."
 
 
@@ -37,6 +37,11 @@ def choices(c,actions):
     if not t.get("foe"):
         if not t["inside"] and t["site"] not in c.get("cleared",[]) and len(t.get("seen",[]))==25:
             actions["challenge"]="Challenge toll hunter · lethal"
+        if "hunter" in t:
+            actions["waittrail"]="Wait · patrol advances"
+            actions.pop("tile"+chr(97+t["hunter"]),None)
+            if near(t["at"],t["hunter"]):
+                return {"challenge":"Fight hunter · lethal","slip":"Slip away to district"}
         return actions
     foe=t["foe"]
     hit,loss=exchange(c,t["at"])
@@ -90,3 +95,29 @@ def orders(c):
     if not c.get("joined") or not foe or foe.get("ordered"):
         return {}
     return {k:v for k,v in ORDERS.items() if k!=c.get("formation")}
+
+
+def patrol(c):
+    """Pursue the sound of looting by one reachable tile per party move."""
+    t=c["trail"]
+    if t["inside"] or not t["empty"] or t["site"] in c.get("cleared",[]):
+        t.pop("hunter",None)
+        return None
+    if "hunter" not in t:
+        t["hunter"]=22 if t["at"]!=22 else 17
+        return "Glass chimes in your pack. A hunter enters the yard."
+    start_at=t["hunter"]
+    paths=[[start_at]]
+    seen={start_at}
+    for path in paths:
+        if near(path[-1],t["at"]):
+            if len(path)>1:
+                t["hunter"]=path[1]
+            if near(t["hunter"],t["at"]):
+                return "A hunter corners you. Slip away or stand your ground."
+            return None
+        for n in range(25):
+            if n not in seen and near(n,path[-1]) and str(n) not in t["board"]["blocked"]:
+                paths.append(path+[n])
+                seen.add(n)
+    return None

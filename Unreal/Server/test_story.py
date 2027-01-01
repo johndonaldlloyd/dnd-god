@@ -215,3 +215,18 @@ class Adventure(unittest.TestCase):
         c=self.step("story_shoot")
         self.assertEqual(c["trail"]["foe"]["hp"],6)
         self.assertIn("story_screen",c["options"])
+
+    def test_patrol_chases_and_allows_escape(self):
+        for key in ("explore","survey","enter","survey"):
+            c=self.step("story_"+key)
+            if key=="survey":
+                self.step("story_tile"+chr(97+c["trail"]["board"]["target"]))
+        self.step("story_salvage")
+        c=self.step("story_backtrack")
+        for _ in range(25):
+            if "story_slip" in c["options"]:
+                break
+            previous=c["trail"]["hunter"]
+            c=self.step("story_waittrail")
+            self.assertNotEqual(previous,c["trail"]["hunter"])
+        self.assertNotIn("trail",self.step("story_slip"))
