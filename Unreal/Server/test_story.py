@@ -325,3 +325,17 @@ class Adventure(unittest.TestCase):
         arrival=self.db.read(self.owner,self.world)
         self.assertEqual(arrival["camp"],route["dest"])
         self.assertEqual(arrival["watches"],view["watches"]-route["cost"])
+
+    def test_request_and_rewind(self):
+        self.step("take")
+        self.step("story_pledgemedicine")
+        c=self.step("story_deliverjob")
+        self.assertEqual((c["tonics"],c["forge"]["left"],c["growth"]["xp"]),(0,1,100))
+        with self.assertRaises(ValueError):
+            self.step("story_deliverjob")
+        after=self.db.read(self.owner,self.world)
+        self.assertEqual(after["nearby"][0]["trust"],-1)
+        self.assertIsNone(after["request"])
+        c=self.step("restore 2")
+        self.assertEqual(c["forge"]["left"],0)
+        self.assertEqual(self.db.read(self.owner,self.world)["nearby"][0]["trust"],-2)

@@ -59,8 +59,15 @@ async def measure(location):
                      "deeper survey walk challenge screen shoot shoot shoot "
                      "deeper survey walk challenge flank shoot shoot shoot fang "
                      "backtrack backtrack backtrack backtrack").split()
+            extended=os.getenv("WILD_LOAD")=="1"
+            if extended:
+                route.extend(("pledgemedicine deliverjob heart iron aim temper basket blade "
+                              "wild survey walk gather cross").split())
             for n,key in enumerate(route,1):
                 view=await call("read",lead,**w)
+                if key=="wild":
+                    op,road=next(iter(view["wildways"].items()))
+                    key=op.removeprefix("story_")
                 if key=="walk":
                     key="tile"+chr(97+view["chapter"]["trail"]["board"]["target"])
                 actor=guest if key in ("screen","flank") else lead
@@ -68,12 +75,17 @@ async def measure(location):
                 assert (await sockets[i].receive_json(timeout=30))["version"]==n+1
                 other=await call("read",guest,**w)
                 assert other["version"]==n+1
-            assert other["chapter"]["worn"]=="fang"
+            if extended:
+                assert other["camp"]==road["dest"]
+                assert other["chapter"]["forge"]["rank"]=="Epic"
+                assert other["chapter"]["learned"]==["heart","iron","aim"]
+                assert other["chapter"]["favors"]=={"0":"medicine"}
+            assert other["chapter"]["worn"]==("blade" if extended else "fang")
             assert other["chapter"]["crowns"]==[0] and "trail" not in other["chapter"]
             await sockets[i].close()
             return len(route)
 
-        if os.getenv("VAULT_LOAD")=="1":
+        if os.getenv("VAULT_LOAD")=="1" or os.getenv("WILD_LOAD")=="1":
             start=time.monotonic()
             counts=await asyncio.gather(*(raid(i) for i in range(100)))
             print(sum(counts),"vault turns across 100 pairs",round(time.monotonic()-start,3),"s")

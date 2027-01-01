@@ -138,7 +138,7 @@ function render(v,previous=null){
     <section class="dm"><label>Dungeon Master<select id="model">${v.models.map(m=>`<option ${m===selectedModel?"selected":""}>${m}</option>`).join("")}</select></label>
     <p>Offline stays local. Choosing a provider sends scene details when you ask.</p>
     ${button("tell","Narrate scene")}<p role="status" id="story"></p></section><section><small>${local.trade} · Trust ${local.trust}</small>
-    ${face(local)}<p>“${v.greeting}”</p>
+    ${face(local)}<p>“${escapeText(v.greeting)}”</p>${requestCard(v.request)}
     ${job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
     <div class="actions">${battle?button("tab:field","Return to battle"):orders||"No decisions available."}</div>
     ${local.history.slice(0,-1).map(h=>`<article>${h}</article>`).join("")}</section>
@@ -246,10 +246,10 @@ async function run(op){
       const action=cmd==="restore"?"restore "+value("target"):arg;
       if(cmd==="restore"&&!confirm("Return to this checkpoint and dismiss any guest?"))return;
       await api("move",{id:state.id,version:state.version,action,nonce:crypto.randomUUID().replaceAll("-","")});
-      if(tab!=="pack"&&action.startsWith("story_"))tab="field";
+      if(tab!=="pack"&&!/^story_(pledge|releasejob|deliverjob)/.test(action)&&action.startsWith("story_"))tab="field";
       if(action==="leave"&&state.seat)await lobby();else await read(state.id);
       if(/^[1-9]$/.test(action)&&tab==="field"&&state?.phase===0)window.scrollTo(0,0);
-      if(tab!=="pack"&&action.startsWith("story_")&&state){
+      if(tab==="field"&&action.startsWith("story_")&&state){
         if(state.chapter.trail||action==="story_cross"||action==="story_backtrack"||state.chapter.place==="chapel"&&!state.chapter.ending){
           window.scrollTo(0,0);
         }else if(!state.chapter.fighting&&!sites[action.slice(6)]&&action!=="story_retreat"){
@@ -414,4 +414,12 @@ function smithy(f){
   <p>Cache +1 · Hunter +1 · Watchman +2 · Regent +3</p>
   ${f.rank==="Epic"?"<p>Fully forged</p>":"<p>Temper for one shard. Spend two more on one permanent finish.</p>"}
   <div class="actions">${Object.entries(f.recipes).map(([k,s])=>button("move:story_"+k,s)).join("")}</div></article>`;
+}
+
+function requestCard(job){
+  if(!job)return "";
+  return `<article class="commission"><small>${job.active?"Promised to":"Request from"} ${escapeText(job.patron)} · ${escapeText(job.town)}</small>
+    <p>“${escapeText(job.reason)}”</p><b>${escapeText(job.goal)}</b>
+    <p>Return to ${escapeText(job.town)} · 100 XP · 1 shard · 1 trust</p>
+    <div class="actions">${Object.entries(job.actions).map(([k,s])=>button("move:story_"+k,s)).join("")}</div></article>`;
 }

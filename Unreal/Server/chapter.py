@@ -322,6 +322,7 @@ def growth(c,locked=False):
     # Derive credit from unique milestones, including those in older checkpoints.
     xp=sum(weight*len(set(c.get(k,[]))) for k,weight in
            (("searched",100),("keys",100),("crowns",200),("cleared",100)))
+    xp+=100*len(c.get("favors",{}))
     xp+=50*sum(bool(c.get(k)) for k in ("joined","proof","ledger","gate"))
     learned=c.get("learned",[])
     level=1+min(4,xp//100)
@@ -361,7 +362,7 @@ def forge(c,locked=False):
     total=sum(len(set(c.get(k,[])))*n for k,n in
               (("searched",1),("cleared",1),("keys",2),("crowns",3)))
     marks=c.get("marks",[])
-    left=total+c.get("oreFound",0)-sum(1 if m=="temper" else 2 for m in marks)
+    left=total+len(c.get("favors",{}))+c.get("oreFound",0)-sum(1 if m=="temper" else 2 for m in marks)
     choices={}
     if not (locked or c.get("dead") or c.get("ending") or c.get("fighting") or c.get("trail",{}).get("foe")):
         if not marks and left>=1:
