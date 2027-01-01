@@ -309,3 +309,19 @@ class Adventure(unittest.TestCase):
         self.assertEqual(chapter.forge(c)["left"],0)
         with self.assertRaises(ValueError):
             chapter.advance(c,"story_hollow")
+
+    def test_wild_travel(self):
+        view=self.db.read(self.owner,self.world)
+        key,route=next(iter(view["wildways"].items()))
+        self.step(key)
+        with self.assertRaises(Conflict):
+            self.step("story_cross")
+        c=self.step("story_survey")
+        self.step("story_tile"+chr(97+c["trail"]["board"]["target"]))
+        self.step("story_gather")
+        with self.assertRaises(ValueError):
+            self.step("story_gather")
+        self.step("story_cross")
+        arrival=self.db.read(self.owner,self.world)
+        self.assertEqual(arrival["camp"],route["dest"])
+        self.assertEqual(arrival["watches"],view["watches"]-route["cost"])

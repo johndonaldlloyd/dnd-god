@@ -126,6 +126,7 @@ function render(v,previous=null){
     ${battle?`<small>${["Lead","Ally","Foe"][v.turn]} acting · ${v.steps} steps</small>
       <div class="stats">${v.hp.map((hp,i)=>`<div>${["Lead","Ally","Foe"][i]}<b>${hp} HP</b></div>`).join("")}</div>`:`<small>${intro}</small>`}
     ${v.phase===0&&job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
+    ${Object.keys(v.wildways).length?`<small>Wilderness crossings</small><div class="actions">${Object.entries(v.wildways).map(([k,r])=>button("move:"+k,escapeText(r.biome+" → "+r.name)+" · "+r.cost+" watches")).join("")}</div>`:""}
     ${battle?nativeView(v):v.phase===0?roadNetwork(v):`<div class="map">${v.nodes.map((n,i)=>
       `<span class="${v.position===i?"here":""}">${escapeText(n)}</span>`).join("")}</div>`}
     ${v.phase!==0?`<div class="actions">${moves}</div>`:button("tab:talk","Speak with "+local.resident+" →","primary")}
@@ -249,7 +250,7 @@ async function run(op){
       if(action==="leave"&&state.seat)await lobby();else await read(state.id);
       if(/^[1-9]$/.test(action)&&tab==="field"&&state?.phase===0)window.scrollTo(0,0);
       if(tab!=="pack"&&action.startsWith("story_")&&state){
-        if(state.chapter.trail||action==="story_backtrack"||state.chapter.place==="chapel"&&!state.chapter.ending){
+        if(state.chapter.trail||action==="story_cross"||action==="story_backtrack"||state.chapter.place==="chapel"&&!state.chapter.ending){
           window.scrollTo(0,0);
         }else if(!state.chapter.fighting&&!sites[action.slice(6)]&&action!=="story_retreat"){
           document.querySelector(".episode")?.scrollIntoView({block:"start"});

@@ -145,6 +145,8 @@ def distance(a,b):
 def reveal(c, survey=False):
     t = c["trail"]
     key = f'{t["site"]}/{int(t["inside"])}/{t.get("depth",0)}'
+    if t.get("route"):
+        key="road/"+t["route"]["edge"]
     maps = c.setdefault("maps", {})
     lit = [n for n in range(25) if distance(n,t["at"]) <= 2]
     t["lit"] = lit
@@ -180,6 +182,13 @@ def trail_options(c):
     for n in known:
         if str(n) not in board["blocked"] and n != trail["at"]:
             actions["tile"+chr(97+n)] = f"Walk to {chr(65+n%5)}{1+n//5}"
+    if trail.get("route"):
+        route=trail["route"]
+        if board["target"]==trail["at"]:
+            actions["cross"]=f'Continue to {route["name"]} · {route["cost"]} watches'
+            if route["edge"] not in c.get("gathered",[]):
+                actions["gather"]=("Gather rosehips · +1 tonic","Recover fen iron · +1 shard","Salvage metal · +1 shard")[route["kind"]]
+        return actions
     if board["target"] == trail["at"]:
         if not trail["inside"]:
             actions["enter"] = "Go inside"
@@ -207,6 +216,14 @@ def travel(c, key, world, site):
         trail["at"]=22 if going_down else trail["board"]["target"]
         reveal(c)
         return vault.FLOORS[trail["depth"]]
+    if key=="gather":
+        route=trail["route"]
+        c.setdefault("gathered",[]).append(route["edge"])
+        if route["kind"]==0:
+            c["tonics"]=c.get("tonics",1)+1
+            return "You brew a rosehip tonic."
+        c["oreFound"]=c.get("oreFound",0)+1
+        return "A shard of workable metal goes into your pack."
     if key=="slip":
         del c["trail"]
         return "You duck into the reeds. The hunter loses the trail."
@@ -344,7 +361,7 @@ def forge(c,locked=False):
     total=sum(len(set(c.get(k,[])))*n for k,n in
               (("searched",1),("cleared",1),("keys",2),("crowns",3)))
     marks=c.get("marks",[])
-    left=total-sum(1 if m=="temper" else 2 for m in marks)
+    left=total+c.get("oreFound",0)-sum(1 if m=="temper" else 2 for m in marks)
     choices={}
     if not (locked or c.get("dead") or c.get("ending") or c.get("fighting") or c.get("trail",{}).get("foe")):
         if not marks and left>=1:
@@ -604,3 +621,38 @@ def fight(c,key):
             c.update(fighting=False,dead=True,ending="You died at the bridge. The toll stands. Restore an earlier checkpoint in Party or start a new expedition.")
     c["round"]+=1
     return line
+
+
+BIOMES=("Copperwood","Salt fen","Ash ridge")
+
+
+def routes(c,view,world):
+    if view["phase"] or any(c.get(k) for k in ("trail","fighting","ending","dead","below")):
+        return {}
+    links={}
+    origin=view["camp"]
+    for dest,title in enumerate(view["towns"]):
+        if not (view["roads"][origin] & (1<<dest)) or str(dest+1) not in view["legal"]:
+            continue
+        a,b=sorted((origin,dest))
+        edge=f"{a}-{b}"
+        kind=(a+b+c["region"]+sum(world.encode()))%3
+        links["story_road"+chr(97+dest)]=dict(dest=dest,name=title,edge=edge,
+            biome=BIOMES[kind],kind=kind,cost=view["costs"][dest])
+    return links
+
+
+def depart(c,view,world,action):
+    route=routes(c,view,world).get(action)
+    if not route:
+        raise ValueError("Road unavailable")
+    seed=f'{world}/wild/{route["edge"]}'
+    t=c["trail"]=dict(seed=seed,site=view["camp"],inside=False,at=22,empty=False,route=route)
+    set_floor(t)
+    trees=((6,7,6),(5,7,8),(8,8,6))[route["kind"]]
+    for i,n in enumerate(t["board"]["blocked"]):
+        t["board"]["blocked"][n]=trees[i%3]
+    reveal(c)
+    c["log"]=(c["log"]+[("A canopy of copper leaves muffles the road.",
+        "White reeds bend around a line of drowned wells.",
+        "Ash hisses across the fallen arches.")[route["kind"]]])[-8:]

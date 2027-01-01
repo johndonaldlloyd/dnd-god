@@ -147,6 +147,7 @@ class Store:
         _, passport = simulate(f"passport {home} {view['level']} {marks or 0}")
         view.update(civilians=settlements.summary(civilians,view),passport=passport, visitor=hero or "Ally", home=home)
         view["chapter"]=chapter.describe(chapter.load(sql,world,version),view,seat)
+        view["wildways"]={} if seat else chapter.routes(view["chapter"],view,world)
         if view["chapter"].get("trail") or view["chapter"].get("dead") or view["chapter"].get("fighting"):
             view.update(legal="",choices=[],worldActions=[])
         return dict(view, id=world, version=version, seat=seat, paired=bool(guest))
@@ -173,7 +174,25 @@ class Store:
                     raise Conflict
                 if seat and action not in chapter.describe(story,view,seat)["options"]:
                     raise PermissionError
-                if action=="story_bracegate":
+                if action.startswith("story_road"):
+                    chapter.depart(story,view,world,action)
+                elif action=="story_cross":
+                    if "cross" not in chapter.options(story):
+                        raise Conflict
+                    route=story["trail"]["route"]
+                    key=str(route["dest"]+1)
+                    if key not in view["legal"] or story["trail"]["site"]!=view["camp"]:
+                        raise Conflict
+                    plan=regions.party(sql,world).get("stance","advance")
+                    save,arr=simulate(f"tactics {regions.STANCES.index(plan)} {int(bool(guest))} {flag} 0 {key}",save)
+                    if arr["arrived"]:
+                        regions.arrive(sql,world,arr["camp"])
+                    flag=arr["help"]
+                    story.setdefault("crossings",[]).append(route["edge"])
+                    story["crossings"]=sorted(set(story["crossings"]))
+                    del story["trail"]
+                    story["place"]="quay"
+                elif action=="story_bracegate":
                     if not seat or action not in chapter.describe(story,view,seat)["options"]:
                         raise PermissionError
                     story["braced"]=True
