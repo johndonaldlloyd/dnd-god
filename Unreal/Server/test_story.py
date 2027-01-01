@@ -200,7 +200,8 @@ class Adventure(unittest.TestCase):
         self.assertIn("story_tiler",c["options"])
         c = self.step("story_tiler")
         self.assertEqual(vault.exchange(c,17)[0],5)
-        self.assertEqual(vault.exchange(c,17)[1],1 if 17 in c["trail"]["cover"] else 3)
+        self.assertEqual(c["trail"]["foe"]["marked"],17)
+        self.assertEqual(vault.exchange(c,17)[1],2 if 17 in c["trail"]["cover"] else 4)
         self.assertNotIn("foe",self.step("story_escape")["trail"])
 
     def test_guest_formation(self):
@@ -272,12 +273,12 @@ class Adventure(unittest.TestCase):
         self.step("story_explore")
         self.step("story_survey")
         self.step("story_challenge")
-        for _ in range(12):
-            view=self.db.read(self.owner,self.world)["chapter"]
-            if view.get("dead"):
-                break
-            move=next(k for k in view["options"] if k.startswith("story_tile"))
-            self.step(move)
+        with self.db.transaction() as sql:
+            import chapter,json
+            data=chapter.load(sql,self.world,3)
+            data["hp"]=1
+            sql("UPDATE chapters SET data=? WHERE world=? AND version=3",json.dumps(data),self.world)
+        view=self.step("story_shoot")
         self.assertTrue(view["dead"])
         self.assertFalse(view["options"])
         with self.assertRaises(ValueError):

@@ -22,6 +22,7 @@ def exchange(c,at):
     loss = foe["power"] + (foe["round"]%3==0)*2
     if t.get("depth")==2 and foe["hp"]<=8:
         loss+=2
+    loss += (foe.get("marked")==at) + 2*("support" in foe)
     loss -= 2*(at in cover) + (c.get("worn")=="shield")
     if c.get("joined"):
         hit += 2*(c.get("formation")=="flank")
@@ -55,8 +56,10 @@ def choices(c,actions):
     foe=t["foe"]
     hit,loss=exchange(c,t["at"])
     moves={"shoot":f"Fire · deal {hit}, take {loss if foe['hp']>hit else 0}", "escape":"Retreat · reset fight"}
+    if "support" in foe:
+        moves["disrupt"]=f"Drive off archer · take {max(0,loss-2)}"
     for n in range(25):
-        if near(t["at"],n) and str(n) not in t["board"]["blocked"] and n!=foe["at"]:
+        if near(t["at"],n) and str(n) not in t["board"]["blocked"] and n not in (foe["at"],foe.get("support")):
             cost=exchange(c,n)[1]
             moves["tile"+chr(97+n)]=f"Step to {chr(65+n%5)}{1+n//5} · take {cost}"
     moves.update(orders(c))
@@ -77,6 +80,8 @@ def resolve(c,key):
     foe=t["foe"]
     if key.startswith("tile"):
         t["at"]=ord(key[-1])-97
+    if key=="disrupt":
+        del foe["support"]
     hit,loss=exchange(c,t["at"])
     if key!="shoot":
         hit=0
@@ -100,7 +105,8 @@ def resolve(c,key):
         del c["trail"]
         c.update(dead=True,ending="A bolt slips past your guard. The lantern goes dark.")
         return c["ending"]
-    return f"You deal {hit} and take {loss}. {foe['name']} prepares another strike."
+    foe["intent"]=respond(t)
+    return f"You deal {hit} and take {loss}. "+foe["intent"]
 
 
 ORDERS={"screen":"Iona · shield line (−2 taken)", "flank":"Iona · flank (+2 dealt)"}
@@ -159,3 +165,28 @@ def gateway(c):
     if site not in c.get("crowns",[]):
         return {"challenge":"Face regent · lethal"}
     return {}
+
+
+def respond(t):
+    """Choose the next intent only after resolving the announced exchange."""
+    f=t["foe"]
+    at=t["at"]
+    def gap(n):
+        return abs(n%5-at%5)+abs(n//5-at//5)
+    free=[n for n in range(25) if str(n) not in t["board"]["blocked"]
+          and n not in (at,f["at"],f.get("support"))]
+    high,cover=terrain(t)
+    steps=[n for n in free if near(n,f["at"])]
+    f.pop("marked",None)
+    if f["hp"]<=4 and steps:
+        destination=max(steps,key=lambda n:(gap(n),n in cover))
+        if gap(destination)>gap(f["at"]):
+            f["at"]=destination
+            return "The wounded enemy withdraws to longer range."
+    if f["round"]>=3 and not f.get("called") and free:
+        f.update(called=True,support=max(free,key=lambda n:(n in high,gap(n))))
+        return "A second archer arrives. Break the crossfire or take 2 extra damage."
+    if steps and at in cover:
+        f["at"]=min(steps,key=lambda n:(gap(n),n not in high))
+    f["marked"]=at
+    return "Ambush on your tile. Move to avoid 1 extra damage."

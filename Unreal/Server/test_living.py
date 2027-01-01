@@ -24,3 +24,18 @@ class Layout(unittest.TestCase):
                 reached = connected(board["blocked"])
                 self.assertIn(board["target"], reached)
                 self.assertEqual(len(reached)+len(board["blocked"]), 25)
+
+
+class Enemy(unittest.TestCase):
+    def test_crossfire(self):
+        import vault
+        t=dict(at=22,site=0,board=dict(blocked={},target=1),depth=2)
+        c=dict(trail=t,hp=40)
+        vault.start(t)
+        vault.resolve(c,"shoot")
+        self.assertEqual(t["foe"]["marked"],22)
+        vault.resolve(c,"shoot")
+        self.assertIn("support",t["foe"])
+        vault.resolve(c,"disrupt")
+        self.assertNotIn("support",t["foe"])
+        self.assertTrue(t["foe"]["called"])

@@ -34,6 +34,7 @@ function homestead(v){
       const mark=(t.high.includes(n)?"▲":"")+(t.cover.includes(n)?"◈":"");
       tiles.push(`<text x="${a}" y="${d+7}" font-size="22" fill="#fff4c3" text-anchor="middle">${mark}</text>`);
       if(t.foe.at===n)props.push(actorToken(a,d,235,"#a62c30"));
+      if(t.foe.support===n)props.push(actorToken(a,d,235,"#ee9714"));
     }
     if(prop!=null&&!(t.foe&&target)){
       const size=target&&!t.inside?148:prop===4?73:101;
@@ -62,6 +63,7 @@ function homestead(v){
     ${t.foe?`<div class="actions">${moves}</div>`:`<p>${b.target==null?"Walk into the light to uncover nearby tiles or survey the entire floor.":depth?"Reach the gold marker. Return upstairs at any time outside combat.":t.inside&&t.empty?"A narrow stair leads below the empty shelves.":"Walk to the gold marker to "+(t.inside?"check the supplies.":"enter the building.")}</p>`}
     ${depth===2?"<p>The regent deals +2 damage when starting a turn at 8 HP or less.</p>":""}
     ${t.hunter!=null?"<p>Patrol nearby. Each move draws the hunter closer. You can slip away if cornered.</p>":""}
+    ${t.foe?.intent?`<p class="objective">${escapeText(t.foe.intent)}</p>`:""}
     <blockquote>${escapeText(c.log.at(-1))}</blockquote><p>Rosehip tonics × ${c.tonics??1}</p>
     ${!t.foe&&b.target!=null&&c.options[tileKey(b.target)]?button("move:"+tileKey(b.target),"Walk to "+goal.toLowerCase()):""}</div></section>`;
 }
