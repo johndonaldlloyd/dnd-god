@@ -43,7 +43,7 @@ const World3D=(()=>{
     function dispose(){
       if(closed)return;
       closed=true;observer?.disconnect();engine?.dispose();
-      host.querySelector(".wayfinder")?.remove();canvas.remove();host.classList.remove("inWorld");
+      host.querySelectorAll(".wayfinder,.personTag").forEach(b=>b.remove());canvas.remove();host.classList.remove("inWorld");
     }
     function fallback(error){
       console.warn(error);
@@ -271,7 +271,7 @@ const World3D=(()=>{
         band(thigh,-.23,.115,.44,.15,"#373549");
         band(calf,-.16,.106,.34,.14,leather);
         block(calf,0,-.35,.056,.22,.18,.36,leather);
-        if(side===1){
+        if(side===1&&gear){
           block(hand,0,-.31,.49,.074,.085,.88,gear==="fang"?"#9af6eb":"#e7e4d9");
           block(hand,0,-.31,.17,.32,.08,.08,gold);
         }else if(gear==="shield"){
@@ -345,11 +345,77 @@ const World3D=(()=>{
       const tap=!vector;release();if(!tap)return;
       const ray=scene.createPickingRay(e.offsetX,e.offsetY,B.Matrix.Identity(),camera);
       const q=ray.origin.add(ray.direction.scale(-ray.origin.y/ray.direction.y));
+      const pick=scene.pick(e.offsetX,e.offsetY,m=>!!m.metadata?.person);
+      if(pick?.hit)return run(pick.pickedMesh.metadata.person);
       for(const [key,[x,z]] of targets)if(Math.hypot(q.x-x,q.z-z)<2.8)return inspectTarget(v,key);
       const dest=[222+q.x*12,352-q.z*12];
       if(passable(dest))go(dest);
     };
+    function population(){
+      const people=[];
+      function add(name,color,stops,op){
+        const model=actor(color,"");
+        model.scaling.setAll(1.08);
+        const proxy=box(0,1.25,0,1.4,2.6,1.4,"#164f50",false);
+        proxy.parent=model;proxy.visibility=0;proxy.metadata={person:op};
+        const label=document.createElement("button");
+        label.className="personTag";
+        label.dataset.op=op;
+        label.textContent=name;
+        label.hidden=true;
+        host.append(label);
+        model.position.copyFrom(point(stops[0]||w.at));
+        people.push({model,label,stops,index:0,pause:1.4+random()*2});
+      }
+      const local=v.nearby[0];
+      const stops=[[158,370],[177,331],[255,415],[267,298]];
+      const at=stops[v.routine.stop];
+      add(local.resident,"#c47028",[at,[211,367],[242,351]],"resident");
+      if(!c.ending)add("Collector","#802737",[[295,254],[281,267]],"interact:bridge");
+      if(!c.stolen)add("Iona","#447156",c.joined?[]:[[320,421],[288,432]],"interact:ferry");
+      v.council.forEach((member,i)=>{
+        const route=i?[[250,940],[235,870],[260,972]]:[[188,980],[202,918],[175,950]];
+        add(member.name,i?"#804655":"#3a6283",route,"interact:advice"+i);
+      });
+      return dt=>{
+        const viewport=camera.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight());
+        const paused=document.querySelector("dialog[open]");
+        for(const p of people){
+          const m=p.model,following=!p.stops.length;
+          if(!following&&Math.abs(m.position.z-eye.z)>38){
+            m.setEnabled(false);p.label.hidden=true;continue;
+          }
+          m.setEnabled(true);
+          const delta=hero.position.subtract(m.position);
+          const nearby=delta.length()<3;
+          let stride=0;
+          if(following&&delta.length()>9)m.position.copyFrom(hero.position.add(new V(1.3,0,-1.8)));
+          if(!calm&&!paused&&(following||!nearby)&&((p.pause-=dt)<=0||following)){
+            const target=following?hero.position:point(p.stops[p.index]);
+            const dir=target.subtract(m.position);
+            const gap=dir.length()-(following?1.8:0);
+            if(gap>.02){
+              stride=Math.min(dt*(following?10:1.3),gap);
+              m.position.addInPlace(dir.normalize().scale(stride));
+              m.rotation.y=Math.atan2(dir.x,dir.z);
+            }else if(!following){
+              p.index=(p.index+1)%p.stops.length;
+              p.pause=1.8+random()*2;
+            }
+          }else if(nearby)m.rotation.y=Math.atan2(delta.x,delta.z);
+          m.pose(dt,stride);
+          const q=V.Project(m.position.add(new V(0,2.95,0)),B.Matrix.Identity(),scene.getTransformMatrix(),viewport);
+          const x=q.x/viewport.width,y=q.y/viewport.height;
+          p.label.hidden=x<.07||x>.93||y<.16||y>.79||c.dead;
+          if(!p.label.hidden){
+            p.label.style.left=(x*100)+"%";
+            p.label.style.top=(y*100)+"%";
+          }
+        }
+      };
+    }
     const eye=point(w.at);
+    const residents=population();
     function update(dt){
       if(document.querySelector("dialog[open]"))release();
       const old=w.at;
@@ -370,6 +436,7 @@ const World3D=(()=>{
       V.LerpToRef(eye,hero.position,calm?1:1-Math.exp(-dt*9),eye);
       camera.position.copyFrom(eye).addInPlaceFromFloats(0,24,-21);
       camera.setTarget(eye.add(new V(0,.85,0)));
+      residents(dt);
       scene.render();
       if(!canvas.dataset.ready)canvas.dataset.ready="true";
     }

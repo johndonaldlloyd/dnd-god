@@ -68,7 +68,12 @@ function inspectTarget(v,key){
   const c=v.chapter,t=c.trail,card=document.querySelector("#interaction");
   if(!card||tab!=="field"||v.phase!==0)return;
   let title,body,keys=[],extra="",road="";
-  if(key==="work"&&v.bag.quest&&!c.fighting&&!t&&!v.seat){
+  if(/^advice[01]$/.test(key)){
+    const member=v.council[Number(key.at(-1))];
+    title=member.name+" · Bond "+member.bond;
+    body=member.line;
+    road=button("tab:quests","Review our objectives");
+  }else if(key==="work"&&v.bag.quest&&!c.fighting&&!t&&!v.seat){
     const job=v.bag.quest,id=String(job.dest+1);
     title=job.title;
     const finish=v.choices.find(a=>a.key==="resolve");
