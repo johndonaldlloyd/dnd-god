@@ -289,6 +289,49 @@ def options(c):
     return moves
 
 
+
+CALLINGS=("Vanguard","Scout","Warden")
+TALENTS={
+    "heart":(0,None,"Stout heart · +2 maximum HP"),
+    "iron":(0,"heart","Iron skin · −1 incoming trail damage"),
+    "aim":(1,None,"Steady aim · +1 trail attack"),
+    "edge":(1,"aim","Keen edge · +1 on successful bridge strikes"),
+    "herbs":(2,None,"Field medicine · tonics restore 2 more HP"),
+    "ward":(2,"herbs","Stone ward · +2 protection when bracing"),
+}
+
+
+def growth(c,locked=False):
+    # Derive credit from unique milestones, including those in older checkpoints.
+    xp=sum(weight*len(set(c.get(k,[]))) for k,weight in
+           (("searched",100),("keys",100),("crowns",200),("cleared",100)))
+    xp+=50*sum(bool(c.get(k)) for k in ("joined","proof","ledger","gate"))
+    learned=c.get("learned",[])
+    level=1+min(4,xp//100)
+    points=level-1-len(learned)
+    paths={c["role"]}|{TALENTS[k][0] for k in learned}
+    can=points>0 and not (locked or c.get("dead") or c.get("ending") or c.get("fighting") or c.get("trail",{}).get("foe"))
+    tracks=[]
+    for i,name in enumerate(CALLINGS):
+        nodes=[]
+        for key,(role,prior,label) in TALENTS.items():
+            if i!=role:
+                continue
+            allowed=(i in paths or len(paths)<2) and (not prior or prior in learned)
+            nodes.append(dict(key=key,label=label,known=key in learned,
+                              buy=bool(can and allowed and key not in learned)))
+        tracks.append(dict(name=name,active=i in paths,nodes=nodes))
+    return dict(xp=xp,level=level,points=points,tracks=tracks)
+
+
+def train(c,key):
+    if not any(n["key"]==key and n["buy"] for path in growth(c)["tracks"] for n in path["nodes"]):
+        raise ValueError("Unavailable talent")
+    c.setdefault("learned",[]).append(key)
+    if key=="heart":
+        c["hp"]+=2
+    return TALENTS[key][2]
+
 GEAR = {
     "blade": ("Reed knife", "+1 damage on a successful strike"),
     "fang": ("River fang", "+2 damage on a successful hit"),
@@ -316,12 +359,12 @@ def kit(c, locked=False):
 
 
 def max_health(c):
-    return 10 + 4 * (c["role"] == 0) + 3 * bool(c.get("blessed"))
+    return 10 + 2*("heart" in c.get("learned",[])) + 4 * (c["role"] == 0) + 3 * bool(c.get("blessed"))
 
 
 def use_item(c, key):
     if key == "tonic":
-        gain = min(4, max_health(c) - c["hp"])
+        gain = min(6 if "herbs" in c.get("learned",[]) else 4, max_health(c) - c["hp"])
         c.update(hp=c["hp"] + gain, tonics=c.get("tonics", 1) - 1)
         return f"The bitter draught restores {gain} HP."
     if key == "stow":
@@ -357,13 +400,15 @@ def describe(data,view,seat):
         text="A staircase spirals down beneath the bell ropes."
     if data.get("fighting"):
         text="A hook whistles past the rail. Choose your footing."
-    return dict(visible_chapter(data),gear=kit(data,seat or view["phase"]!=0),place=place,title=title,text=data.get("ending") or text,
+    return dict(visible_chapter(data),growth=growth(data,seat or view["phase"]!=0),gear=kit(data,seat or view["phase"]!=0),place=place,title=title,text=data.get("ending") or text,
                 options={"story_"+k:v for k,v in available.items()})
 
 
 def advance(c,action,world="",site=0):
     key=action.removeprefix("story_")
-    if any(item["action"] == key for item in kit(c)):
+    if key in TALENTS:
+        line=train(c,key)
+    elif any(item["action"] == key for item in kit(c)):
         line = use_item(c, key)
     elif key not in options(c):
         raise ValueError("Unavailable story move")
@@ -456,9 +501,13 @@ def weapon_bonus(c):
     return {"blade":1, "fang":2}.get(c.get("worn"),0)
 
 
+def brace_power(c):
+    return 4+2*(c.get("worn")=="shield")+2*("ward" in c.get("learned",[]))
+
+
 def battle_options(c):
-    hit = 4 + weapon_bonus(c)
-    guard = 6 if c.get("worn") == "shield" else 4
+    hit = 4 + weapon_bonus(c) + ("edge" in c.get("learned",[]))
+    guard = brace_power(c)
     moves={"strike":f"Strike · d20 ≥ 7 for {hit} damage","brace":f"Brace · prevent {guard} damage",
            "retreat":"Retreat · lose battle progress"}
     if c["lane"]>0:
@@ -485,13 +534,13 @@ def fight(c,key):
     elif key=="right":
         c["lane"]+=1
     elif key=="brace":
-        block=6 if c.get("worn")=="shield" else 4
+        block=brace_power(c)
     elif key=="strike":
         die=secrets.randbelow(20)+1
         roll=f"d20 {die} vs 7. "
         damage=8 if die==20 else 4 if die>=7 else 0
         if damage:
-            damage+=weapon_bonus(c)
+            damage+=weapon_bonus(c) + ("edge" in c.get("learned",[]))
     elif key=="skill":
         c["charges"]-=1
         damage=(4,6,0)[c["role"]]

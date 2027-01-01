@@ -283,3 +283,17 @@ class Adventure(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.step("story_tonic")
         self.assertFalse(self.step("restore 2").get("dead"))
+
+    def test_multiclass(self):
+        with self.assertRaises(ValueError):
+            self.step("story_heart")
+        for key in ("explore","survey","enter","survey"):
+            c=self.step("story_"+key)
+            if key=="survey":
+                self.step("story_tile"+chr(97+c["trail"]["board"]["target"]))
+        c=self.step("story_salvage")
+        self.assertEqual(c["growth"]["points"],1)
+        self.assertEqual(self.step("story_heart")["hp"],12)
+        with self.assertRaises(ValueError):
+            self.step("story_heart")
+        self.assertEqual(self.step("restore 7")["growth"]["points"],1)

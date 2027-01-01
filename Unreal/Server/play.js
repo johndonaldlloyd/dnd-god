@@ -142,7 +142,7 @@ function render(v,previous=null){
     <div class="actions">${battle?button("tab:field","Return to battle"):orders||"No decisions available."}</div>
     ${local.history.slice(0,-1).map(h=>`<article>${h}</article>`).join("")}</section>
     <section><small>Companions</small>${companion(v.chapter)}${people}</section></div>
-    <div data-panel="pack" class="split"><section>${portrait(v.hero,v.chapter)}<small>Caravan supplies</small>
+    <div data-panel="pack" class="split"><section>${portrait(v.hero,v.chapter)}${training(v.chapter.growth)}<small>Caravan supplies</small>
     <div class="stats"><div>Rations<b>${v.bag.rations}</b></div><div>Seals<b>${v.bag.seals||0}</b></div>
     <div>Ledger<b>${v.receipt?"Held":"Missing"}</b></div></div>
     <article><small>Road passport</small><p>${pass.credits}/12 lessons · Survival +${pass.survival} ${pass.banner?"⚑ Pathfinder":""}</p></article></section>
@@ -398,4 +398,12 @@ function equipment(c){
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="${glyph[i.key]||glyph.blade}"/></svg>
     <div><b>${i.name}${i.worn?" · Equipped":i.key==="tonic"?" × "+i.count:""}</b><p>${i.effect}</p></div>
     ${i.action?button("move:story_"+i.action,i.worn?"Stow":i.key==="tonic"?"Drink":"Equip"):""}</article>`).join("")}`;
+}
+
+function training(g){
+  return `<article><small>Expedition level ${g.level} · ${g.xp} XP</small>
+    <h2>${g.points} talent points</h2>
+    <p>Find supplies, help Iona and defeat keepers. Earn a point every 100 XP up to level 5. Training outside your class commits your second class.</p>
+    ${g.tracks.map(path=>`<h3>${path.name}${path.active?" ◆":""}</h3>
+    <div class="actions">${path.nodes.map(n=>n.buy?button("move:story_"+n.key,n.label):`<p>${n.known?"✓":"◇"} ${n.label}</p>`).join("")}</div>`).join("")}</article>`;
 }
