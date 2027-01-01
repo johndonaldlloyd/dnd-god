@@ -58,13 +58,23 @@ function preview(){
 function chapterPanel(v){
   const c=v.chapter;
   const world=c.campaign;
+  if(c.fighting){
+    const moves=Object.entries(c.options).filter(([k])=>!["story_left","story_right"].includes(k));
+    const buttons=moves.sort(([a],[b])=>Number(a==="story_retreat")-Number(b==="story_retreat")).map(([k,label])=>
+      button("move:"+k,escapeText(label),k==="story_retreat"?"withdraw":"")).join("");
+    return `<section class="episode"><div class="prose combatBar">
+      <small>${v.seat?"Guest support":"Your move · "+c.charges+" skill uses"}</small>
+      <p>${v.seat?(buttons?"Distract the collector before your ally acts.":"Waiting for the party leader."):"Move one lane or act below. The collector then attacks. Zero HP can kill you."}</p>
+      <div class="actions">${buttons}</div>
+      <div role="status">${escapeText(c.log.at(-1)||"")}</div></div></section>`;
+  }
   const choices=Object.entries(c.options).filter(([k])=>k!=="story_explore"&&!(c.place==="chapel"&&anchors[k.slice(6)])&&!(k.slice(6) in sites)&&!["story_left","story_right"].includes(k)).map(([k,label])=>button("move:"+k,escapeText(label))).join("");
   return `<section class="episode"><div class="panorama ${c.place}" role="img" aria-label="${escapeText(c.title)}"><div></div></div><div class="prose"><small>${escapeText(world.title)} · ${c.ending?"Epilogue":world.tone}</small>
   ${c.fighting?"":button("tab:field","Back to map","backMap")}<h2>${escapeText(c.title)}</h2>${!c.log.length?`<p>${escapeText(world.premise)}</p>`:""}<p>${escapeText(c.text)}</p>
   ${c.ending&&!c.dead?`<p>Vow ${c.fulfilled?"kept":"unfulfilled"} · ${escapeText(c.vow)}</p>`:""}
   ${world.law==="Rising water"&&!c.flooded&&!c.ending?`<small>Flood in ${6-(c.tide||0)} journeys · lose up to 3 HP</small>`:""}
   ${c.log.length&&c.log.at(-1)!==c.title&&c.log.at(-1)!==c.ending?`<blockquote>${escapeText(c.log.at(-1))}</blockquote>`:""}
-  ${battlefield(c)}${companion(c)}<div class="actions">${choices}${button("tab:talk","Ask the DM")}</div>
+  ${companion(c)}<div class="actions">${choices}${button("tab:talk","Ask the DM")}</div>
   ${c.ledger?"<p>◇ Payoff ledger</p>":""}
   ${c.proof?"<p>◇ Signed manifest</p>":""}
   <details><summary>Travel journal</summary><p>${escapeText(world.mystery)}</p><p>${world.law} · ${escapeText(c.vow)}</p>${c.log.map(s=>`<p>${escapeText(s)}</p>`).join("")}</details>
@@ -74,11 +84,6 @@ function companion(c){
   if(!c.bond)return "";
   return `<article><small>Iona · Bond ${c.bond} · ${c.joined?"Ferryman in party":c.bond<0?"Estranged":"Listening"}</small>
   <p>${c.dead?"The bridge falls quiet.":c.ending?c.bond>0?"She keeps a place for you by the stove.":"The ferry house is closed.":c.bond<0?"She remembers the threat.":c.rescued?"The safety line has snapped.":c.confided?"Safety line secured.":c.joined?"“Find the ledger before we go after him.”":"“Will you help me find my brother?”"}</p></article>`;
-}
-function battlefield(c){
-  if(!c.fighting)return "";
-  return `<article><small>${c.charges} skill uses · ${c.aid?"Guest distraction +2":"Lethal combat"}</small>
-  <p>Step to an adjacent lane or use a skill. The collector attacks after your action. Zero HP can kill you.</p></article>`;
 }
 const tones=["Heroic","Uneasy","Dread"], laws=["Sanctuary","Blood toll","Rising water"];
 function sessionZero(){

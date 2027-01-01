@@ -181,3 +181,22 @@ footer{z-index:10}
 @media(max-width:740px) and (orientation:portrait){
  .lens.tracking{display:grid;place-items:center;height:clamp(125vw,calc(100svh - 135px),179vw);max-height:88svh}
 }
+
+.playing .dock{grid-template-columns:repeat(3,1fr)}
+.gameMenu,.questBook{max-width:720px;margin:auto}
+.gameMenu{display:grid;gap:10px}
+.gameMenu button{text-align:left;padding:16px;background:#112427}
+.gameMenu b,.gameMenu span{display:block}
+.gameMenu span{margin-top:5px;color:#c5d2cd;font:14px/1.4 system-ui}
+.questBook{scroll-margin-top:46px}
+.questBook h2{font-size:23px;margin:8px 0}
+.questBook .actions{display:grid;gap:6px}
+.fieldGoal{position:absolute;top:46px;left:0;right:0;text-align:center;pointer-events:none}
+.fieldGoal button{pointer-events:auto;color:#ffe7ac;background:#09191bee;min-height:36px;padding:6px 12px;font:600 13px system-ui;border:1px solid #cbaf705e;border-radius:20px}
+.fighting .combatBar>small,.fighting .combatBar>p{display:block;margin:5px 0}
+.fighting .combatBar>p,.combatBar [role=status]{font:14px/1.4 system-ui}
+.combatBar [role=status]{order:2;color:#f3d5a2;margin-top:8px}
+.combatBar .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.combatBar .withdraw{color:#efb8a4}
+.fighting .targets span{font-size:12px}
+.roadJob{scroll-margin-top:48px}.battleHint{font:14px/1.4 system-ui;margin:8px 0;color:#ffe5b6}

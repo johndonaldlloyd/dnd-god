@@ -16,6 +16,8 @@ with sync_playwright() as p:
         page.locator("#hero").wait_for()
 
     def tap(op, page=lead):
+        if op in ("tab:party","tab:talk","tab:pack","tab:realm"):
+            page.locator('.dock [data-op="tab:menu"]').tap()
         page.locator(f'button[data-op="{op}"]:visible').first.tap()
 
     def turn(n):
