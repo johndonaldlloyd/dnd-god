@@ -188,8 +188,12 @@ function mountField(v,previous){
   // Followers choose their own paved route when the leader rounds a corner.
   function follow(kind,side,dt){
     const f=w.party[kind] ||= {at:w.at};
-    const goal=[w.at[0]+side*31,w.at[1]+24];
-    const target=onRoad(goal)&&clearRoad(w.at,goal)?goal:w.at;
+    // At the edge of the quay tuck into a column instead of stacking on the hero.
+    const slots=[[31*side,24],[0,38*side],[31*side,-21],[-25*side,32*side],
+                 [0,-32*side],[-33*side,0],[19*side,13],[-19*side,-13]];
+    const target=slots.map(([dx,dy])=>[w.at[0]+dx,w.at[1]+dy])
+      .find(p=>onRoad(p)&&clearRoad(w.at,p)&&
+        (side<0||!c.joined||length2d(p,w.party.iona.at)>23))||w.at;
     const point=length2d(f.at,target)<.25?target:route(f.at,target)[0]||f.at;
     const d=length2d(point,f.at);
     const amount=reduced?1:Math.min(1-Math.exp(-dt/(side<0?155:220)),dt*.32/Math.max(.01,d));
