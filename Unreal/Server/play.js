@@ -137,7 +137,7 @@ function render(v,previous=null){
     <section class="dm"><label>Dungeon Master<select id="model">${v.models.map(m=>`<option ${m===selectedModel?"selected":""}>${m}</option>`).join("")}</select></label>
     <p>Offline stays local. Choosing a provider sends scene details when you ask.</p>
     ${button("tell","Narrate scene")}<p role="status" id="story"></p></section><section><small>${local.trade} · Trust ${local.trust}</small>
-    <h2>${local.resident}</h2><p>“${v.greeting}”</p>
+    ${face(local)}<p>“${v.greeting}”</p>
     ${job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
     <div class="actions">${battle?button("tab:field","Return to battle"):orders||"No decisions available."}</div>
     ${local.history.slice(0,-1).map(h=>`<article>${h}</article>`).join("")}</section>

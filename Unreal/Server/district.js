@@ -331,10 +331,10 @@ function encounter(v){
   const moves=v.choices.filter(c=>["share","take","accept","resolve","abandon"].includes(c.key));
   return `<dialog id="resident"><div class="row"><small>${resident.trade} · Trust ${resident.trust}</small>
   ${button("dismiss","Close")}</div>
-  <div class="localPortrait"></div>
-  <h2>${escapeText(resident.resident)} of ${escapeText(resident.name)}</h2>
+  ${face(resident)}
   <small>${v.routine.shift} · ${escapeText(v.routine.task)}</small>
-  <p>“${escapeText(v.greeting)}”</p>
+  <p class="answer" aria-live="polite">“${escapeText(v.greeting)}”</p>
+  <div class="actions">${button("topic:memory","Your story")}${button("topic:work","Your work")}${button("topic:road","The road")}</div>
   ${v.bag.quest||v.offer?`<p class="objective">${escapeText((v.bag.quest||v.offer).title)}</p>`:""}
   <div class="actions">${moves.map(c=>button("move:"+c.key,escapeText(c.label))).join("")}
   ${button("tab:talk","Speak freely")}</div></dialog>`;
@@ -343,7 +343,11 @@ function encounterControls(v){
   const dialog=document.querySelector("#resident");
   if(!dialog)return;
   dialog.addEventListener("click",event=>{
-    if(event.target.closest("button"))dialog.close();
+    const op=event.target.closest("button")?.dataset.op;
+    if(op?.startsWith("topic:")){
+      dialog.querySelector(".answer").textContent="“"+answer(v,op.split(":")[1])+"”";
+      dialog.querySelectorAll('[data-op^="topic:"]').forEach(b=>b.setAttribute("aria-pressed",b.dataset.op===op));
+    }else if(op)dialog.close();
   });
   dialog.addEventListener("close",()=>document.querySelector(".residentMark")?.focus({preventScroll:true}));
 }
@@ -358,4 +362,30 @@ function stepHero(event){
     if(matchMedia("(prefers-reduced-motion: reduce)").matches)walk.at=next;
     else walk.path=[next];
   }
+}
+const memories=[
+  "My son signed on for one trip. I still set his bowl on the millstone at dawn.",
+  "I know each oar by the blister it gives me. That boat came back with twelve dry ones.",
+  "I left willow bark for the prisoners. Somebody sent the little jar back full of river sand.",
+  "A lamb will cross if you walk first. People need to see someone cross, too.",
+  "They paid me to scrape twelve names off a page. I copied them onto my sleeve.",
+  "The red thread on every third sail is mine. Follow it if the fog comes down.",
+  "I made those chains for an anchor. Someone cut them into twelve lengths.",
+  "The prints go down to the bank in pairs. One set comes back.",
+  "I used to wave the boats through. Then they gave me a book and a price per head."
+];
+function face(local){
+  return `<div class="closeup" style="--x:${local.id%3*50}%;--y:${Math.floor(local.id/3)*50}%">
+    <div></div><h2>${escapeText(local.resident)}<small>${escapeText(local.trade)} · ${escapeText(local.name)}</small></h2></div>`;
+}
+function answer(v,topic){
+  const local=v.nearby[0],job=v.bag.quest||v.offer;
+  if(topic==="memory")return memories[local.id];
+  if(topic==="work")return v.routine.task+". "+(local.danger>=6?"We need a clear way out before sundown.":
+    local.trust<0?"Keep your hands where I can see them.":local.food<5?"We are down to the sweepings.":
+    local.decision==="share"?"Your loaf bought us another shift.":"Stay a moment. The river can wait.");
+  if(topic==="road")return job?"Read the notice with me. "+job.title+".":
+    local.trust<0?"You think I’d send another crew out with you?":v.chapter.ending?"There’s room to breathe on the river again.":
+    v.chapter.proof?"Take the names to the bridge. Make him hear every one.":"Try the chapel. The stone below the bell sits crooked.";
+  return v.greeting;
 }
