@@ -42,6 +42,12 @@ with sync_playwright() as p:
     page.keyboard.press("ArrowDown")
     page.locator('[data-striding="yes"]').wait_for()
     turn(0)
+    page.locator(".wayfinder").tap()
+    page.locator('[data-zone="camp"]').wait_for(timeout=70000)
+    turn(0)
+    tap("focus")
+    page.locator('[data-zone="quay"]').wait_for(timeout=70000)
+    turn(0)
     if os.getenv("CAPTURE"):
         page.screenshot(path=os.environ["CAPTURE"])
     tap("dimension")
