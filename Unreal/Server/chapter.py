@@ -309,6 +309,9 @@ def use_item(c, key):
 def describe(data,view,seat):
     place=data.get("place","quay")
     available={} if seat or view["phase"]!=0 else options(data)
+    if seat and view["phase"]==0 and data.get("trail"):
+        import vault
+        available=vault.orders(data)
     if seat and data.get("fighting") and not data.get("aid"):
         available={"assist":"Distract the collector · +2 damage this round"}
     if seat and view["phase"]==0 and data.get("below") and not (data.get("gate") or data.get("braced") or data.get("ending")):

@@ -39,6 +39,7 @@ function homestead(v){
         <svg x="${a-size/2}" y="${d-size+12}" width="${size}" height="${size}" viewBox="${prop%3*400} ${Math.floor(prop/3)*400} 400 400" overflow="hidden"><image href="/homestead.webp" width="1200" height="1200"/></svg>`);
     }
     if(n===t.at){
+      if(c.joined)props.push(actorToken(a+(c.formation==="flank"?42:-30),d-9,0,"#428f93"));
       props.push(`<g class="traveller"><ellipse cx="${a}" cy="${d}" rx="27" ry="13" fill="#0e2323b0" stroke="#7efcdd" stroke-width="3"/>
        <svg x="${a-37}" y="${d-88}" width="74" height="90" viewBox="${c.kin*100} 0 100 150" overflow="hidden"><image href="/heroes.png" width="300" height="150" preserveAspectRatio="none"/></svg></g>`);
     }
@@ -53,8 +54,9 @@ function homestead(v){
     <defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="#263c40"/><stop offset="1" stop-color="#0d1c22"/></linearGradient><pattern id="grain" width="21" height="15" patternUnits="userSpaceOnUse"><path d="M3 5l6 2M14 11l4 -1" stroke="#f7d590" stroke-width="2"/><circle cx="11" cy="4" r="1.7" fill="#211a18"/></pattern></defs>
     ${tiles.join("")}${props.join("")}
     <path visibility="${b.target==null?"hidden":"visible"}" d="M${x(b.target)-11} ${y(b.target)-7}l11 12 11 -12" fill="none" stroke="#ffe59b" stroke-width="6"/></svg>
-    ${buttons.join("")}</div><div class="actions">${v.seat?"Following the party leader":tactics}</div></section>
-    <section class="episode"><div class="prose"><small>Field notes · ${t.seen?.length??25}/25 mapped</small><h2>${goal}</h2>
+    ${buttons.join("")}</div><div class="actions">${tactics||"Following the party leader"}</div></section>
+    <section class="episode"><div class="prose"><small>Field notes · ${t.seen?.length??25}/25 mapped</small><h2>${t.foe?"Round "+t.foe.round:goal}</h2>
+    ${c.joined?`<p>Iona · ${c.formation==="screen"?"Shield line":c.formation==="flank"?"Flanking":"Following"}${t.foe?" · One order per round":""}</p>`:""}
     ${t.foe?`<div class="actions">${moves}</div>`:`<p>${b.target==null?"Walk into the light to uncover nearby tiles or survey the entire floor.":t.inside&&t.empty?"The shelves have been picked clean.":"Walk to the gold marker to "+(t.inside?"check the supplies.":"enter the building.")}</p>`}
     <blockquote>${escapeText(c.log.at(-1))}</blockquote><p>Rosehip tonics × ${c.tonics??1}</p>
     ${!t.foe&&!v.seat&&b.target!=null&&t.at!==b.target?button("move:"+tileKey(b.target),"Walk to "+goal.toLowerCase()):""}</div></section>`;
@@ -77,6 +79,7 @@ function positionTrail(v,previous){
   for(const path of queue){
     const n=path.at(-1);
     if(n===t.at){
+      if(c.joined)props.push(actorToken(a+(c.formation==="flank"?42:-30),d-9,0,"#428f93"));
       const frames=path.map(m=>{
         const dx=m%5-n%5,dy=Math.floor(m/5)-Math.floor(n/5);
         return {transform:`translate(${57*(dx-dy)}px,${30*(dx+dy)}px)`};

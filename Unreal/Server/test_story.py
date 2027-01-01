@@ -202,3 +202,16 @@ class Adventure(unittest.TestCase):
         self.assertEqual(vault.exchange(c,17)[0],5)
         self.assertEqual(vault.exchange(c,17)[1],1 if 17 in c["trail"]["cover"] else 3)
         self.assertNotIn("foe",self.step("story_escape")["trail"])
+
+    def test_guest_formation(self):
+        for key in ("ferry","listen","promise","explore","survey","challenge"):
+            self.step("story_"+key)
+        with self.db.transaction() as sql:
+            sql("UPDATE worlds SET guest=? WHERE id=?",self.guest,self.world)
+        self.db.change(self.guest,self.world,6,"help","story_flank")
+        for key in ("story_screen","story_shoot"):
+            with self.assertRaises(PermissionError):
+                self.db.change(self.guest,self.world,7,"again",key)
+        c=self.step("story_shoot")
+        self.assertEqual(c["trail"]["foe"]["hp"],6)
+        self.assertIn("story_screen",c["options"])

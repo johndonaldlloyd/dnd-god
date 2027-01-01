@@ -20,6 +20,9 @@ def exchange(c,at):
     hit = 3 + 2*(at in high) + (c.get("worn")=="blade")
     loss = foe["power"] + (foe["round"]%3==0)*2
     loss -= 2*(at in cover) + (c.get("worn")=="shield")
+    if c.get("joined"):
+        hit += 2*(c.get("formation")=="flank")
+        loss -= 2*(c.get("formation")=="screen")
     return hit,max(0,loss)
 
 
@@ -42,6 +45,7 @@ def choices(c,actions):
         if near(t["at"],n) and str(n) not in t["board"]["blocked"] and n!=foe["at"]:
             cost=exchange(c,n)[1]
             moves["tile"+chr(97+n)]=f"Step to {chr(65+n%5)}{1+n//5} · take {cost}"
+    moves.update(orders(c))
     return moves
 
 
@@ -49,6 +53,10 @@ def resolve(c,key):
     t=c["trail"]
     if key=="challenge":
         return start(t)
+    if key in orders(c):
+        c["formation"]=key
+        t["foe"]["ordered"]=True
+        return "Iona closes ranks." if key=="screen" else "Iona slips around the flank."
     if key=="escape":
         del t["foe"]
         return "You break contact. Your wounds remain."
@@ -63,6 +71,7 @@ def resolve(c,key):
         del t["foe"]
         c.setdefault("cleared",[]).append(t["site"])
         return "The toll hunter falls. The yard is safe."
+    foe.pop("ordered",None)
     foe["round"]+=1
     c["hp"]=max(0,c["hp"]-loss)
     if not c["hp"]:
@@ -70,3 +79,14 @@ def resolve(c,key):
         c.update(dead=True,ending="A bolt slips past your guard. The lantern goes dark.")
         return c["ending"]
     return f"You deal {hit} and take {loss}. The hunter reloads."
+
+
+ORDERS={"screen":"Iona · shield line (−2 taken)", "flank":"Iona · flank (+2 dealt)"}
+
+
+def orders(c):
+    t=c.get("trail",{})
+    foe=t.get("foe",{})
+    if not c.get("joined") or not foe or foe.get("ordered"):
+        return {}
+    return {k:v for k,v in ORDERS.items() if k!=c.get("formation")}
