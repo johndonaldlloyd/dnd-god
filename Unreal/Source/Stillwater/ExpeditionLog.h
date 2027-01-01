@@ -31,6 +31,7 @@ namespace Expedition
             while (Valley.CompletedDay()<Day) Valley.Pump(Day,128);
         }
     public:
+        static constexpr int MaxSaveBytes=32768;
         int Realm() const { return Region; }
         int Risk() const { return Difficulty; }
         bool Start(const Hero& Choice,std::uint32_t Random,int WorldId=0,int RiskLevel=1,bool NewRoad=false)
@@ -157,7 +158,7 @@ namespace Expedition
         }
         bool Load(const std::string& Data)
         {
-            if (Data.size()>32768) return false;
+            if (Data.size()>MaxSaveBytes) return false;
             const auto End=Data.rfind('\n');
             if (End==std::string::npos || Data.substr(End+1)!=std::to_string(Stamp(Data.substr(0,End+1)))) return false;
             std::istringstream In(Data);

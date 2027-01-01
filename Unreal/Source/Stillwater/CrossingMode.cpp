@@ -30,8 +30,9 @@ void ACrossingMode::PostLogin(APlayerController* NewPlayer)
         return;
     }
     PC->EnterGame();
-    PC->Ticket=Match.Connect(0);
-    if (!PC->Ticket) PC->Ticket=Match.Connect(1);
+    PC->Ticket=Match.Connect(0,true);
+    if (!PC->Ticket) PC->Ticket=Match.Connect(1,true);
+    if (PC->Ticket) ResumeParty();
     Publish();
 }
 
@@ -46,16 +47,38 @@ void ACrossingMode::Logout(AController* Exiting)
     if (auto* PC=Cast<ACrossingController>(Exiting))
     {
         Players.RemoveAll([PC](const TWeakObjectPtr<ACrossingController>& P){return !P.IsValid() || P.Get()==PC;});
-        Match.Disconnect(PC->Ticket);
-        if (bReady) Publish();
-        else Offer(TEXT(""));
+        const bool Released=Match.Disconnect(PC->Ticket,true);
+        PC->Ticket=0;
+        if (GetWorld() && !GetWorld()->bIsTearingDown)
+        {
+            if (bReady && Released) ResumeParty();
+            if (bReady) Publish();
+            else Offer(TEXT(""));
+        }
     }
     Super::Logout(Exiting);
+}
+
+void ACrossingMode::ResumeParty()
+{
+    bSeatSavePending=!Match.ResumeSeatsChecked([this](const Expedition::Run& Candidate)
+    {
+        return StoreRun(Candidate,false);
+    });
 }
 
 void ACrossingMode::OrderFrom(ACrossingController* Sender,int32 Version,int32 Action)
 {
     if (!bReady || !Sender || !Sender->Ticket || Version!=Match.State().Revision()) return;
+    if (bSeatSavePending)
+    {
+        if (Action==11 && Match.IsLead(Sender->Ticket))
+        {
+            ResumeParty();
+            Publish();
+        }
+        return;
+    }
     if (Action==47 && Match.IsLead(Sender->Ticket))
     {
         CycleNarrator();
@@ -75,7 +98,7 @@ void ACrossingMode::OrderFrom(ACrossingController* Sender,int32 Version,int32 Ac
         if (!Accepted) { Sender->ClientMessage(TEXT("That action is unavailable.")); return; }
         if (!StoreRun(Next.State(),false))
         {
-            Sender->ClientMessage(TEXT("Save conflict or disk error. Action cancelled."));
+            Sender->ClientMessage(TEXT("Save unconfirmed. Check the campaign file before retrying."));
             return;
         }
         const int Helper=Action==43 ? Match.Helping() : 0;
@@ -159,10 +182,13 @@ void ACrossingMode::Publish()
                 }
                 Walker->Dress(Look.Code());
             }
-            PC->ReceiveBoard(Run.Revision(),Layout,FString::Printf(
+            const FString BoardInfo=bSeatSavePending ?
+                FString(TEXT("Turn paused. Check the save and disk space. Lead retries with F5.")) :
+                FString::Printf(
                 TEXT("%s  %s  %s   HP A %d  B %d  X %d   d20 %d   %s"),
                 Match.Controls(PC->Ticket) ? TEXT("YOU") : TEXT("Watch"), ClassNames[int(Run.Player().Role)],
-                *Status,C.Units[0].Hp,C.Units[1].Hp,C.Units[2].Hp,C.LastRoll,C.Lit ? TEXT("Lit") : TEXT("Dark")),
+                *Status,C.Units[0].Hp,C.Units[1].Hp,C.Units[2].Hp,C.LastRoll,C.Lit ? TEXT("Lit") : TEXT("Dark"));
+            PC->ReceiveBoard(Run.Revision(),Layout,BoardInfo,
                 Messages,Places,Links,View.Position,Match.IsLead(PC->Ticket),
                 Match.IsGuest(PC->Ticket) ? 3+2*Run.Risk() : 0,Match.CanHelp(),Match.Helping()!=0);
         }
