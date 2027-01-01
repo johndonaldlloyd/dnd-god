@@ -238,3 +238,4 @@ footer{z-index:10}
 .inWorld .lens~.fieldGoal{top:52px;right:0}
 .inWorld .maptools [data-op=focus]{display:block}
 .wayfinder{position:absolute;bottom:83px;border-radius:18px;background:#101c20d9;color:#ffdf97;min-height:38px;padding:6px 13px;font:600 13px system-ui;justify-self:center}
+.inWorld .personTag{position:absolute;transform:translate(-50%,-100%);border-radius:18px;background:#081723de;color:#ffde95;font:600 12px system-ui;min-height:32px;padding:4px 10px;border:1px solid #e6c27caa}
