@@ -9,7 +9,7 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror",lambda error: errors.append(str(error)))
     page.set_default_timeout(30000)
-    page.emulate_media(reduced_motion="reduce")
+    page.emulate_media(reduced_motion="no-preference")
     page.on("console",lambda m: print(m.type,m.text[:250],flush=True))
     page.goto("http://127.0.0.1:8787")
 
@@ -30,7 +30,17 @@ with sync_playwright() as p:
     tap("dimension")
     surface=page.locator(".worldCanvas[data-ready=true]")
     surface.wait_for()
+    page.evaluate("""() => {
+        const scene=BABYLON.Engine.LastCreatedScene;
+        const rig=scene.skeletons[0];
+        if(rig.bones.length<12)throw Error("Missing skeleton");
+        scene.onAfterRenderObservable.add(()=>{
+            if(Math.abs(rig.bones.find(b=>b.name==="thigh1").getRotation().x)>.01)
+                document.querySelector(".worldCanvas").dataset.striding="yes";
+        });
+    }""")
     page.keyboard.press("ArrowDown")
+    page.locator('[data-striding="yes"]').wait_for()
     turn(0)
     if os.getenv("CAPTURE"):
         page.screenshot(path=os.environ["CAPTURE"])

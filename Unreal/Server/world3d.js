@@ -155,18 +155,78 @@ const World3D=(()=>{
         box(x,2,z,.38,.53,.38,"#ffcc62");cone(x,2.4,z,.39,.33,"#403643",0,4);
       }
     }
-    function actor(color){
-      const root=new B.TransformNode("figure",scene);
-      const part=(m)=>{m.parent=root;return m;};
-      part(cone(0,.12,0,.59,.04,"#39343c",.59,14,false));
-      part(cone(0,1,0,.46,1.5,color,.31,8,false));
-      part(cone(0,1.94,0,.27,.51,"#c78a61",.28,8,false));
-      part(cone(0,2.19,0,.35,.34,"#442d30",.18,8,false));
+    // Rigid armour pieces attached to an articulated Babylon skeleton.
+    function actor(color,gear="blade"){
+      const root=new B.Mesh("figure",scene);
+      root.scaling.setAll(1.28);
+      const rig=new B.Skeleton("biped","rig"+root.uniqueId,scene);
+      const bone=(name,parent,x,y,z)=>new B.Bone(name,rig,parent,B.Matrix.Translation(x,y,z));
+      const hips=bone("hips",null,0,1,0),spine=bone("spine",hips,0,.05,0);
+      const head=bone("head",spine,0,.83,0);
+      const skin="#c88b68",leather="#492e30",metal="#8197a5",gold="#dfac52";
+      function bind(m,joint){m.attachToBone(joint,root);return m;}
+      const block=(joint,x,y,z,w,h,d,tint)=>bind(box(x,y,z,w,h,d,tint,false),joint);
+      const band=(joint,y,base,h,top,tint)=>bind(cone(0,y,0,base,h,tint,top,8,false),joint);
+      const shade=cone(0,.125,0,.56,.015,"#493940",.56,16,false);
+      shade.parent=root;shade.scaling.z=.74;
+      band(hips,.04,.36,.34,.29,color);
+      band(spine,.41,.27,.6,.39,color);
+      band(spine,.18,.31,.1,.31,leather);
+      band(spine,.69,.4,.12,.33,gold);
+      block(spine,0,.16,.31,.13,.12,.06,gold);
+      block(spine,0,.45,.31,.085,.39,.07,gold);
+      const cape=bone("cloak",spine,0,.64,-.26);
+      block(cape,0,-.54,0,.63,1.12,.085,color);
+      band(head,.19,.228,.43,.26,skin);
+      band(head,.39,.31,.29,.18,leather);
+      block(head,0,.32,.22,.42,.07,.11,gold);
+      const limbs=[];
+      for(const side of [-1,1]){
+        const arm=bone("upper arm"+side,spine,side*.41,.63,0);
+        const hand=bone("forearm"+side,arm,0,-.38,0);
+        const thigh=bone("thigh"+side,hips,side*.155,0,0);
+        const calf=bone("shin"+side,thigh,0,-.41,0);
+        block(head,side*.104,.217,.239,.06,.055,.03,leather);
+        band(arm,0,.19,.22,.145,metal);
+        band(arm,-.22,.104,.29,.13,color);
+        band(hand,-.15,.1,.28,.124,leather);
+        band(hand,-.33,.095,.13,.086,skin);
+        band(thigh,-.23,.115,.44,.15,"#373549");
+        band(calf,-.16,.106,.34,.14,leather);
+        block(calf,0,-.35,.056,.22,.18,.36,leather);
+        if(side===1){
+          block(hand,0,-.31,.49,.074,.085,.88,gear==="fang"?"#9af6eb":"#e7e4d9");
+          block(hand,0,-.31,.17,.32,.08,.08,gold);
+        }else if(gear==="shield"){
+          block(hand,-.14,-.21,0,.13,.84,.63,metal);
+          block(hand,-.23,-.2,0,.09,.66,.1,gold);
+        }
+        limbs.push({side,arm,hand,thigh,calf});
+      }
+      let phase=0,clock=0,weight=0;
+      root.pose=(dt,travel,attack=0)=>{
+        clock+=dt;phase+=travel*3.1;
+        weight=calm?0:weight+((travel>.001?1:0)-weight)*Math.min(1,dt*15);
+        const swing=Math.sin(phase)*weight,idle=calm?0:Math.sin(clock*2.5);
+        spine.setRotation(new V(.09*weight+.25*attack,swing*.12-attack*.68,idle*.018));
+        head.setRotation(new V(0,-swing*.09,0));
+        cape.setRotation(new V(.21+weight*.38+idle*.035,0,0));
+        hips.setPosition(new V(0,1+Math.abs(swing)*.064+idle*.012,0));
+        for(const l of limbs){
+          const k=swing*l.side;
+          l.thigh.setRotation(new V(k*.54,0,0));
+          l.calf.setRotation(new V(.09+Math.max(0,-l.side*Math.cos(phase))*weight*.67,0,0));
+          l.arm.setRotation(new V(-k*.48-(l.side===1?attack*1.28:0),0,l.side*.14));
+          l.hand.setRotation(new V(-.37-weight*.25,0,0));
+        }
+        rig.prepare();
+      };
+      root.pose(0,0);
       return root;
     }
     district();
     for(const group of batches.values())if(group.length>1)B.Mesh.MergeMeshes(group,true,true);
-    const hero=actor(["#126479","#832c42","#62408f"][c.kin]||"#126479");
+    const hero=actor(["#126479","#832c42","#62408f"][c.kin]||"#126479",c.worn);
     const ring=paint(M.CreateTorus("leader",{diameter:1.58,thickness:.065,tessellation:40},scene),"#ffcc62",false);
     ring.parent=hero;ring.position.y=.15;
     if(!position||position.id!==v.id||position.camp!==v.camp)position={id:v.id,camp:v.camp,at:sites[c.place],place:c.place};
@@ -211,6 +271,7 @@ const World3D=(()=>{
       }
       hero.position.copyFrom(point(w.at));
       if(length2d(w.at,old)>.01)hero.rotation.y=Math.atan2(w.at[0]-old[0],old[1]-w.at[1]);
+      hero.pose(dt,length2d(old,w.at)/12);
       V.LerpToRef(eye,hero.position,calm?1:1-Math.exp(-dt*9),eye);
       camera.position.copyFrom(eye).addInPlaceFromFloats(0,24,-21);
       camera.setTarget(eye.add(new V(0,.85,0)));
