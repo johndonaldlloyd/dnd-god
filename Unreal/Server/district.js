@@ -32,13 +32,14 @@ function fieldMap(v){
   const flood=c.campaign.law==="Rising water"&&!c.ending&&!c.flooded;
   const markers=Object.keys(sites).filter(k=>c.options["story_"+k]).map(k=>
     `<button class="pin pin-${k}" data-op="move:story_${k}" aria-label="Visit ${siteNames[k]}"><span>${siteNames[k]}</span></button>`).join("");
-  return `<div class="stage"><div class="plate ${c.campaign.tone.toLowerCase()}">
+  return `<div class="stage"><div class="lens"><div class="plate ${c.campaign.tone.toLowerCase()}">
     <canvas width="1060" height="1324" aria-label="The ferry district. Tap cobbles to walk or use the named destinations."></canvas>
+    ${!c.dead?'<button class="residentMark" data-op="resident" aria-label="Speak with the local resident"><span>…</span></button>':""}
+    </div><div class="destinations">
     ${markers}
     ${c.options.story_explore?button("move:story_explore","Outskirts ↗","trailhead"):""}
-    ${!c.dead?'<button class="residentMark" data-op="resident" aria-label="Speak with the local resident"><span>…</span></button>':""}
-    </div><div class="maptools">${button("roads","Roads")}${button("focus","Centre")}${button("inspect",c.ending?"Epilogue":({ferry:"Talk to Iona",chapel:"Investigate",bridge:"Face collector",quay:"Journal"})[c.place],"primary")}</div>
-    <div class="travelTip">${v.seat?"Following the party leader":c.dead?"Fallen":c.ending?"Take the road onward":flood?"Flood in "+(6-(c.tide||0))+" trips · up to −3 HP":"Tap the path to walk · Names to travel"}</div>${encounter(v)}</div>`;
+    </div></div><div class="maptools">${button("camera","Wide")}${button("roads","Roads")}${button("focus","Centre")}${button("inspect",c.ending?"Epilogue":({ferry:"Talk to Iona",chapel:"Investigate",bridge:"Face collector",quay:"Journal"})[c.place],"primary")}</div>
+    <div class="travelTip">${v.seat?"Following the party leader":c.dead?"Fallen":c.ending?"Take the road onward":flood?"Flood in "+(6-(c.tide||0))+" trips · up to −3 HP":"Drag to steer · Tap to walk"}</div>${encounter(v)}</div>`;
 }
 const art={};
 for(const [name,file] of Object.entries({stride:"stride.webp",heroes:"heroes.png",cast:"cast.webp"})){
@@ -55,7 +56,16 @@ function figure(g,kind,x,y,height,glow,flip=false,step=null){
     ({iona:[0,.23],guard:[.235,.484],ally:[.485,.755],local:[.757,1]})[kind];
   const sw=img.naturalWidth*(right-left), w=height*sw/img.naturalHeight;
   g.save();g.translate(x,y);
-  ellipse(g,0,0,w*.62,height*.095,"#0d1015aa");
+  // Soft cast shadow to the left of the sunlit actor.
+  g.save();
+  g.transform(1,0,.78,.43,0,0);
+  const shade=g.createRadialGradient(0,-height*.38,0,0,-height*.38,height*.48);
+  shade.addColorStop(0,"#1c1325a8");
+  shade.addColorStop(1,"#1c132500");
+  g.fillStyle=shade;
+  g.fillRect(-height*.5,-height,height,height);
+  g.restore();
+  ellipse(g,0,0,w*.56,height*.085,"#0d101595");
   if(glow){
     ellipse(g,0,0,w*.65,height*.112,glow);
     g.strokeStyle="#ffe6a1";g.lineWidth=1.6;g.stroke();
@@ -85,7 +95,7 @@ function mountField(v,previous){
   if(!el)return;
   const c=v.chapter, reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Cap the overlay's backing store on phones. The painted plate stays full resolution.
-  const scale=Math.min(2,Math.max(1,el.clientWidth*devicePixelRatio/530));
+  const scale=Math.min(2,Math.max(1,el.clientWidth*(reduced?1:1.6)*devicePixelRatio/530));
   el.width=Math.round(scale*530);
   el.height=Math.round(scale*662);
   const g=el.getContext("2d");
@@ -95,6 +105,7 @@ function mountField(v,previous){
   if(w.camp!==v.camp){
     w.camp=v.camp;
     w.at=sites[c.place];w.path=[];w.place=c.place;
+    w.eye=null;w.party={};w.speed=0;
   }
   function go(point){
     if(reduced){w.at=point;w.path=[];}
@@ -109,7 +120,49 @@ function mountField(v,previous){
     const marker=document.querySelector(".pin-"+key);
     marker?.focus({preventScroll:true});
   }
-  el.onclick=e=>{
+  // Keep controls outside the camera transform. Screen taps use its live inverse.
+  const lens=el.closest(".lens"),plate=el.parentElement;
+  const camera=lens.parentElement.querySelector('[data-op="camera"]');
+  camera.hidden=reduced;
+  function track(dt){
+    if(reduced||w.overview)return;
+    const z=1.6;
+    const limitY=Math.max(0,(z-lens.clientHeight/plate.clientHeight)*50);
+    w.eye=mix(w.eye||w.at,w.at,1-Math.exp(-dt/90));
+    const offset=(x,size,limit=(z-1)*50)=>Math.max(-limit,Math.min(limit,z*(50-x*100/size)));
+    plate.style.transform='translate('+offset(w.eye[0],530)+'%,'+offset(w.eye[1]-12,662,limitY)+'%) scale('+z+')';
+  }
+  function mode(){
+    const follow=!reduced&&!w.overview;
+    lens.classList.toggle("tracking",follow);
+    if(!v.seat&&!c.dead&&!c.ending&&c.campaign.law!=="Rising water")
+      lens.parentElement.querySelector(".travelTip").textContent=follow?"Drag to steer · Tap to walk":"Tap the path to walk · Names to travel";
+    camera.textContent=follow?"Wide":"Follow";
+    plate.style.transform="";
+    w.eye=w.at;track(0);
+  }
+  camera.onclick=()=>{w.overview=!w.overview;mode();};
+  mode();
+  let hold=null,steer=null;
+  function release(){hold=null;steer=null;}
+  el.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0||v.seat||c.dead||busy)return;
+    hold={id:e.pointerId,x:e.clientX,y:e.clientY};
+    el.setPointerCapture(e.pointerId);
+  };
+  el.onpointermove=e=>{
+    if(hold?.id!==e.pointerId||reduced||w.overview)return;
+    const dx=e.clientX-hold.x,dy=e.clientY-hold.y,d=Math.hypot(dx,dy);
+    if(d<9&&!steer)return;
+    w.path=[];
+    steer=d<9?[0,0]:[dx/Math.max(36,d),dy/Math.max(36,d)];
+  };
+  el.onlostpointercapture=el.onpointercancel=e=>{if(e.pointerId===hold?.id)release();};
+  el.onpointerup=e=>{
+    if(hold?.id!==e.pointerId)return;
+    const dragged=!!steer;
+    release();
+    if(dragged)return;
     if(v.seat||c.dead||busy)return;
     const box=el.getBoundingClientRect();
     const p=[530*(e.clientX-box.left)/box.width,662*(e.clientY-box.top)/box.height];
@@ -130,7 +183,26 @@ function mountField(v,previous){
   const stops=[[146,397],[157,331],[256,448],[274,305]];
   const stop=stops[v.routine.stop],origin=stops[previous?.routine?.stop]||stop;
   const arrival=performance.now();
-  let last=0,visible=true;
+  let last=performance.now(),visible=true;
+  w.party ||= {};
+  // Followers choose their own paved route when the leader rounds a corner.
+  function follow(kind,side,dt){
+    const f=w.party[kind] ||= {at:w.at};
+    // At the edge of the quay tuck into a column instead of stacking on the hero.
+    const slots=[[31*side,24],[0,38*side],[31*side,-21],[-25*side,32*side],
+                 [0,-32*side],[-33*side,0],[19*side,13],[-19*side,-13]];
+    const target=slots.map(([dx,dy])=>[w.at[0]+dx,w.at[1]+dy])
+      .find(p=>onRoad(p)&&clearRoad(w.at,p)&&
+        (side<0||!c.joined||length2d(p,w.party.iona.at)>23))||w.at;
+    const point=length2d(f.at,target)<.25?target:route(f.at,target)[0]||f.at;
+    const d=length2d(point,f.at);
+    const amount=reduced?1:Math.min(1-Math.exp(-dt/(side<0?155:220)),dt*.32/Math.max(.01,d));
+    if(Math.abs(point[0]-f.at[0])>1)f.flip=point[0]<f.at[0];
+    f.at=reduced?target:mix(f.at,point,d<.25?1:amount);
+    f.distance=(f.distance||0)+d*amount;
+    const bounce=d>2&&!reduced?2*Math.abs(Math.sin(f.distance/11)):0;
+    return [kind,...f.at,65+bounce,false,f.flip];
+  }
   if("IntersectionObserver" in window){
     visibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;});
     visibility.observe(el);
@@ -138,16 +210,29 @@ function mountField(v,previous){
   function draw(now){
     if(!el.isConnected||tab!=="field")return;
     frame=requestAnimationFrame(draw);
-    if(!visible||document.hidden||now-last<(reduced?200:32)||document.querySelector("dialog[open]"))return;
+    if(!visible||document.hidden||document.querySelector("dialog[open]")){release();last=now;return;}
+    if(now-last<(reduced?200:steer||w.path.length?15:30))return;
     const dt=Math.min(70,now-last),t=reduced?0:now/1000;
     last=now;
     g.clearRect(0,0,530,662);
-    if(w.path.length){
+    const before=w.at;
+    w.speed=steer||w.path.length?Math.min(.24,(w.speed||0)+dt*.0017):0;
+    const step=w.speed*dt;
+    if(steer){
+      const [x,y]=w.at,dx=steer[0]*step,dy=steer[1]*step;
+      for(const point of [[x+dx,y+dy],[x+dx,y],[x,y+dy]]){
+        if(length2d(point,w.at)>0&&onRoad(point)&&clearRoad(w.at,point)){w.at=point;break;}
+      }
+    }else if(w.path.length){
       const target=w.path[0],d=length2d(w.at,target);
-      w.flip=target[0]<w.at[0];
-      w.distance=(w.distance||0)+Math.min(d,dt*.28);
-      if(d<=dt*.28)w.at=w.path.shift();
-      else w.at=mix(w.at,target,dt*.28/d);
+      if(d<=step)w.at=w.path.shift();
+      else w.at=mix(w.at,target,step/d);
+    }
+    const moved=length2d(before,w.at);
+    if(Math.abs(w.at[0]-before[0])>.01)w.flip=w.at[0]<before[0];
+    w.distance=(w.distance||0)+moved;
+    track(dt);
+    if(w.path.length){
       let a=w.at;
       for(const b of w.path){
         const count=Math.ceil(length2d(a,b)/12);
@@ -159,10 +244,10 @@ function mountField(v,previous){
     }
     const [x,y]=w.at;
     const actors=[];
-    if(!c.dead)actors.push([c.kin,x,y,73,"#27776cbd",w.flip,w.path.length&&!reduced?Math.floor(w.distance/21)%4:null]);
-    if(c.joined)actors.push(["iona",x-32,y+17,66]);
+    if(!c.dead)actors.push([c.kin,x,y,73,"#27776cbd",w.flip,moved&&!reduced?Math.floor(w.distance/16)%4:null]);
+    if(c.joined)actors.push(follow("iona",-1,dt));
     else if(!c.stolen)actors.push(["iona",358,426,61]);
-    if(v.paired)actors.push(["ally",x+30,y+16,65]);
+    if(v.paired)actors.push(follow("ally",1,dt));
     if(!c.ending)actors.push(["guard",326,213,70]);
     const u=(Math.sin(t*.46)+1)/2;
     if(resident){

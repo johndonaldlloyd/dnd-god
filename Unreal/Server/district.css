@@ -164,3 +164,20 @@ footer{z-index:10}
 #resident .row{justify-content:flex-end;position:absolute;right:22px;top:18px;z-index:1}
 #resident .closeup{height:min(28dvh,260px)}
 .plot .traveller{pointer-events:none}
+
+/* Terrain scrolls beneath a stable travel strip and thumb controls. */
+.lens{width:min(100%,64vh);position:relative;overflow:clip}
+.lens .plate{width:100%}
+.tracking canvas{touch-action:none;cursor:grab}
+.tracking canvas:active{cursor:grabbing}
+.tracking .destinations{position:absolute;inset:0 0 auto;display:flex;justify-content:center;align-items:center;background:linear-gradient(#051312dc,transparent)}
+.tracking .pin,.tracking .trailhead{position:static;transform:none;min-height:44px;padding:0 6px;border:0;background:transparent;text-shadow:0 1px 3px black;font:600 12px system-ui}
+.tracking .pin span{background:none;border:0;box-shadow:none;padding:0}
+.tracking .pin:after{display:none}
+.tracking .residentMark{transform:translate(-50%,-50%) scale(.72)}
+.maptools button{padding-inline:9px}
+@media(max-width:740px){.lens{width:min(100%,57vh)}}
+.tracking .destinations{background:linear-gradient(#040b0fec,#040b0f88 65%,transparent)}
+@media(max-width:740px) and (orientation:portrait){
+ .lens.tracking{display:grid;place-items:center;height:clamp(125vw,calc(100svh - 135px),179vw);max-height:88svh}
+}

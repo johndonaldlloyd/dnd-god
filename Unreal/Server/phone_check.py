@@ -42,6 +42,27 @@ with sync_playwright() as p:
     tap("move:accept")
     turn(2)
     tap("tab:field")
+    # A continuous drag crosses the quay without spending a campaign turn.
+    lens = page.locator(".lens.tracking")
+    box = lens.bounding_box()
+    x, y = box["x"] + box["width"]/2, box["y"] + box["height"]/2
+    touch = page.context.new_cdp_session(page)
+    def drag(event, points):
+        touch.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": points})
+    drag("touchStart", [{"x":x, "y":y}])
+    drag("touchMove", [{"x":x, "y":y+55}])
+    page.wait_for_function("() => walk.at[1]>410 && walk.eye[1]>380")
+    drag("touchEnd", [])
+    stopped = page.evaluate("walk.at")
+    page.wait_for_timeout(250)
+    assert page.evaluate("walk.at") == stopped
+    assert page.evaluate("onRoad(walk.at)")
+    tap("camera")
+    assert page.locator(".plate").evaluate("e=>getComputedStyle(e).transform") == "none"
+    tap("camera")
+    tap("focus")
+    page.wait_for_function("() => walk.at[1]===352")
+    turn(2)
     tap("roads")
     tap("move:4")
     turn(3)
