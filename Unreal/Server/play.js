@@ -18,7 +18,7 @@ async function api(op,data={}){
   return res.json();
 }
 function welcome(){
-  stopField();walk=null;
+  stopField();walk=null;inside=null;
   document.body.className="titleScreen";
   disconnect();
   selectedModel="offline";
@@ -32,7 +32,7 @@ function welcome(){
 }
 async function lobby(key){
   const {worlds}=await api("list");
-  stopField();walk=null;
+  stopField();walk=null;inside=null;
   disconnect();
   state=null;
   nav.innerHTML=button("logout","Sign out");
@@ -120,7 +120,7 @@ function render(v){
     <div class="dock" role="group" aria-label="Campaign panels">
     ${tabs.map((t,i)=>button("tab:"+t,[battle?"Battle":"Map","Talk","Pack","Realm","Party"][i])).join("")}</div>
     <div data-panel="field" class="field">
-    ${v.phase===0?`<div class="explore ${v.chapter.fighting?"fighting":""}">${v.chapter.fighting?bridgeView(v):fieldMap(v)}${chapterPanel(v)}</div>
+    ${v.phase===0?`<div class="explore ${v.chapter.fighting?"fighting":v.chapter.place==="chapel"?"halls":""}">${v.chapter.fighting?bridgeView(v):v.chapter.place==="chapel"?interior(v):fieldMap(v)}${chapterPanel(v)}</div>
     <details class="roads"><summary>Regional roads · ${local.name} · ${v.watches} watches</summary>`:""}
     <div class="split"><section>
     ${battle?`<small>${["Lead","Ally","Foe"][v.turn]} acting · ${v.steps} steps</small>
@@ -243,7 +243,9 @@ async function run(op){
       if(action==="leave"&&state.seat)await lobby();else await read(state.id);
       if(/^[1-9]$/.test(action)&&tab==="field"&&state?.phase===0)window.scrollTo(0,0);
       if(action.startsWith("story_")&&state){
-        if(!state.chapter.fighting&&!sites[action.slice(6)]&&action!=="story_retreat"){
+        if(state.chapter.place==="chapel"&&!state.chapter.ending){
+          window.scrollTo(0,0);
+        }else if(!state.chapter.fighting&&!sites[action.slice(6)]&&action!=="story_retreat"){
           document.querySelector(".episode")?.scrollIntoView({block:"start"});
         }else window.scrollTo(0,0);
       }

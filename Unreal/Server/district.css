@@ -117,3 +117,20 @@ footer{z-index:10}
 .pin:focus span{outline:2px solid #fff2c4;box-shadow:0 0 14px #ffc26e;background:#533b17}
 @media(max-width:360px){.maptools button{font-size:11px;padding:4px 8px}.playing .mast small,.playing .status{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.panorama>div{animation:none}}
+.interior{min-width:0;background:radial-gradient(ellipse,#20353d,#060e11)}
+.room{width:min(100%,56vh);aspect-ratio:4/5;position:relative;margin:auto;background:center/cover}
+.chapelHall{background-image:url(/chapel.webp)}
+.landing{background-image:url(/landing.webp)}
+.room canvas{position:absolute;width:100%;height:100%;cursor:crosshair}
+.room .review{position:absolute;transform:translate(-50%,-50%);top:45%;left:80%;padding:5px 10px;background:#f1d194;color:#152027}
+.landing:has([data-anchor="bracegate"]) .review{display:none}
+.room .review.boat{left:15%;top:42%}
+.inscription{padding:12px 10px;text-align:center;color:#ffe6ba;background:#101f23;border-bottom:1px solid #cba36366;font-size:17px}
+.inscription small{font-size:10px;letter-spacing:.8px}
+.pattern{display:flex;justify-content:center;gap:12px;margin:7px auto}
+.pattern b{font:small-caps 17px Georgia;text-transform:capitalize;min-width:61px;padding:4px;border:1px solid #ffd27f9c;color:#fff1cc}
+.halls .panorama{display:none}
+.halls .actions button{min-height:48px}
+.halls .episode .actions button:first-child{background:#23423e;color:#ffebbe}
+.halls .actions button[data-op="move:story_rescue"],.halls .actions button[data-op="move:story_arrest"]{flex-basis:100%}
+.room .onward{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);white-space:nowrap;color:#122124;background:#f6d69f}

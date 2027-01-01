@@ -165,13 +165,18 @@ class Store:
             seat = int(actor != lead)
             story=chapter.load(sql,world,current)
             if action.startswith("story_"):
-                if seat and action!="story_assist":
+                if seat and action not in ("story_assist","story_bracegate"):
                     raise PermissionError
                 save,flag=self.checkpoint(sql,world,current)
                 _,view=simulate(f"step {int(bool(guest))} {flag} 0 -",save)
                 if view["phase"]!=0:
                     raise Conflict
-                if action=="story_assist":
+                if action=="story_bracegate":
+                    if not seat or action not in chapter.describe(story,view,seat)["options"]:
+                        raise PermissionError
+                    story["braced"]=True
+                    story["log"]=(story["log"]+["Your guest wedged the ratchet in place."])[-8:]
+                elif action=="story_assist":
                     if not seat or not story.get("fighting") or story.get("aid"):
                         raise PermissionError
                     story["aid"]=True

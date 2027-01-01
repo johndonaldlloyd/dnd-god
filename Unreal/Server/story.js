@@ -58,13 +58,14 @@ function preview(){
 function chapterPanel(v){
   const c=v.chapter;
   const world=c.campaign;
-  const choices=Object.entries(c.options).filter(([k])=>!(k.slice(6) in sites)&&!["story_left","story_right"].includes(k)).map(([k,label])=>button("move:"+k,escapeText(label))).join("");
+  const choices=Object.entries(c.options).filter(([k])=>!(c.place==="chapel"&&anchors[k.slice(6)])&&!(k.slice(6) in sites)&&!["story_left","story_right"].includes(k)).map(([k,label])=>button("move:"+k,escapeText(label))).join("");
   return `<section class="episode"><div class="panorama ${c.place}" role="img" aria-label="${escapeText(c.title)}"><div></div></div><div class="prose"><small>${escapeText(world.title)} · ${c.ending?"Epilogue":world.tone}</small>
   ${c.fighting?"":button("tab:field","Back to map","backMap")}<h2>${escapeText(c.title)}</h2>${!c.log.length?`<p>${escapeText(world.premise)}</p>`:""}<p>${escapeText(c.text)}</p>
   ${c.ending&&!c.dead?`<p>Vow ${c.fulfilled?"kept":"unfulfilled"} · ${escapeText(c.vow)}</p>`:""}
   ${world.law==="Rising water"&&!c.flooded&&!c.ending?`<small>Flood in ${6-(c.tide||0)} journeys · lose up to 3 HP</small>`:""}
   ${c.log.length&&c.log.at(-1)!==c.title&&c.log.at(-1)!==c.ending?`<blockquote>${escapeText(c.log.at(-1))}</blockquote>`:""}
   ${battlefield(c)}${companion(c)}<div class="actions">${choices}${button("tab:talk","Ask the DM")}</div>
+  ${c.ledger?"<p>◇ Payoff ledger</p>":""}
   ${c.proof?"<p>◇ Signed manifest</p>":""}
   <details><summary>Travel journal</summary><p>${escapeText(world.mystery)}</p><p>${world.law} · ${escapeText(c.vow)}</p>${c.log.map(s=>`<p>${escapeText(s)}</p>`).join("")}</details>
   </div></section>`;

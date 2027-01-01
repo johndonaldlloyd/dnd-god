@@ -73,6 +73,9 @@ function mountField(v){
   stopField();
   const el=document.querySelector(".plate canvas");
   if(tab!=="field")return;
+  const room=document.querySelector(".room canvas");
+  if(room){walk=null;return mountInterior(v,room);}
+  inside=null;
   const arena=document.querySelector(".nativeBoard canvas,.spanScene canvas");
   if(arena)return mountBattle(v,arena);
   if(!el)return;
@@ -298,9 +301,10 @@ function encounterControls(v){
   dialog.addEventListener("close",()=>document.querySelector(".residentMark")?.focus({preventScroll:true}));
 }
 function stepHero(event){
-  if(!walk||tab!=="field"||!state||state.seat||state.chapter.dead||busy||document.querySelector("dialog[open]"))return;
+  if(tab!=="field"||!state||state.seat||state.chapter.dead||busy||document.querySelector("dialog[open]"))return;
   const direction={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[event.key];
-  if(!direction||!document.querySelector(".plate"))return;
+  if(direction&&inside?.step){event.preventDefault();inside.step(direction);return;}
+  if(!walk||!direction||!document.querySelector(".plate"))return;
   event.preventDefault();
   const next=walk.at.map((value,i)=>value+direction[i]*25);
   if(onRoad(next)&&clearRoad(walk.at,next)){

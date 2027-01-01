@@ -72,17 +72,62 @@ PLACES={
 EXITS={"quay":["chapel","ferry","bridge"],"chapel":["quay","bridge"],"ferry":["quay","bridge"],"bridge":["quay"]}
 
 
+# Optional chapter content. Older checkpoints have no bell or landing fields.
+BELL_ORDER=(("sun","reed","moon"),("reed","moon","sun"),("moon","sun","reed"))
+VERSES=("Dawn wakes the reeds. The moon is last to rise.",
+        "Reeds bow to the moon before the sun returns.",
+        "Moon fades. Sun rises. Reeds stir last.")
+
+
+def landing_options(c):
+    moves={"ascend":"Return to the chapel"}
+    if not c.get("ledger"):
+        moves["chest"]="Open the customs chest"
+    if not c.get("gate"):
+        if c.get("braced") or c.get("joined"):
+            moves["winch"]="Raise the gate together · no injury"
+        else:
+            moves["winch"]="Force the winch · lose up to 2 HP, minimum 1"
+    else:
+        moves["rescue"]="Ferry the twelve to safety · collector escapes"
+        if c.get("ledger") and c.get("proof"):
+            moves["arrest"]="Deliver both records to the watch · rescue the twelve and arrest the collector"
+    return moves
+
+
+def ring(c,key):
+    notes=c.get("bells",[])+[key]
+    if len(notes)<3:
+        c["bells"]=notes
+        return f"The {key} bell sounds. Something shifts below the floor."
+    c["bells"]=[]
+    if tuple(notes)==BELL_ORDER[c["region"]]:
+        c["passage"]=True
+        return "A brass latch clicks. The slab swings up, revealing stairs into blue light."
+    c["alarm"]=True
+    return "The bells fall silent. A whistle answers from the bridge. The collector is on alert (+2 HP once per fight). Try again."
+
+
 def options(c):
     if c.get("ending"):
         return {}
     if c.get("fighting"):
         return battle_options(c)
     place=c.get("place","quay")
+    if place=="chapel" and c.get("below"):
+        return landing_options(c)
     moves={k:PLACES[k][0] for k in EXITS[place]}
     if place=="chapel" and c["campaign"]["law"]=="Sanctuary" and not c.get("blessed"):
         moves["pray"]="Ring the bell · gain 3 HP once"
     if place=="bridge":
-        moves["fight"]="Challenge the collector · lethal combat"
+        moves["fight"]="Challenge the collector · lethal combat"+(" · alerted +2 HP" if c.get("alarm") else "")
+    if place=="chapel":
+        if not c.get("verse"):
+            moves["readbook"]="Read the bell keeper’s book"
+        elif not c.get("passage"):
+            moves.update(sun="Ring Sun",reed="Ring Reed",moon="Ring Moon")
+        else:
+            moves["descend"]="Descend through the hatch"
     if place=="chapel" and not c.get("proof"):
         moves["search"]="Lift the stone · find the missing names"
     if place=="ferry":
@@ -106,15 +151,26 @@ def describe(data,view,seat):
     available={} if seat or view["phase"]!=0 else options(data)
     if seat and data.get("fighting") and not data.get("aid"):
         available={"assist":"Distract the collector · +2 damage this round"}
-    text=PLACES[place][1]
+    if seat and view["phase"]==0 and data.get("below") and not (data.get("gate") or data.get("braced") or data.get("ending")):
+        available={"bracegate":"Hold the ratchet for the lead"}
+    title,text=PLACES[place]
     if place=="ferry" and data.get("bond"):
         text="The stove has gone cold. Iona has taken the key." if data.get("joined") else (
             "A bolt slides into place behind the door." if data["bond"]<0 else "Iona studies your face. The soup simmers behind her.")
     if place=="chapel" and data.get("proof"):
         text="Only the pale outline of the manifest remains in the dust."
+    if place=="chapel" and data.get("below"):
+        title="The hidden landing"
+        text="The last boat waits. A rusted winch controls the water gate."
+        if data.get("gate"):
+            text="The gate is open. The boat can slip beneath the bridge before the guard turns."
+        elif data.get("braced"):
+            text="Your ally has secured the ratchet. The winch is safe to turn."
+    elif place=="chapel" and data.get("passage"):
+        text="A staircase spirals down beneath the bell ropes."
     if data.get("fighting"):
         text="A hook whistles past the rail. Choose your footing."
-    return dict(data,place=place,title=PLACES[place][0],text=data.get("ending") or text,
+    return dict(data,place=place,title=title,text=data.get("ending") or text,
                 options={"story_"+k:v for k,v in available.items()})
 
 
@@ -122,12 +178,37 @@ def advance(c,action):
     key=action.removeprefix("story_")
     if key not in options(c):
         raise ValueError("Unavailable story move")
-    if key=="pray":
+    if key=="readbook":
+        c["verse"]=VERSES[c["region"]]
+        line="Three pulls open the passage. A wrong sequence alerts the collector (+2 HP in battle)."
+    elif key in ("sun","reed","moon"):
+        line=ring(c,key)
+    elif key=="descend":
+        c["below"]=True
+        line="Wet steps lead to a boat. Twelve empty seats, twelve folded blankets."
+    elif key=="ascend":
+        c["below"]=False
+        line="The river falls quiet behind you."
+    elif key=="chest":
+        c["ledger"]=True
+        line="A payoff ledger lists twelve bribes. Match it to the signed manifest under the chapel stone to convict the collector."
+    elif key=="winch":
+        loss=0 if c.get("braced") or c.get("joined") else min(2,c["hp"]-1)
+        c.update(hp=c["hp"]-loss,gate=True)
+        line=f"The gate lifts. You lose {loss} HP." if loss else "The chain catches. The water gate rises without injury."
+    elif key in ("rescue","arrest"):
+        line=("The watch compares the signatures. The collector is still counting coins when they close the irons. All twelve come home."
+              if key=="arrest" else "Your oars clear the arch as the lantern goes out. All twelve return. The collector slips away.")
+        if c.get("joined"):
+            c["bond"]+=1
+            line+=" Iona takes the stern. Her brother, finally, takes the bow."
+        c.update(ending=line,verdict=key)
+    elif key=="pray":
         c.update(blessed=True,hp=c["hp"]+3)
         line="A lower note answers from the deep. Warmth returns to your fingers."
     elif key=="fight":
         faster=c["role"]==1 or c["trait"]=="Watchful"
-        c.update(fighting=True,enemy=12+c["risk"]*3+(3 if c["campaign"]["law"]=="Blood toll" else 0),lane=1,round=2 if faster else 1,
+        c.update(fighting=True,enemy=12+c["risk"]*3+2*int(c.get("alarm",False))+(3 if c["campaign"]["law"]=="Blood toll" else 0),lane=1,round=2 if faster else 1,
                  charges=c.get("charges",2),aid=False)
         line="You spot the opening sweep and seize initiative." if faster else "He swings first. Get clear of the center."
     elif c.get("fighting"):
@@ -170,7 +251,7 @@ def advance(c,action):
             c.update(flooded=True,hp=max(1,c["hp"]-3))
             line+=" · The quay floods. You lose up to 3 HP."
     if c.get("ending") and not c.get("dead"):
-        c["fulfilled"]=(key!="unlock",key=="testify",bool(c.get("joined")))[VOWS.index(c["vow"])]
+        c["fulfilled"]=(key!="unlock",key in ("testify","arrest"),bool(c.get("joined")))[VOWS.index(c["vow"])]
     c["log"]=(c["log"]+[line])[-8:]
 
 
