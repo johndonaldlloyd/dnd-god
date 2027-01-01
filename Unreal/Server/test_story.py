@@ -139,3 +139,21 @@ class Adventure(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.db.change(self.guest,self.world,7,"twice","story_bracegate")
         self.assertEqual(self.step("story_winch")["hp"],10)
+
+    def test_equipment_checkpoints_and_combat(self):
+        from unittest.mock import patch
+        with self.assertRaises(ValueError):
+            self.step("story_tonic")
+        self.step("story_shield")
+        self.step("story_stow")
+        self.step("story_blade")
+        self.step("story_bridge")
+        self.step("story_fight")
+        with self.assertRaises(ValueError):
+            self.step("story_shield")
+        with patch("secrets.randbelow",return_value=8):
+            hit = self.step("story_strike")
+        self.assertIn("deal 5",hit["log"][-1])
+        self.step("story_brace")
+        self.step("story_retreat")
+        self.assertEqual(self.step("restore 1")["worn"], "shield")

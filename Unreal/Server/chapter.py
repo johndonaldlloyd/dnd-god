@@ -146,6 +146,44 @@ def options(c):
     return moves
 
 
+GEAR = {
+    "blade": ("Reed knife", "+1 damage on a successful strike"),
+    "shield": ("Oak buckler", "+2 protection when bracing"),
+    "tonic": ("Rosehip tonic", "Recover up to 4 HP outside battle"),
+}
+
+
+def kit(c, locked=False):
+    locked = locked or c.get("dead") or c.get("ending") or c.get("fighting")
+    items = []
+    for key, (name, effect) in GEAR.items():
+        worn = key == c.get("worn")
+        action = "stow" if worn else key
+        count = 1
+        if key == "tonic":
+            count = c.get("tonics", 1)
+            if not count or c["hp"] >= max_health(c):
+                action = None
+        items.append(dict(key=key, name=name, effect=effect, count=count, worn=worn,
+                          action=None if locked else action))
+    return items
+
+
+def max_health(c):
+    return 10 + 4 * (c["role"] == 0) + 3 * bool(c.get("blessed"))
+
+
+def use_item(c, key):
+    if key == "tonic":
+        gain = min(4, max_health(c) - c["hp"])
+        c.update(hp=c["hp"] + gain, tonics=c.get("tonics", 1) - 1)
+        return f"The bitter draught restores {gain} HP."
+    if key == "stow":
+        return GEAR[c.pop("worn")][0] + " stowed."
+    c["worn"] = key
+    return GEAR[key][0] + " equipped."
+
+
 def describe(data,view,seat):
     place=data.get("place","quay")
     available={} if seat or view["phase"]!=0 else options(data)
@@ -170,15 +208,17 @@ def describe(data,view,seat):
         text="A staircase spirals down beneath the bell ropes."
     if data.get("fighting"):
         text="A hook whistles past the rail. Choose your footing."
-    return dict(data,place=place,title=title,text=data.get("ending") or text,
+    return dict(data,gear=kit(data,seat or view["phase"]!=0),place=place,title=title,text=data.get("ending") or text,
                 options={"story_"+k:v for k,v in available.items()})
 
 
 def advance(c,action):
     key=action.removeprefix("story_")
-    if key not in options(c):
+    if any(item["action"] == key for item in kit(c)):
+        line = use_item(c, key)
+    elif key not in options(c):
         raise ValueError("Unavailable story move")
-    if key=="readbook":
+    elif key=="readbook":
         c["verse"]=VERSES[c["region"]]
         line="Three pulls open the passage. A wrong sequence alerts the collector (+2 HP in battle)."
     elif key in ("sun","reed","moon"):
@@ -260,7 +300,9 @@ def telegraph(c):
 
 
 def battle_options(c):
-    moves={"strike":"Strike · d20 ≥ 7 for 4 damage","brace":"Brace · prevent 4 damage",
+    hit = 4 + (c.get("worn") == "blade")
+    guard = 6 if c.get("worn") == "shield" else 4
+    moves={"strike":f"Strike · d20 ≥ 7 for {hit} damage","brace":f"Brace · prevent {guard} damage",
            "retreat":"Retreat · lose battle progress"}
     if c["lane"]>0:
         moves["left"]="← Step left"
@@ -286,11 +328,13 @@ def fight(c,key):
     elif key=="right":
         c["lane"]+=1
     elif key=="brace":
-        block=4
+        block=6 if c.get("worn")=="shield" else 4
     elif key=="strike":
         die=secrets.randbelow(20)+1
         roll=f"d20 {die} vs 7. "
         damage=8 if die==20 else 4 if die>=7 else 0
+        if damage and c.get("worn")=="blade":
+            damage+=1
     elif key=="skill":
         c["charges"]-=1
         damage=(4,6,0)[c["role"]]

@@ -134,3 +134,7 @@ footer{z-index:10}
 .halls .episode .actions button:first-child{background:#23423e;color:#ffebbe}
 .halls .actions button[data-op="move:story_rescue"],.halls .actions button[data-op="move:story_arrest"]{flex-basis:100%}
 .room .onward{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);white-space:nowrap;color:#122124;background:#f6d69f}
+.kit{display:flex;gap:10px;align-items:center;padding:12px 8px}
+.kit svg{width:34px;flex:none;stroke:#eac483;stroke-width:1.5;fill:#c39b5826}
+.kit p{font:14px/1.35 system-ui;margin:5px 0;color:#bdcfc4}
+.kit button{margin-left:auto;padding:6px 10px}
