@@ -1,7 +1,7 @@
 "use strict";
 
 function tileKey(n){return "story_tile"+String.fromCharCode(97+n);}
-function homestead(v){
+function homestead(v,previous){
   const c=v.chapter,t=c.trail,b=t.board;
   const x=n=>300+(n%5-Math.floor(n/5))*57;
   const y=n=>202+(n%5+Math.floor(n/5))*30;
@@ -33,7 +33,7 @@ function homestead(v){
     if(t.foe){
       const mark=(t.high.includes(n)?"▲":"")+(t.cover.includes(n)?"◈":"");
       tiles.push(`<text x="${a}" y="${d+7}" font-size="22" fill="#fff4c3" text-anchor="middle">${mark}</text>`);
-      if(t.foe.at===n)props.push(actorToken(a,d,235,"#a62c30"));
+      if(t.foe.at===n)props.push('<g class="adversary">'+actorToken(a,d,235,"#a62c30")+"</g>");
       if(t.foe.support===n)props.push(actorToken(a,d,235,"#ee9714"));
     }
     if(prop!=null&&!(t.foe&&target)){
@@ -68,7 +68,7 @@ function homestead(v){
     <h2>${t.foe?escapeText(t.foe.name)+" · "+t.foe.hp+" HP":name}</h2>
     ${t.foe?`<small>You · ${c.hp} HP　▲ Height +2 attack　◈ Cover −2 damage</small>`:""}${t.foe?.intent?`<p class="objective">${escapeText(t.foe.intent)}</p>`:""}<div class="plot${!v.seat&&!t.foe?" roaming":""}"><svg viewBox="0 0 600 500" aria-hidden="true">
     <defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="#263c40"/><stop offset="1" stop-color="#0d1c22"/></linearGradient><pattern id="grain" width="21" height="15" patternUnits="userSpaceOnUse"><path d="M3 5l6 2M14 11l4 -1" stroke="#f7d590" stroke-width="2"/><circle cx="11" cy="4" r="1.7" fill="#211a18"/></pattern></defs>
-    ${tiles.join("")}<polyline class="walkLine" fill="none" stroke="#fff4a3" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 13"/>${props.join("")}
+    ${tiles.join("")}<polyline class="walkLine" fill="none" stroke="#fff4a3" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 13"/>${props.join("")}${exchangeEffects(v,previous)}
     <path visibility="${b.target==null?"hidden":"visible"}" d="M${x(b.target)-11} ${y(b.target)-7}l11 12 11 -12" fill="none" stroke="#ffe59b" stroke-width="6"/></svg>
     ${buttons.join("")}</div>${!v.seat&&!t.foe?'<div class="walkHint">Tap a tile or drag a route · Release to walk</div>':""}<div class="actions">${tactics||"Following the party leader"}</div></section>
     <section class="episode"><div class="prose"><small>Field notes · ${t.seen?.length??25}/25 mapped</small><h2>${t.foe?"Round "+t.foe.round:goal}</h2>
@@ -149,6 +149,11 @@ function positionTrail(v,previous){
       {opacity:1,transform:"none"}],{duration:330,easing:"ease-out"});
     return;
   }
+  if(p.foe&&t.foe&&p.foe.at!==t.foe.at){
+    const [a,b]=ground(p.foe.at),[x,y]=ground(t.foe.at);
+    plot.querySelector(".adversary")?.animate([{transform:`translate(${a-x}px,${b-y}px)`},{transform:"none"}],
+      {duration:260,delay:580,fill:"backwards",easing:"ease-out"});
+  }
   if(t.at===p.at)return;
   const path=trailPath(t,p.at,t.at);
   if(path.length<2)return;
@@ -164,4 +169,37 @@ function positionTrail(v,previous){
 function actorToken(a,d,col,color){
   return `<ellipse cx="${a}" cy="${d}" rx="31" ry="12" fill="${color}" stroke="#ffc773"/>
     <svg x="${a-28}" y="${d-88}" width="56" height="88" viewBox="${col} 0 240 400" overflow="hidden"><image href="/cast.webp" width="1000" height="400" preserveAspectRatio="none"/></svg>`;
+}
+
+// Animate only consecutive authoritative snapshots of this encounter.
+function exchangeEffects(v,previous){
+  const c=v.chapter,t=c.trail,p=previous?.chapter.trail;
+  if(!sameFloor(p,t)||!p.foe||!t)return "";
+  const killed=!t.foe&&[c.cleared,c.keys,c.crowns][t.depth||0]?.includes(t.site);
+  const dealt=killed?p.foe.hp:p.foe.hp-(t.foe?.hp??p.foe.hp);
+  const taken=previous.chapter.hp-c.hp;
+  const disrupted=p.foe.support!=null&&t.foe&&t.foe.support==null;
+  if(!dealt&&!taken&&!disrupted)return "";
+  const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function shot(from,to,amount,enemy,delay){
+    const [x,y]=ground(from),[u,w]=ground(to),color=enemy?"#ff9981":"#fff0a2";
+    const angle=Math.atan2(w-y,u-x)*180/Math.PI;
+    const start=delay+"ms",hit=delay+235+"ms";
+    const bolt=calm?"":`<g opacity="0">
+      <animate attributeName="opacity" values="0;1;1;0" dur="260ms" begin="${start}"/>
+      <animateTransform attributeName="transform" type="translate" from="${x} ${y-45}" to="${u} ${w-45}" dur="250ms" begin="${start}"/>
+      <path transform="rotate(${angle})" d="M-55 -2 L-9 -3 L-12 -8 L5 0 L-12 8 L-9 3 L-55 2Z" fill="${color}"/></g>
+      <circle cx="${u}" cy="${w-45}" r="0" stroke="${color}" fill="none" stroke-width="5">
+      <animate attributeName="r" from="5" to="42" begin="${hit}" dur="240ms"/>
+      <animate attributeName="opacity" from="1" to="0" begin="${hit}" dur="240ms"/></circle>`;
+    return bolt+`<text class="hitNumber" x="${u}" y="${w-105}" fill="${color}" opacity="0">
+      <animate attributeName="opacity" values="1;1;1;0" begin="${calm?"0ms":hit}" dur="1150ms"/>
+      ${calm?"":`<animate attributeName="y" from="${w-94}" to="${w-134}" begin="${hit}" dur="1150ms"/>`}
+      ${amount?"−"+amount:"Disrupted"}</text>`;
+  }
+  return `<g class="exchange" pointer-events="none">
+    ${killed&&!calm?`<g>${actorToken(...ground(p.foe.at),235,"#a62c30")}<animate attributeName="opacity" values="1;1;0" dur="540ms" fill="freeze"/></g>`:""}
+    ${dealt?shot(p.at,p.foe.at,dealt,false,0):""}
+    ${disrupted?shot(p.at,p.foe.support,0,false,0):""}
+    ${taken?shot(p.foe.at,t.at,taken,true,dealt||disrupted?370:190):""}</g>`;
 }

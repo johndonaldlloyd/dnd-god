@@ -116,6 +116,8 @@ with sync_playwright() as p:
             tap("interact:enemy")
             tap("commit:story_shoot")
             turn(n+1)
+            for page in (lead,guest):
+                assert page.locator(".exchange .hitNumber").count()>=1
             if not lead.evaluate("state.chapter.trail.foe"):
                 break
         if depth==1 and lead.evaluate("state.chapter.hp<10"):
