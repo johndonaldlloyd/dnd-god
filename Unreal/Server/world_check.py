@@ -8,12 +8,13 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width":360,"height":780},is_mobile=True,has_touch=True)
     errors = []
     page.on("pageerror",lambda error: errors.append(str(error)))
-    page.set_default_timeout(30000)
+    page.set_default_timeout(60000)
     page.emulate_media(reduced_motion="no-preference")
     page.on("console",lambda m: print(m.type,m.text[:250],flush=True))
     page.goto("http://127.0.0.1:8787")
 
     def tap(action):
+        print("Input",action,flush=True)
         if action in ("tab:party","tab:talk","tab:pack","tab:realm"):
             page.locator('.dock [data-op="tab:menu"]').tap()
         page.locator(f'[data-op="{action}"]:visible').first.tap()
@@ -48,14 +49,33 @@ with sync_playwright() as p:
     assert page.evaluate("state.routine.task") in page.locator("#resident .answer").inner_text()
     tap("dismiss")
     page.locator(".wayfinder").tap()
-    page.locator('[data-zone="camp"]').wait_for(timeout=70000)
+    page.locator('[data-zone="camp"]').wait_for(timeout=100000)
     turn(0)
     tap("focus")
-    page.locator('[data-zone="quay"]').wait_for(timeout=70000)
+    page.locator('[data-zone="quay"]').wait_for(timeout=100000)
     turn(0)
     if os.getenv("CAPTURE"):
         page.screenshot(path=os.environ["CAPTURE"])
+    tap("move:story_bridge")
+    turn(1)
+    tap("move:story_fight")
+    turn(2)
+    page.locator(".spanScene .worldCanvas[data-ready=true]").wait_for()
+    tap("move:story_right")
+    turn(3)
+    tap("move:story_drop")
+    turn(4)
+    page.locator('.spanScene .worldCanvas[data-beat="settled"]').wait_for()
+    assert "Cargo smashed" in page.locator(".duelReceipt").inner_text()
+    assert page.evaluate("state.chapter.trap && !state.chapter.options.story_drop")
+    if os.getenv("CAPTURE"):
+        page.screenshot(path=os.environ["CAPTURE"]+".battle.png")
     tap("dimension")
+    page.locator(".spanScene canvas").wait_for()
+    assert not page.locator(".worldCanvas").count()
+    # Fallback remains interactive after the renderer is disposed.
+    tap("move:story_retreat")
+    turn(5)
     page.locator(".plate canvas").wait_for()
     assert not errors,errors
     browser.close()

@@ -1,7 +1,9 @@
 "use strict";
 // The same campaign, turn API and movement rules drive both views.
 const World3D=(()=>{
-  let active=false,current=null,position=null;
+  let active=false,current=null,position=null,spare=null;
+  // A turn replaces the DOM synchronously. Keep its WebGL context alive just
+  // through that replacement, then release it on 2D views and tab changes.
   function stop(){
     current?.dispose();
     current=null;
@@ -32,35 +34,49 @@ const World3D=(()=>{
     if(state)render(state);
   }
   function mount(v,previous,el){
-    const host=el.closest(".stage");
+    const host=el.closest(".stage,.spanScene");
     if(!host)return false;
-    const canvas=document.createElement("canvas");
+    const reuse=spare;
+    spare=null;
+    const canvas=reuse?.canvas||document.createElement("canvas");
+    for(const key of Object.keys(canvas.dataset))delete canvas.dataset[key];
     canvas.className="worldCanvas";
-    canvas.setAttribute("aria-label","3D ferry district. Drag to walk, tap a landmark or use the arrow keys.");
+    canvas.setAttribute("aria-label",v.chapter.fighting?"Bridge duel":"3D ferry district. Drag to walk, tap a landmark or use the arrow keys.");
     host.classList.add("inWorld");
     host.prepend(canvas);
     let engine,observer,closed=false;
     function dispose(){
       if(closed)return;
-      closed=true;observer?.disconnect();engine?.dispose();
-      host.querySelectorAll(".wayfinder,.personTag").forEach(b=>b.remove());canvas.remove();host.classList.remove("inWorld");
+      closed=true;observer?.disconnect();
+      canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=null;
+      canvas.onpointercancel=canvas.onlostpointercapture=null;
+      if(engine){
+        engine.stopRenderLoop();
+        for(const scene of [...engine.scenes])scene.dispose();
+        const context={canvas,engine};
+        spare=context;
+        queueMicrotask(()=>{
+          if(spare===context){spare=null;engine.dispose();}
+        });
+      }
+      host.querySelectorAll(".wayfinder,.personTag,.duelReceipt").forEach(b=>b.remove());canvas.remove();host.classList.remove("inWorld");
     }
     function fallback(error){
       console.warn(error);
       dispose();reset();note("3D stopped. Returning to the painted map.");
     }
     try{
-      engine=new BABYLON.Engine(canvas,false,{stencil:false,preserveDrawingBuffer:false});
+      engine=reuse?.engine||new BABYLON.Engine(canvas,false,{stencil:false,preserveDrawingBuffer:false});
       const game=world(BABYLON,engine,canvas,v,previous);
       const resize=()=>{
-        if(!canvas.clientWidth)return;
+        if(closed||!canvas.clientWidth)return;
         engine.setHardwareScalingLevel(Math.max(.75,canvas.clientHeight/950));
         engine.resize();game.resize();
       };
       observer=new ResizeObserver(resize);observer.observe(canvas);resize();
       current={dispose,step:game.step};
       engine.runRenderLoop(()=>{
-        if(closed||document.hidden)return;
+        if(closed||document.hidden||!canvas.isConnected)return;
         try{game.update(Math.min(.075,engine.getDeltaTime()/1000));}
         catch(error){fallback(error);mountField(v,null);}
       });
@@ -301,6 +317,110 @@ const World3D=(()=>{
       root.pose(0,0);
       return root;
     }
+    function duel(){
+      const before=previous?.chapter;
+      const last=before?.fighting&&before.round+1===c.round?before:c;
+      const hurt=last.hp-c.hp,hit=last.enemy-c.enemy;
+      const fallen=c.trap&&!last.trap,skill=last.charges>c.charges;
+      const tint=["#f6ab48","#81dff9","#74ffd5"][c.role];
+      const lane=i=>(i-1)*3.35;
+      box(0,-2,0,45,.4,42,"#185367");
+      for(let i=0;i<72;i++)box(random()*20-10,-1.76,random()*22-11,random()*2,.02,.06,"#47969a");
+      for(let i=0;i<17;i++){
+        const z=i-8;
+        for(let j=0;j<3;j++)box(lane(j),-.2,z,3.3,.53,.965,(i+j)%3?"#7c7670":"#948980");
+        for(const s of [-1,1]){
+          box(s*5,.35,z,.36,.68,.95,"#525062");
+          if(i%4===0){
+            box(s*5,.7,z,.61,1.5,.61,"#676375");
+            box(s*5,1.64,z,.42,.52,.42,"#ffcc62");
+            cone(s*5,2,z,.5,.44,"#3e3740",0,4);
+          }
+        }
+      }
+      for(let i=0;i<4;i++)box(-4.2,.47,-i,1,.89,.91,"#575362");
+      for(const x of [2.8,4.2])box(x,2.35,.75,.16,4.8,.16,"#503326");
+      box(3.5,4.71,.75,2,.18,.21,"#66432e");
+      if(!c.trap){
+        box(3.5,3.6,.75,1.15,1.1,1.08,"#b5733f");
+        for(const x of [3.11,3.89])box(x,3.92,.75,.1,1.63,1.16,"#503326");
+      }else{
+        for(let i=0;i<10;i++)box(2.5+random()*2,.14,random()*2,.16,.16,.85,"#b5733f").rotation.y=random()*5;
+      }
+      for(const group of batches.values())if(group.length>1)B.Mesh.MergeMeshes(group,true,true);
+      const lead=actor(["#126479","#832c42","#62408f"][c.kin],c.worn);
+      const enemy=actor("#862231","blade");
+      enemy.scaling.setAll(1.52);
+      if(c.joined){
+        const ally=actor("#447156","");
+        ally.position.set(-4.1,0,1.45);ally.rotation.y=.95;
+      }
+      const glow=new B.PointLight("flare",new V(0,2,0),scene);
+      glow.diffuse=C(tint);glow.range=7;
+      const shards=[];
+      if(!calm&&(hit||hurt||skill||fallen)){
+        for(let i=0;i<22;i++){
+          const m=box(0,0,0,.08,.09,fallen?.8:.38,fallen?"#b5733f":"#ffcc62",false);
+          m.rotation.set(i,3*i,.4*i);shards.push(m);
+        }
+      }
+      const bolt=cone(0,0,0,.28,.52,tint,.26,8,false);
+      bolt.material=bolt.material.clone("spell");
+      bolt.material.unfreeze();bolt.material.emissiveColor=C(tint);
+      const cargo=box(0,0,0,1.1,1.1,1.1,"#b5733f",false);
+      let elapsed=calm||last===c?2:0;
+      const clamp=x=>Math.max(0,Math.min(1,x));
+      const arc=x=>Math.sin(Math.PI*clamp(x));
+      const host=canvas.parentElement;
+      const receipt=document.createElement("output");
+      receipt.className="duelReceipt";
+      if(last!==c){
+        receipt.textContent=[fallen?"Cargo smashed":"",hit?"Collector −"+hit:"",hurt>0?"You −"+hurt:hurt<0?"Heal +"+(-hurt):"No damage taken"].filter(Boolean).join(" · ");
+        host.append(receipt);
+      }
+      function update(dt){
+        elapsed+=dt;
+        const t=elapsed,move=clamp(t*3.4);
+        const x=lane(last.lane)+(lane(c.lane)-lane(last.lane))*move;
+        const attack=arc(t*1.75),reply=arc((t-.56)*1.75);
+        const lunge=hit&&!fallen&&!skill?attack*.64:0;
+        const counter=hurt>0?reply*.54:0;
+        lead.position.set(x*(1-lunge),0,-3.8+7*lunge);
+        enemy.position.set(x*counter,0,3.4-7*counter);
+        lead.rotation.y=Math.atan2(-x,7);
+        enemy.rotation.y=Math.PI+lead.rotation.y;
+        lead.pose(dt,last.lane!==c.lane&&move<1?dt*10:0,attack);
+        enemy.pose(dt,0,reply);
+        const aim=new V(0,1.65,3.4);
+        const point=skill&&c.role===2?lead.position.add(new V(0,1.5,0)):aim;
+        bolt.setEnabled(skill&&t<.48);
+        V.LerpToRef(lead.position.add(new V(0,1.5,0)),point,clamp(t/.46),bolt.position);
+        bolt.scaling.setAll(.8+attack*1.8);
+        glow.position.copyFrom(bolt.position);
+        glow.intensity=skill?attack*3.5:0;
+        cargo.setEnabled(fallen&&t<.46);
+        V.LerpToRef(new V(3.5,3.6,.75),aim,clamp(t/.46),cargo.position);
+        cargo.rotation.z=t*5;
+        shards.forEach((m,i)=>{
+          const incoming=i%3===0&&hurt>0;
+          const u=clamp((t-(incoming?.86:.42))*1.85);
+          m.setEnabled(u>0&&u<1);
+          const origin=incoming?lead.position:point;
+          m.position.set(origin.x+Math.cos(i*2.4)*u*2,1+arc(u)*(1+i%4*.48),origin.z+Math.sin(i*2.4)*u*2);
+          m.rotation.z=u*8+i;
+        });
+        const pulse=(hit||skill||fallen?attack:0)+counter;
+        const h=6.55-pulse*.54;
+        camera.orthoLeft=camera.orthoBottom=-h;
+        camera.orthoTop=camera.orthoRight=h;
+        camera.position.set(pulse*1.55,17,-17);
+        camera.setTarget(new V(x*.08*pulse,1.05,0));
+        scene.render();canvas.dataset.ready="true";
+        canvas.dataset.beat=t>1.45?"settled":"exchange";
+      }
+      return {update,step:()=>false,resize:()=>{}};
+    }
+    if(c.fighting)return duel();
     district();scenery();
     for(const group of batches.values())if(group.length>1)B.Mesh.MergeMeshes(group,true,true);
     const hero=actor(["#126479","#832c42","#62408f"][c.kin]||"#126479",c.worn);
