@@ -1,0 +1,41 @@
+"""Playwright smoke test against a disposable server. Creates a fresh account."""
+import os
+from playwright.sync_api import sync_playwright
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.getenv("CHROME_BIN"),args=["--enable-unsafe-swiftshader","--use-angle=swiftshader"])
+    page = browser.new_page(viewport={"width":360,"height":780},is_mobile=True,has_touch=True)
+    errors = []
+    page.on("pageerror",lambda error: errors.append(str(error)))
+    page.set_default_timeout(30000)
+    page.emulate_media(reduced_motion="reduce")
+    page.on("console",lambda m: print(m.type,m.text[:250],flush=True))
+    page.goto("http://127.0.0.1:8787")
+
+    def tap(action):
+        if action in ("tab:party","tab:talk","tab:pack","tab:realm"):
+            page.locator('.dock [data-op="tab:menu"]').tap()
+        page.locator(f'[data-op="{action}"]:visible').first.tap()
+
+    def turn(number):
+        page.locator(".mast small").filter(has_text=f"Turn {number}").wait_for()
+        assert page.evaluate("document.body.scrollWidth<=innerWidth")
+
+    tap("register")
+    page.locator("[data-op=create]").wait_for()
+    assert page.evaluate("document.body.scrollWidth")<=360
+    tap("create")
+    turn(0)
+    tap("dimension")
+    surface=page.locator(".worldCanvas[data-ready=true]")
+    surface.wait_for()
+    page.keyboard.press("ArrowDown")
+    turn(0)
+    if os.getenv("CAPTURE"):
+        page.screenshot(path=os.environ["CAPTURE"])
+    tap("dimension")
+    page.locator(".plate canvas").wait_for()
+    assert not errors,errors
+    browser.close()
+    print("WebGL and 2D fallback passed")

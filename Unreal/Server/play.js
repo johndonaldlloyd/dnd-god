@@ -298,7 +298,7 @@ async function read(id,version=-1){
   state=v;
   watch();
   document.body.className="playing r"+v.region;
-  nav.innerHTML=button("home","Campaigns");
+  nav.innerHTML=button("dimension",World3D.enabled()?"2D":"3D")+button("home","Campaigns");
   render(v,previous);
 }
 async function run(op){
@@ -331,6 +331,7 @@ async function run(op){
     if(cmd==="ask")await ask(arg);
     if(["link","models","unlink","probe","plan_scene"].includes(cmd))await planAction(cmd);
     if(cmd==="tab")showTab(arg);
+    if(cmd==="dimension")await World3D.toggle();
     if(cmd==="tell"){
       selectedModel=value("model");
       const story=document.getElementById("story");
