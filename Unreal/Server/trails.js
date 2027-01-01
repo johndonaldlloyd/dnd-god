@@ -30,6 +30,10 @@ function homestead(v,previous){
       <path d="M-57 0L0 -30L57 0L0 30Z" fill="${!t.lit||t.lit.includes(n)?groundColor:"#424939"}" stroke="${color}" stroke-width="${target?4:1.5}"/>
       <path d="M-44 0L0 -23L44 0L0 23Z" fill="url(#grain)" opacity="${.25+(n*7%9)/20}"/>
       ${t.inside?'<path d="M-38 -10L19 20M-19 -20L38 10" stroke="#2d180d66" stroke-width="2"/>':""}</g>`);
+    if(n===b.works)tiles.push(`<g transform="translate(${a} ${d})">
+      <path d="M-41 4L0 24L41 4V-8L0 11L-41 -8Z" fill="#69452f" stroke="#ffc383" stroke-width="3"/>
+      <path d="M-35 -13V7 M35 -13V7" stroke="#382514" stroke-width="7"/>
+      <text y="-10" fill="#b1ffec" text-anchor="middle" font-size="21">◈</text></g>`);
     if(t.foe){
       const mark=(t.high.includes(n)?"▲":"")+(t.cover.includes(n)?"◈":"");
       tiles.push(`<text x="${a}" y="${d+7}" font-size="22" fill="#fff4c3" text-anchor="middle">${mark}</text>`);
@@ -51,12 +55,16 @@ function homestead(v,previous){
   // Place the interaction above the feet, leaving the ground tile available for movement.
   function target(n,key,label){
     if(n==null||t.seen&&!t.seen.includes(n))return;
-    buttons.push(`<button class="step worldTarget" data-x="${x(n)/6}" data-y="${(y(n)-64)/5}" data-op="interact:${key}">${label}</button>`);
+    buttons.push(`<button class="step worldTarget" data-x="${x(n)/6}" data-y="${(y(n)-(key.startsWith("clear")?0:64))/5}" data-op="interact:${key}">${label}</button>`);
   }
   if(t.foe){
     target(t.foe.at,"enemy","Target");
     if(c.options.story_disrupt)target(t.foe.support,"archer","Archer");
   }else if(!v.seat){
+    for(const cell of Object.keys(b.blocked).map(Number)){
+      if(c.options["story_clear"+String.fromCharCode(97+cell)])
+        target(cell,"clear"+String.fromCharCode(97+cell),"Clear");
+    }
     target(t.hunter,"hunter","Hunter");
     if(b.target!==t.hunter)target(b.target,"site",b.target!==t.at?"Go here":c.options.story_enter?"Enter":c.options.story_salvage?"Loot":"Inspect");
   }
@@ -71,7 +79,8 @@ function homestead(v,previous){
   }
   const act=k=>c.options[k]?button("move:"+k,c.options[k],"primary"):"";
   const breadcrumb=t.route?"Crossing":depth?"Yard › Store room › "+name:t.inside?"Yard › Store room":"Outskirts";
-  const tactics=Object.keys(c.options).filter(k=>!k.startsWith("story_tile")).map(act).join("");
+  const tactics=Object.keys(c.options).filter(k=>!k.startsWith("story_tile")&&!k.startsWith("story_clear")).map(act).join("");
+  const obstacles=Object.keys(c.options).filter(k=>k.startsWith("story_clear")).map(k=>button("interact:"+k.slice(6),c.options[k])).join("");
   const moves=Object.keys(c.options).filter(k=>k.startsWith("story_tile")).map(act).join("");
   return `<section class="yard"><small>${escapeText(v.nearby[0].name)} · ${breadcrumb}</small>
     <h2>${t.foe?escapeText(t.foe.name)+" · "+t.foe.hp+" HP":name}</h2>
@@ -86,6 +95,8 @@ function homestead(v,previous){
     ${depth===2?"<p>The regent deals +2 damage when starting a turn at 8 HP or less.</p>":""}
     ${t.hunter!=null?"<p>Patrol nearby. Each move draws the hunter closer. You can slip away if cornered.</p>":""}
     
+    ${obstacles?`<details><summary>Nearby obstacles</summary><div class="actions">${obstacles}</div></details>`:""}
+    ${b.works!=null?"<p>◈ Barricade · stand here to block 2 damage.</p>":""}
     <blockquote>${escapeText(c.log.at(-1))}</blockquote><p>Rosehip tonics × ${c.tonics??1}</p>
     ${!t.foe&&b.target!=null&&c.options[tileKey(b.target)]?button("move:"+tileKey(b.target),"Walk to "+goal.toLowerCase()):""}</div></section>`;
 }
