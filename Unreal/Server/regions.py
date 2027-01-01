@@ -44,7 +44,7 @@ def stream(sql,world,view,civilians):
         data = loaded.get(i,default(i))
         town = civilians["sites"][i] if civilians else None
         result.append(dict(id=i,name=view["towns"][i],resident=NAMES[i],trade=TRADES[i],
-                           visits=data["visits"],trust=data.get("trust",0),
+                           visits=data["visits"],trust=min(5,data.get("trust",0)+int(str(i) in view.get("favors",{}))),
                            history=data.get("history",[]),decision=data.get("decision"),
                            food=town["food"] if town else 8+i,
                            danger=town["danger"] if town else i%4))
@@ -74,6 +74,8 @@ def describe(sql,world,view,civilians):
     local=view["nearby"][0]
     history=local["history"]
     view["greeting"]=history[-1] if history else "Half the road crew came back hungry. Can you spare a ration?"
+    if str(local["id"]) in view.get("favors",{}):
+        view["greeting"]="You came through for us. There’s always room for you at this table."
     choices=[]
     if view["phase"]==0 and not local["decision"]:
         if bag["rations"]:
@@ -252,3 +254,66 @@ def routine(local, day, watches):
     elif local["decision"] == "share" and shift != 3:
         stop, task = 2, "Feeding the road crew"
     return dict(shift=("Dawn", "Day", "Dusk", "Night")[shift], stop=stop, task=task)
+
+
+def commission(c,local):
+    """Freeze an accepted need until the player returns or releases it."""
+    site=local["id"]
+    patron=local["resident"]
+    completed=c.get("favors",{})
+    if c.get("request"):
+        return c["request"]
+    if str(site) in completed:
+        return None
+    if local["trust"]<0:
+        reason,task="You cost us supplies. Help me make it right.","medicine"
+    elif local["danger"]>=3 and site not in c.get("cleared",[]):
+        reason,task="The patrols have driven my crew indoors.","cleared"
+    elif local["food"]<10 and site not in c.get("searched",[]):
+        reason,task="Stores are low. Find out what the old store room holds.","searched"
+    elif local["trust"]>0 and site not in c.get("keys",[]):
+        reason,task="I trust you with this. The pumps fell silent last night.","keys"
+    elif site not in c.get("searched",[]):
+        reason,task="A light came on in the abandoned house.","searched"
+    else:
+        reason,task="The infirmary needs another dose.","medicine"
+    goal={"medicine":"Give one rosehip tonic","cleared":"Defeat the yard hunter",
+          "searched":"Recover the store room supplies","keys":"Recover the sluice key"}[task]
+    return dict(patron=patron,town=local["name"],site=site,reason=reason,goal=goal,task=task)
+
+
+def request_panel(c,local,locked=False):
+    job=commission(c,local)
+    if not job:
+        return None
+    actions={}
+    active=bool(c.get("request"))
+    if not locked and not any(c.get(k) for k in ("trail","ending","fighting","dead")):
+        if not active:
+            actions["pledge"+job["task"]]="Accept request"
+        else:
+            actions["releasejob"]="Release request"
+            complete=(c.get("tonics",1)>0 if job["task"]=="medicine"
+                      else job["site"] in c.get(job["task"],[]))
+            if complete and local["id"]==job["site"]:
+                actions["deliverjob"]="Hand over 1 tonic" if job["task"]=="medicine" else "Report success"
+    return dict(job,active=active,actions=actions)
+
+
+def respond(c,local,key):
+    panel=request_panel(c,local)
+    if not panel or key not in panel["actions"]:
+        raise ValueError("Request unavailable")
+    if key.startswith("pledge"):
+        c["request"]=commission(c,local)
+        line=panel["goal"]
+    elif key=="releasejob":
+        del c["request"]
+        line="The commission is open again."
+    else:
+        job=c.pop("request")
+        if job["task"]=="medicine":
+            c["tonics"]=c.get("tonics",1)-1
+        c.setdefault("favors",{})[str(local["id"])]=job["task"]
+        line=f'{job["patron"]} rewards your help. +100 XP · +1 shard · +1 trust'
+    c["log"]=(c["log"]+[line])[-8:]

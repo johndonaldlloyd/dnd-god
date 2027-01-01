@@ -200,7 +200,8 @@ class Adventure(unittest.TestCase):
         self.assertIn("story_tiler",c["options"])
         c = self.step("story_tiler")
         self.assertEqual(vault.exchange(c,17)[0],5)
-        self.assertEqual(vault.exchange(c,17)[1],1 if 17 in c["trail"]["cover"] else 3)
+        self.assertEqual(c["trail"]["foe"]["marked"],17)
+        self.assertEqual(vault.exchange(c,17)[1],2 if 17 in c["trail"]["cover"] else 4)
         self.assertNotIn("foe",self.step("story_escape")["trail"])
 
     def test_guest_formation(self):
@@ -272,14 +273,69 @@ class Adventure(unittest.TestCase):
         self.step("story_explore")
         self.step("story_survey")
         self.step("story_challenge")
-        for _ in range(12):
-            view=self.db.read(self.owner,self.world)["chapter"]
-            if view.get("dead"):
-                break
-            move=next(k for k in view["options"] if k.startswith("story_tile"))
-            self.step(move)
+        with self.db.transaction() as sql:
+            import chapter,json
+            data=chapter.load(sql,self.world,3)
+            data["hp"]=1
+            sql("UPDATE chapters SET data=? WHERE world=? AND version=3",json.dumps(data),self.world)
+        view=self.step("story_shoot")
         self.assertTrue(view["dead"])
         self.assertFalse(view["options"])
         with self.assertRaises(ValueError):
             self.step("story_tonic")
         self.assertFalse(self.step("restore 2").get("dead"))
+
+    def test_multiclass(self):
+        with self.assertRaises(ValueError):
+            self.step("story_heart")
+        for key in ("explore","survey","enter","survey"):
+            c=self.step("story_"+key)
+            if key=="survey":
+                self.step("story_tile"+chr(97+c["trail"]["board"]["target"]))
+        c=self.step("story_salvage")
+        self.assertEqual(c["growth"]["points"],1)
+        self.assertEqual(self.step("story_heart")["hp"],12)
+        with self.assertRaises(ValueError):
+            self.step("story_heart")
+        self.assertEqual(self.step("restore 7")["growth"]["points"],1)
+
+    def test_forge(self):
+        import chapter
+        c=chapter.start("new 42 0 1 0 0 0 1 Sable",{})
+        c.update(searched=[0,0],keys=[0])
+        for key in ("blade","temper","basket"):
+            chapter.advance(c,"story_"+key)
+        self.assertEqual(chapter.weapon_bonus(c),2)
+        self.assertEqual(chapter.forge(c)["left"],0)
+        with self.assertRaises(ValueError):
+            chapter.advance(c,"story_hollow")
+
+    def test_wild_travel(self):
+        view=self.db.read(self.owner,self.world)
+        key,route=next(iter(view["wildways"].items()))
+        self.step(key)
+        with self.assertRaises(Conflict):
+            self.step("story_cross")
+        c=self.step("story_survey")
+        self.step("story_tile"+chr(97+c["trail"]["board"]["target"]))
+        self.step("story_gather")
+        with self.assertRaises(ValueError):
+            self.step("story_gather")
+        self.step("story_cross")
+        arrival=self.db.read(self.owner,self.world)
+        self.assertEqual(arrival["camp"],route["dest"])
+        self.assertEqual(arrival["watches"],view["watches"]-route["cost"])
+
+    def test_request_and_rewind(self):
+        self.step("take")
+        self.step("story_pledgemedicine")
+        c=self.step("story_deliverjob")
+        self.assertEqual((c["tonics"],c["forge"]["left"],c["growth"]["xp"]),(0,1,100))
+        with self.assertRaises(ValueError):
+            self.step("story_deliverjob")
+        after=self.db.read(self.owner,self.world)
+        self.assertEqual(after["nearby"][0]["trust"],-1)
+        self.assertIsNone(after["request"])
+        c=self.step("restore 2")
+        self.assertEqual(c["forge"]["left"],0)
+        self.assertEqual(self.db.read(self.owner,self.world)["nearby"][0]["trust"],-2)

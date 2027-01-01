@@ -126,6 +126,7 @@ function render(v,previous=null){
     ${battle?`<small>${["Lead","Ally","Foe"][v.turn]} acting · ${v.steps} steps</small>
       <div class="stats">${v.hp.map((hp,i)=>`<div>${["Lead","Ally","Foe"][i]}<b>${hp} HP</b></div>`).join("")}</div>`:`<small>${intro}</small>`}
     ${v.phase===0&&job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
+    ${Object.keys(v.wildways).length?`<small>Wilderness crossings</small><div class="actions">${Object.entries(v.wildways).map(([k,r])=>button("move:"+k,escapeText(r.biome+" → "+r.name)+" · "+r.cost+" watches")).join("")}</div>`:""}
     ${battle?nativeView(v):v.phase===0?roadNetwork(v):`<div class="map">${v.nodes.map((n,i)=>
       `<span class="${v.position===i?"here":""}">${escapeText(n)}</span>`).join("")}</div>`}
     ${v.phase!==0?`<div class="actions">${moves}</div>`:button("tab:talk","Speak with "+local.resident+" →","primary")}
@@ -137,16 +138,16 @@ function render(v,previous=null){
     <section class="dm"><label>Dungeon Master<select id="model">${v.models.map(m=>`<option ${m===selectedModel?"selected":""}>${m}</option>`).join("")}</select></label>
     <p>Offline stays local. Choosing a provider sends scene details when you ask.</p>
     ${button("tell","Narrate scene")}<p role="status" id="story"></p></section><section><small>${local.trade} · Trust ${local.trust}</small>
-    ${face(local)}<p>“${v.greeting}”</p>
+    ${face(local)}<p>“${escapeText(v.greeting)}”</p>${requestCard(v.request)}
     ${job?`<p class="objective">${v.bag.quest?"Underway":"Request"} · ${job.title} (${job.dest+1})</p>`:""}
     <div class="actions">${battle?button("tab:field","Return to battle"):orders||"No decisions available."}</div>
     ${local.history.slice(0,-1).map(h=>`<article>${h}</article>`).join("")}</section>
     <section><small>Companions</small>${companion(v.chapter)}${people}</section></div>
-    <div data-panel="pack" class="split"><section>${portrait(v.hero,v.chapter)}<small>Caravan supplies</small>
+    <div data-panel="pack" class="split"><section>${portrait(v.hero,v.chapter)}${training(v.chapter.growth)}<small>Caravan supplies</small>
     <div class="stats"><div>Rations<b>${v.bag.rations}</b></div><div>Seals<b>${v.bag.seals||0}</b></div>
     <div>Ledger<b>${v.receipt?"Held":"Missing"}</b></div></div>
     <article><small>Road passport</small><p>${pass.credits}/12 lessons · Survival +${pass.survival} ${pass.banner?"⚑ Pathfinder":""}</p></article></section>
-    <section>${equipment(v.chapter)}<small>Frontier relics</small>
+    <section>${equipment(v.chapter)}${smithy(v.chapter.forge)}<small>Frontier relics</small>
     ${v.frontier?`<p>${v.coins} coins · ${v.ore} ore</p>`:""}
     ${v.inventory.map((item,i)=>`<article class="${v.selected===i?"here":""}">${item}</article>`).join("")||"<p>No relics collected yet.</p>"}
     ${v.panel===3?`<div class="actions">${moves}</div>`:v.panel===1&&v.legal.includes("2")?button("move:2","Open inventory"):"<p>Manage relics through the frontier menu.</p>"}
@@ -245,11 +246,11 @@ async function run(op){
       const action=cmd==="restore"?"restore "+value("target"):arg;
       if(cmd==="restore"&&!confirm("Return to this checkpoint and dismiss any guest?"))return;
       await api("move",{id:state.id,version:state.version,action,nonce:crypto.randomUUID().replaceAll("-","")});
-      if(tab!=="pack"&&action.startsWith("story_"))tab="field";
+      if(tab!=="pack"&&!/^story_(pledge|releasejob|deliverjob)/.test(action)&&action.startsWith("story_"))tab="field";
       if(action==="leave"&&state.seat)await lobby();else await read(state.id);
       if(/^[1-9]$/.test(action)&&tab==="field"&&state?.phase===0)window.scrollTo(0,0);
-      if(tab!=="pack"&&action.startsWith("story_")&&state){
-        if(state.chapter.trail||action==="story_backtrack"||state.chapter.place==="chapel"&&!state.chapter.ending){
+      if(tab==="field"&&action.startsWith("story_")&&state){
+        if(state.chapter.trail||action==="story_cross"||action==="story_backtrack"||state.chapter.place==="chapel"&&!state.chapter.ending){
           window.scrollTo(0,0);
         }else if(!state.chapter.fighting&&!sites[action.slice(6)]&&action!=="story_retreat"){
           document.querySelector(".episode")?.scrollIntoView({block:"start"});
@@ -398,4 +399,27 @@ function equipment(c){
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="${glyph[i.key]||glyph.blade}"/></svg>
     <div><b>${i.name}${i.worn?" · Equipped":i.key==="tonic"?" × "+i.count:""}</b><p>${i.effect}</p></div>
     ${i.action?button("move:story_"+i.action,i.worn?"Stow":i.key==="tonic"?"Drink":"Equip"):""}</article>`).join("")}`;
+}
+
+function training(g){
+  return `<article><small>Expedition level ${g.level} · ${g.xp} XP</small>
+    <h2>${g.points} talent points</h2>
+    <p>Find supplies, help Iona and defeat keepers. Earn a point every 100 XP up to level 5. Training outside your class commits your second class.</p>
+    ${g.tracks.map(path=>`<h3>${path.name}${path.active?" ◆":""}</h3>
+    <div class="actions">${path.nodes.map(n=>n.buy?button("move:story_"+n.key,n.label):`<p>${n.known?"✓":"◇"} ${n.label}</p>`).join("")}</div>`).join("")}</article>`;
+}
+
+function smithy(f){
+  return `<article><small>Camp forge · ${f.left} shards</small><h2>${f.rank} reed knife</h2>
+  <p>Cache +1 · Hunter +1 · Watchman +2 · Regent +3</p>
+  ${f.rank==="Epic"?"<p>Fully forged</p>":"<p>Temper for one shard. Spend two more on one permanent finish.</p>"}
+  <div class="actions">${Object.entries(f.recipes).map(([k,s])=>button("move:story_"+k,s)).join("")}</div></article>`;
+}
+
+function requestCard(job){
+  if(!job)return "";
+  return `<article class="commission"><small>${job.active?"Promised to":"Request from"} ${escapeText(job.patron)} · ${escapeText(job.town)}</small>
+    <p>“${escapeText(job.reason)}”</p><b>${escapeText(job.goal)}</b>
+    <p>Return to ${escapeText(job.town)} · 100 XP · 1 shard · 1 trust</p>
+    <div class="actions">${Object.entries(job.actions).map(([k,s])=>button("move:story_"+k,s)).join("")}</div></article>`;
 }

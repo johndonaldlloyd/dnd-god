@@ -24,3 +24,47 @@ class Layout(unittest.TestCase):
                 reached = connected(board["blocked"])
                 self.assertIn(board["target"], reached)
                 self.assertEqual(len(reached)+len(board["blocked"]), 25)
+
+
+class Enemy(unittest.TestCase):
+    def test_crossfire(self):
+        import vault
+        t=dict(at=22,site=0,board=dict(blocked={},target=1),depth=2)
+        c=dict(trail=t,hp=40)
+        vault.start(t)
+        vault.resolve(c,"shoot")
+        self.assertEqual(t["foe"]["marked"],22)
+        vault.resolve(c,"shoot")
+        self.assertIn("support",t["foe"])
+        vault.resolve(c,"disrupt")
+        self.assertNotIn("support",t["foe"])
+        self.assertTrue(t["foe"]["called"])
+
+
+class Requests(unittest.TestCase):
+    def test_local_need_is_frozen_until_release(self):
+        import regions
+        local=dict(id=1,name="Haven",resident="Oren",trust=0,danger=4,food=5)
+        c={"log":[]}
+        self.assertEqual(regions.commission(c,local)["task"],"cleared")
+        regions.respond(c,local,"pledgecleared")
+        local["danger"]=0
+        self.assertEqual(regions.commission(c,local)["task"],"cleared")
+        regions.respond(c,local,"releasejob")
+        self.assertEqual(regions.commission(c,local)["task"],"searched")
+        local.update(trust=2,food=15)
+        self.assertEqual(regions.commission(c,local)["task"],"keys")
+        with self.assertRaises(ValueError):
+            regions.respond(c,local,"pledgesearched")
+
+    def test_paths_require_training_and_limit_classes(self):
+        import chapter
+        c=dict(role=0,hp=14,crowns=[1,2])
+        with self.assertRaises(ValueError):
+            chapter.train(c,"edge")
+        chapter.train(c,"aim")
+        with self.assertRaises(ValueError):
+            chapter.train(c,"herbs")
+        for k in ("edge","heart","iron"):
+            chapter.train(c,k)
+        self.assertEqual(chapter.growth(c)["points"],0)

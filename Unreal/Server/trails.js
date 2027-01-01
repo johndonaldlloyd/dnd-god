@@ -8,9 +8,9 @@ function homestead(v){
   const cells=Array.from({length:25},(_,n)=>n).sort((a,b)=>y(a)-y(b));
   const tiles=[],props=[],buttons=[];
   const depth=t.depth||0;
-  const name=depth?["","Pump gallery","Drowned court"][depth]:b.target==null?"Uncharted ground":t.inside?"Store room":["The dyer’s house","Orchard cottage","The lookout"][b.building];
-  const goal=depth===2?(c.crowns?.includes(t.site)?"Broken throne":"The regent"):depth===1?"Sluice gate":b.target==null?"Follow the lantern":t.inside?t.empty?"Empty stores":"Supplies":"Doorway";
-  const ground=depth?["","#385e63","#52384f"][depth]:t.inside?"#85583c":["#708044","#8b743b","#597064"][b.tint];
+  const name=t.route?escapeText(t.route.biome):depth?["","Pump gallery","Drowned court"][depth]:b.target==null?"Uncharted ground":t.inside?"Store room":["The dyer’s house","Orchard cottage","The lookout"][b.building];
+  const goal=t.route?escapeText(t.route.name):depth===2?(c.crowns?.includes(t.site)?"Broken throne":"The regent"):depth===1?"Sluice gate":b.target==null?"Follow the lantern":t.inside?t.empty?"Empty stores":"Supplies":"Doorway";
+  const ground=t.route?["#896438","#376b68","#63585a"][t.route.kind]:depth?["","#385e63","#52384f"][depth]:t.inside?"#85583c":["#708044","#8b743b","#597064"][b.tint];
   for(const n of cells){
     const a=x(n),d=y(n),target=n===b.target;
     if(n===t.hunter)props.push(actorToken(a,d,235,"#c4392b"));
@@ -18,7 +18,7 @@ function homestead(v){
       tiles.push(`<path transform="translate(${a} ${d})" d="M-57 0L0 -30L57 0L0 30Z" fill="url(#mist)" stroke="#344644"/>`);
       continue;
     }
-    const prop=target&&depth?8:target?t.inside?t.empty?null:4:b.building:b.blocked[n];
+    const prop=target&&t.route?null:target&&depth?8:target?t.inside?t.empty?null:4:b.building:b.blocked[n];
     const edge=n%5===0||n<5;
     if(t.inside&&edge){
       for(const dx of n===0?[-57,57]:[n<5?57:-57]){
@@ -34,6 +34,7 @@ function homestead(v){
       const mark=(t.high.includes(n)?"▲":"")+(t.cover.includes(n)?"◈":"");
       tiles.push(`<text x="${a}" y="${d+7}" font-size="22" fill="#fff4c3" text-anchor="middle">${mark}</text>`);
       if(t.foe.at===n)props.push(actorToken(a,d,235,"#a62c30"));
+      if(t.foe.support===n)props.push(actorToken(a,d,235,"#ee9714"));
     }
     if(prop!=null&&!(t.foe&&target)){
       const size=target&&!t.inside?148:prop===4?73:101;
@@ -59,9 +60,10 @@ function homestead(v){
     ${buttons.join("")}</div><div class="actions">${tactics||"Following the party leader"}</div></section>
     <section class="episode"><div class="prose"><small>Field notes · ${t.seen?.length??25}/25 mapped</small><h2>${t.foe?"Round "+t.foe.round:goal}</h2>
     ${c.joined?`<p>Iona · ${c.formation==="screen"?"Shield line":c.formation==="flank"?"Flanking":"Following"}${t.foe?" · One order per round":""}</p>`:""}
-    ${t.foe?`<div class="actions">${moves}</div>`:`<p>${b.target==null?"Walk into the light to uncover nearby tiles or survey the entire floor.":depth?"Reach the gold marker. Return upstairs at any time outside combat.":t.inside&&t.empty?"A narrow stair leads below the empty shelves.":"Walk to the gold marker to "+(t.inside?"check the supplies.":"enter the building.")}</p>`}
+    ${t.foe?`<div class="actions">${moves}</div>`:`<p>${b.target==null?"Walk into the light to uncover nearby tiles or survey the entire floor.":t.route?"Walk to the marked exit. Travel costs apply when you cross.":depth?"Reach the gold marker. Return upstairs at any time outside combat.":t.inside&&t.empty?"A narrow stair leads below the empty shelves.":"Walk to the gold marker to "+(t.inside?"check the supplies.":"enter the building.")}</p>`}
     ${depth===2?"<p>The regent deals +2 damage when starting a turn at 8 HP or less.</p>":""}
     ${t.hunter!=null?"<p>Patrol nearby. Each move draws the hunter closer. You can slip away if cornered.</p>":""}
+    ${t.foe?.intent?`<p class="objective">${escapeText(t.foe.intent)}</p>`:""}
     <blockquote>${escapeText(c.log.at(-1))}</blockquote><p>Rosehip tonics × ${c.tonics??1}</p>
     ${!t.foe&&b.target!=null&&c.options[tileKey(b.target)]?button("move:"+tileKey(b.target),"Walk to "+goal.toLowerCase()):""}</div></section>`;
 }

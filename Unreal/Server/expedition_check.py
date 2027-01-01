@@ -97,6 +97,23 @@ with sync_playwright() as p:
     for _ in range(4):
         move("backtrack")
     assert guest.evaluate("state.chapter.worn")=="fang"
+    tap("tab:talk")
+    move("pledgemedicine")
+    move("deliverjob")
+    assert guest.evaluate("state.nearby[0].trust")==1
+    tap("tab:pack")
+    for k in ("heart","iron","aim","temper","basket","blade"):
+        move(k)
+    assert guest.evaluate("state.chapter.forge.rank")=="Epic"
+    assert guest.evaluate("state.chapter.learned.length")==3
+    tap("tab:field")
+    tap("roads")
+    route=lead.evaluate("Object.entries(state.wildways)[0]")
+    move(route[0][6:])
+    cross()
+    move("gather")
+    move("cross")
+    assert guest.evaluate("state.camp")==route[1]["dest"]
     assert not errors, errors
-    print("Two players defeated the regent and returned with the River fang.")
+    print("Two players cleared the vault, fulfilled a request, trained, forged and crossed the wilds.")
     browser.close()

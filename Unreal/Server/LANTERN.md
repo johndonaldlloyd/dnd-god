@@ -18,3 +18,23 @@ From Unreal/Server with a compiled engine and dependencies, run python -m unitte
 Schema 1 saves require no migration. Unmapped legacy floors remain visible until movement. Trails keep the current layout and position. Keys, discoveries, rewards and formations are optional chapter fields restored by the ordinary checkpoint flow.
 
 With PostgreSQL and the local engine available, VAULT_LOAD=1 python load.py runs the full vault journey in 100 paired worlds. It checks guest orders, WebSocket versions, and the final equipped reward. The default load.py still exercises the original road journey.
+
+## Training and the forge
+
+Open Pack on an active expedition. Each 100 XP grants one point up to level five. Each class has two talents and the first unlocks the second. Your starting class holds one of the two class slots. The first talent bought elsewhere selects your other class. This advancement belongs to the expedition hero and is separate from the native frontier level and guest passport.
+
+Iona, proof, ledger and sluice gate milestones each grant 50 XP. Unique caches, hunters, watchmen and fulfilled requests grant 100 each. Each regent grants 200. Earlier checkpoints receive credit from their stored milestones. No grinding or manual conversion is required.
+
+Temper the reed knife in Pack, then select a permanent offensive or defensive finish. Cache and hunter victories each supply one shard, watchmen two and regents three. A weapon must be equipped for its bonuses to apply.
+
+## Roads and requests
+
+Open Roads to choose a direct road or an optional generated crossing. Explore Copperwood, Salt fen and Ash ridge with the same map controls as the yards. Gather at the marked exit before continuing. The edge grants one resource per timeline, including reverse travel. Only crossing spends the ordinary road cost. Turning back stays at the departure town.
+
+Use Talk or the resident marker to accept a local request. Residents consider danger, trust, shortages and past victories. Return to the original town to report success. One request can be held at a time and each settlement pays once. A medicine delivery consumes one tonic. Favors and their trust bonus follow chapter checkpoints.
+
+Combat now warns of marked tiles, retreats and supporting archers. Moving off a marked tile avoids its extra damage. Drive off a reinforcement to remove its crossfire, or finish the leader. Kill shots still cancel the reply.
+
+## Paired stress route
+
+With a disposable PostgreSQL TEST_DATABASE_URL, run WILD_LOAD=1 python load.py from Unreal/Server. It extends the vault run through a resident request, multiclass training, forging and a wilderness crossing. It checks each WebSocket version and guest read, then verifies the destination, equipment, training and favor. Use python expedition_check.py for a two-client browser walkthrough against a disposable local server.

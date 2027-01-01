@@ -139,14 +139,18 @@ class Store:
         civilians = json.loads(data) if data else None
         seat = int(actor != lead)
         _, view = simulate(f"step {int(bool(guest))} {help_flag} {seat} -", save)
+        story=chapter.load(sql,world,version)
+        view["favors"]=story.get("favors",{})
         regions.describe(sql,world,view,civilians)
+        view["request"]=regions.request_panel(story,view["nearby"][0],seat or view["phase"]!=0)
         if seat or (guest and view["phase"]==2):
             view["choices"]=[]
             view["worldActions"]=[]
         home = level if level and seat else view["level"]
         _, passport = simulate(f"passport {home} {view['level']} {marks or 0}")
         view.update(civilians=settlements.summary(civilians,view),passport=passport, visitor=hero or "Ally", home=home)
-        view["chapter"]=chapter.describe(chapter.load(sql,world,version),view,seat)
+        view["chapter"]=chapter.describe(story,view,seat)
+        view["wildways"]={} if seat else chapter.routes(view["chapter"],view,world)
         if view["chapter"].get("trail") or view["chapter"].get("dead") or view["chapter"].get("fighting"):
             view.update(legal="",choices=[],worldActions=[])
         return dict(view, id=world, version=version, seat=seat, paired=bool(guest))
@@ -173,7 +177,28 @@ class Store:
                     raise Conflict
                 if seat and action not in chapter.describe(story,view,seat)["options"]:
                     raise PermissionError
-                if action=="story_bracegate":
+                if action.startswith("story_pledge") or action in ("story_releasejob","story_deliverjob"):
+                    local=regions.stream(sql,world,view,settlements.status(sql,world))[0]
+                    regions.respond(story,local,action[6:])
+                elif action.startswith("story_road"):
+                    chapter.depart(story,view,world,action)
+                elif action=="story_cross":
+                    if "cross" not in chapter.options(story):
+                        raise Conflict
+                    route=story["trail"]["route"]
+                    key=str(route["dest"]+1)
+                    if key not in view["legal"] or story["trail"]["site"]!=view["camp"]:
+                        raise Conflict
+                    plan=regions.party(sql,world).get("stance","advance")
+                    save,arr=simulate(f"tactics {regions.STANCES.index(plan)} {int(bool(guest))} {flag} 0 {key}",save)
+                    if arr["arrived"]:
+                        regions.arrive(sql,world,arr["camp"])
+                    flag=arr["help"]
+                    story.setdefault("crossings",[]).append(route["edge"])
+                    story["crossings"]=sorted(set(story["crossings"]))
+                    del story["trail"]
+                    story["place"]="quay"
+                elif action=="story_bracegate":
                     if not seat or action not in chapter.describe(story,view,seat)["options"]:
                         raise PermissionError
                     story["braced"]=True
@@ -214,6 +239,7 @@ class Store:
             if view["arrived"]:
                 regions.arrive(sql,world,view["camp"])
             if action in regions.ACTIONS:
+                view["favors"]=story.get("favors",{})
                 regions.act(sql,world,view,action)
             if action=="clock":
                 settlements.toggle(sql,world,view)

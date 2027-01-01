@@ -336,6 +336,7 @@ function encounter(v){
   <small>Trust ${resident.trust} · ${v.routine.shift} · ${escapeText(v.routine.task)}</small>
   <p class="answer" aria-live="polite">“${escapeText(v.greeting)}”</p>
   <div class="actions topics">${button("topic:memory","Your story")}${button("topic:work","Your work")}${button("topic:road","The road")}</div>
+  ${requestCard(v.request)}
   ${v.bag.quest||v.offer?`<p class="objective">${escapeText((v.bag.quest||v.offer).title)}</p>`:""}
   <div class="actions">${moves.map(c=>button("move:"+c.key,escapeText(c.label))).join("")}
   ${button("tab:talk","Speak freely")}</div></dialog>`;
