@@ -40,6 +40,14 @@ with sync_playwright() as p:
                 document.querySelector(".worldCanvas").dataset.striding="yes";
         });
     }""")
+    assert page.evaluate("""() => {
+        const floor=BABYLON.Engine.LastCreatedScene.getMeshByName("district");
+        return floor.material.emissiveTexture.isReady()
+            && floor.material.emissiveTexture.name===landscape(state).port.art
+            && document.querySelector(".worldCanvas").dataset.landscape===String(landscape(state).seed);
+    }""")
+    if os.getenv("CAPTURE"):
+        page.screenshot(path=os.environ["CAPTURE"]+".quay.png")
     page.keyboard.press("ArrowDown")
     page.locator('[data-striding="yes"]').wait_for()
     turn(0)
