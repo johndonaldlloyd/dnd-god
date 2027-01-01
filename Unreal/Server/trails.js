@@ -48,6 +48,18 @@ function homestead(v){
     }
     if(c.options[tileKey(n)])buttons.push(`<button class="step" data-x="${a/6}" data-y="${d/5}" data-op="move:${tileKey(n)}" aria-label="${target?goal:c.options[tileKey(n)]}"></button>`);
   }
+  // Place the interaction above the feet, leaving the ground tile available for movement.
+  function target(n,key,label){
+    if(n==null||t.seen&&!t.seen.includes(n))return;
+    buttons.push(`<button class="step worldTarget" data-x="${x(n)/6}" data-y="${(y(n)-64)/5}" data-op="interact:${key}">${label}</button>`);
+  }
+  if(t.foe){
+    target(t.foe.at,"enemy","Target");
+    if(c.options.story_disrupt)target(t.foe.support,"archer","Archer");
+  }else if(!v.seat){
+    target(t.hunter,"hunter","Hunter");
+    if(b.target!==t.hunter)target(b.target,"site",b.target!==t.at?"Go here":c.options.story_enter?"Enter":c.options.story_salvage?"Loot":"Inspect");
+  }
   const act=k=>c.options[k]?button("move:"+k,c.options[k],"primary"):"";
   const tactics=Object.keys(c.options).filter(k=>!k.startsWith("story_tile")).map(act).join("");
   const moves=Object.keys(c.options).filter(k=>k.startsWith("story_tile")).map(act).join("");
@@ -85,7 +97,6 @@ function positionTrail(v,previous){
   for(const path of queue){
     const n=path.at(-1);
     if(n===t.at){
-      if(c.joined)props.push(actorToken(a+(c.formation==="flank"?42:-30),d-9,0,"#428f93"));
       const frames=path.map(m=>{
         const dx=m%5-n%5,dy=Math.floor(m/5)-Math.floor(n/5);
         return {transform:`translate(${57*(dx-dy)}px,${30*(dx+dy)}px)`};

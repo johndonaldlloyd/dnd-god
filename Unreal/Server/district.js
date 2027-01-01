@@ -31,7 +31,10 @@ function fieldMap(v){
   const c=v.chapter;
   const flood=c.campaign.law==="Rising water"&&!c.ending&&!c.flooded;
   const ready=v.bag.quest&&v.choices.some(a=>a.key==="resolve");
-  const aim=ready?"Finish road work · claim 1 seal":c.ending?"Continue along the regional roads":c.place==="bridge"?"Choose how to pass the collector":c.place==="ferry"?"Talk to Iona about the crossing":c.proof?"Take the names to the bridge":c.joined?"Search the chapel for the names":"Find the twelve missing passengers";
+  const job=v.bag.quest;
+  const route=job&&!v.seat&&job.dest!==v.camp;
+  const aim=ready?"Finish road work · claim 1 seal":route?"Road work · "+v.towns[job.dest]:c.ending?"Continue along the regional roads":c.place==="bridge"?"Choose how to pass the collector":c.place==="ferry"?"Talk to Iona about the crossing":c.proof?"Take the names to the bridge":c.joined?"Search the chapel for the names":"Find the twelve missing passengers";
+  const inspect=c.ending||c.place==="quay"?"inspect":"interact:"+c.place;
   const markers=Object.keys(sites).filter(k=>c.options["story_"+k]).map(k=>
     `<button class="pin pin-${k}" data-op="move:story_${k}" aria-label="Visit ${siteNames[k]}"><span>${siteNames[k]}</span></button>`).join("");
   return `<div class="stage"><div class="lens"><div class="plate ${c.campaign.tone.toLowerCase()}">
@@ -40,7 +43,7 @@ function fieldMap(v){
     </div><div class="destinations">
     ${markers}
     ${c.options.story_explore?button("move:story_explore","Outskirts ↗","trailhead"):""}
-    </div></div><div class="fieldGoal">${button(ready?"tab:quests":c.ending?"roads":c.place==="quay"?"tab:quests":"inspect",escapeText(aim)+" ›")}</div><div class="maptools">${button("camera","Wide")}${button("roads","Roads")}${button("focus","Centre")}${button("inspect",c.ending?"Epilogue":({ferry:"Talk to Iona",chapel:"Investigate",bridge:"Choices",quay:"Story"})[c.place],"primary")}</div>
+    </div></div><button hidden class="nearAction" data-op="interact:quay"></button><div class="fieldGoal">${button(ready||route?"interact:work":c.ending?"roads":c.place==="quay"?"tab:quests":inspect,escapeText(aim)+" ›")}</div><div class="maptools">${button("camera","Wide")}${button("roads","Roads")}${button("focus","Centre")}${button(inspect,c.ending?"Epilogue":({ferry:"Talk to Iona",chapel:"Investigate",bridge:"Choices",quay:"Story"})[c.place],"primary")}</div>
     <div class="travelTip">${v.seat?"Following the party leader":c.dead?"Fallen":c.ending?"Take the road onward":flood?"Flood in "+(6-(c.tide||0))+" trips · up to −3 HP":"Drag to steer · Tap to walk"}</div>${encounter(v)}</div>`;
 }
 const art={};
@@ -117,10 +120,10 @@ function mountField(v,previous){
     go(sites[c.place]);
     w.place=c.place;
   }
+  const nearby=el.closest(".stage").querySelector(".nearAction");
   function highlight(key){
-    go(sites[key]);
-    const marker=document.querySelector(".pin-"+key);
-    marker?.focus({preventScroll:true});
+    w.path=[];
+    inspectTarget(v,key);
   }
   // Keep controls outside the camera transform. Screen taps use its live inverse.
   const lens=el.closest(".lens"),plate=el.parentElement;
@@ -168,6 +171,10 @@ function mountField(v,previous){
     if(v.seat||c.dead||busy)return;
     const box=el.getBoundingClientRect();
     const p=[530*(e.clientX-box.left)/box.width,662*(e.clientY-box.top)/box.height];
+    if(!c.ending){
+      if(Math.abs(p[0]-326)<25&&p[1]>=132&&p[1]<=213)return highlight("bridge");
+      if(!c.stolen&&!c.joined&&Math.abs(p[0]-358)<24&&p[1]>=345&&p[1]<=426)return highlight("ferry");
+    }
     for(const [key,xy] of Object.entries(sites)){
       if(c.options["story_"+key]&&length2d(p,[xy[0],xy[1]-26])<30)return highlight(key);
     }
@@ -212,7 +219,7 @@ function mountField(v,previous){
   function draw(now){
     if(!el.isConnected||tab!=="field")return;
     frame=requestAnimationFrame(draw);
-    if(!visible||document.hidden||document.querySelector("dialog[open]")){release();last=now;return;}
+    if(!visible||document.hidden||document.querySelector("#resident[open]")){release();last=now;return;}
     if(now-last<(reduced?200:steer||w.path.length?15:30))return;
     const dt=Math.min(70,now-last),t=reduced?0:now/1000;
     last=now;
@@ -245,6 +252,15 @@ function mountField(v,previous){
       }
     }
     const [x,y]=w.at;
+    if(!v.seat&&!c.dead&&!c.ending){
+      const near=Object.keys(sites).find(k=>(c.options["story_"+k]||k===c.place&&k!=="quay")&&length2d(w.at,sites[k])<36);
+      if(nearby.hidden===Boolean(near))nearby.hidden=!near;
+      if(near&&nearby.dataset.target!==near){
+        nearby.dataset.target=near;
+        nearby.dataset.op="interact:"+near;
+        nearby.textContent=(near===c.place?"Speak · ":"Visit · ")+siteNames[near];
+      }
+    }
     const actors=[];
     if(!c.dead)actors.push([c.kin,x,y,73,"#27776cbd",w.flip,moved&&!reduced?Math.floor(w.distance/16)%4:null]);
     if(c.joined)actors.push(follow("iona",-1,dt));
@@ -260,6 +276,15 @@ function mountField(v,previous){
       resident.style.top=(py-36)/662*100+"%";
     }
     actors.sort((a,b)=>a[2]-b[2]).forEach(args=>figure(g,...args));
+    if(!c.ending&&!v.seat){
+      for(const [kind,x,y,h] of actors){
+        if(kind!=="guard"&&(kind!=="iona"||c.joined))continue;
+        ellipse(g,x,y-h-8,10,10,"#142324ee");
+        g.strokeStyle="#f3cd7c";g.lineWidth=1;g.stroke();
+        g.font="bold 15px Georgia";g.fillStyle="#ffdf9c";g.textAlign="center";
+        g.fillText(kind==="guard"?"!":"…",x,y-h-4);
+      }
+    }
     for(let i=0;i<33;i++){
       const a=(i*111+t*9)%530,b=(i*43+t*15)%662;
       ellipse(g,a+Math.sin(t+i)*9,b,1.7,1,"rgba(255,222,135,"+(.5+.35*Math.sin(t*2+i))+")");
@@ -289,6 +314,7 @@ function bridgeView(v){
   }).join("");
   return `<div class="spanScene">
     <canvas width="1000" height="1000" aria-label="Collector opposite your party on the bridge"></canvas>
+    <button class="enemyTarget" data-op="interact:collector" aria-label="Inspect collector and choose action">Target</button>
     <div class="duel"><span>${v.hero} · ${c.hp} HP</span><span>Collector · ${c.enemy} HP</span></div>
     <div class="threat">${["Sweep across center","Hook both sides","Volley outside cover"][turn]} · ${4+c.risk} damage</div>
     <div class="targets">${lanes}</div></div>`;
@@ -424,6 +450,7 @@ function encounter(v){
   <p class="answer" aria-live="polite">“${escapeText(v.greeting)}”</p>
   <div class="actions topics">${button("topic:memory","Your story")}${button("topic:work","Your work")}${button("topic:road","The road")}</div>
   ${requestCard(v.request)}
+  ${v.bag.quest&&!v.seat&&v.bag.quest.dest!==v.camp?button("interact:work","Plan the journey"):""}
   ${v.bag.quest||v.offer?`<p class="objective">${escapeText((v.bag.quest||v.offer).title)}</p>`:""}
   <div class="actions">${moves.map(c=>button("move:"+c.key,escapeText(c.label))).join("")}
   ${button("tab:talk","Speak freely")}</div></dialog>`;
