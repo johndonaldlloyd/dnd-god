@@ -103,3 +103,39 @@ class Adventure(unittest.TestCase):
         self.assertEqual(c["campaign"]["title"],"Rain")
         self.assertTrue(c["flooded"])
         self.assertEqual(c["hp"],7)
+
+    def bells(self):
+        for key in ["chapel","readbook","sun","reed","moon","descend"]:
+            c=self.step("story_"+key)
+        return c
+
+    def test_bells_and_evidence(self):
+        with self.assertRaises(ValueError):
+            self.step("story_descend")
+        self.bells()
+        self.step("story_chest")
+        with self.assertRaises(ValueError):
+            self.step("story_arrest")
+        self.assertEqual(self.step("story_winch")["hp"],8)
+        self.assertEqual(self.step("story_rescue")["verdict"],"rescue")
+        self.step("restore 8")
+        for key in ["ascend","search","descend","arrest"]:
+            c=self.step("story_"+key)
+        self.assertEqual(c["verdict"],"arrest")
+        self.assertFalse(c["options"])
+
+    def test_alarm_cannot_stack(self):
+        for key in ["chapel","readbook"]+["moon"]*6+["bridge","fight"]:
+            c=self.step("story_"+key)
+        self.assertEqual(c["enemy"],17)
+
+    def test_ratchet(self):
+        self.bells()
+        with self.db.transaction() as sql:
+            sql("UPDATE worlds SET guest=? WHERE id=?",self.guest,self.world)
+        with self.assertRaises(PermissionError):
+            self.step("story_bracegate")
+        self.db.change(self.guest,self.world,6,"brace","story_bracegate")
+        with self.assertRaises(PermissionError):
+            self.db.change(self.guest,self.world,7,"twice","story_bracegate")
+        self.assertEqual(self.step("story_winch")["hp"],10)
