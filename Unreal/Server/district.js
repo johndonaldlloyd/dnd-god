@@ -40,14 +40,14 @@ function fieldMap(v){
     <div class="travelTip">${v.seat?"Following the party leader":c.dead?"Fallen":c.ending?"Take the road onward":flood?"Flood in "+(6-(c.tide||0))+" trips · up to −3 HP":"Tap the path to walk · Names to travel"}</div>${encounter(v)}</div>`;
 }
 const art={};
-for(const [name,file] of Object.entries({heroes:"heroes.png",cast:"cast.webp"})){
+for(const [name,file] of Object.entries({stride:"stride.webp",heroes:"heroes.png",cast:"cast.webp"})){
   art[name]=new Image();
   art[name].src="/"+file;
 }
 function ellipse(g,x,y,w,h,color){
   g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI*2);g.fillStyle=color;g.fill();
 }
-function figure(g,kind,x,y,height,glow,flip=false){
+function figure(g,kind,x,y,height,glow,flip=false,step=null){
   const hero=typeof kind==="number", img=hero?art.heroes:art.cast;
   if(!img.naturalWidth)return;
   const [left,right]=hero?[kind/3,(kind+1)/3]:
@@ -60,7 +60,10 @@ function figure(g,kind,x,y,height,glow,flip=false){
     g.strokeStyle="#ffe6a1";g.lineWidth=1.6;g.stroke();
   }
   if(flip)g.scale(-1,1);
-  g.drawImage(img,left*img.naturalWidth,0,sw,img.naturalHeight,-w/2,-height,w,height);
+  if(hero&&step!==null&&art.stride.naturalWidth){
+    const side=art.stride.naturalWidth/4;
+    g.drawImage(art.stride,step*side,kind*side,side,side,-height*.52,-height,height,height);
+  }else g.drawImage(img,left*img.naturalWidth,0,sw,img.naturalHeight,-w/2,-height,w,height);
   g.restore();
 }
 let walk=null,frame=0,visibility=null;
@@ -69,7 +72,7 @@ function stopField(){
   visibility?.disconnect();
   visibility=null;
 }
-function mountField(v){
+function mountField(v,previous){
   stopField();
   const el=document.querySelector(".plate canvas");
   if(tab!=="field")return;
@@ -77,7 +80,7 @@ function mountField(v){
   if(room){walk=null;return mountInterior(v,room);}
   inside=null;
   const arena=document.querySelector(".nativeBoard canvas,.spanScene canvas");
-  if(arena)return mountBattle(v,arena);
+  if(arena)return mountBattle(v,arena,previous);
   if(!el)return;
   const c=v.chapter, reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Cap the overlay's backing store on phones. The painted plate stays full resolution.
@@ -138,6 +141,7 @@ function mountField(v){
     if(w.path.length){
       const target=w.path[0],d=length2d(w.at,target);
       w.flip=target[0]<w.at[0];
+      w.distance=(w.distance||0)+Math.min(d,dt*.28);
       if(d<=dt*.28)w.at=w.path.shift();
       else w.at=mix(w.at,target,dt*.28/d);
       let a=w.at;
@@ -151,7 +155,7 @@ function mountField(v){
     }
     const [x,y]=w.at;
     const actors=[];
-    if(!c.dead)actors.push([c.kin,x,y,73+(w.path.length?Math.sin(t*24)*2:0),"#27776cbd",w.flip]);
+    if(!c.dead)actors.push([c.kin,x,y,73,"#27776cbd",w.flip,w.path.length&&!reduced?Math.floor(w.distance/21)%4:null]);
     if(c.joined)actors.push(["iona",x-32,y+17,66]);
     else if(!c.stolen)actors.push(["iona",358,426,61]);
     if(v.paired)actors.push(["ally",x+30,y+16,65]);
@@ -204,7 +208,7 @@ function cell(i){
   const x=i%5,y=Math.floor(i/5);
   return [212+53*(x-y),78+27*(x+y)];
 }
-function drawNative(v,canvas,g){
+function drawNative(v,canvas,g,old,t){
   const board=canvas.parentNode;
   const active=v.tiles.indexOf("ABX"[v.turn]);
   const offsets={W:-5,S:5,A:-1,D:1};
@@ -232,24 +236,62 @@ function drawNative(v,canvas,g){
   }
   for(const [i,t] of [...v.tiles].entries()){
     if(!"ABX".includes(t))continue;
-    const [x,y]=cell(i);
-    figure(g,({A:v.chapter.kin,B:"ally",X:"guard"})[t],x,y+4,68,i===active?"#ecc565":"");
+    const start=old?.tiles.indexOf(t)??-1;
+    const [x,y]=mix(cell(start<0?i:start),cell(i),Math.min(1,t*2));
+    figure(g,({A:v.chapter.kin,B:"ally",X:"guard"})[t],x,y+4,68,i===active?"#ecc565":"",start>i,t<.5&&start!==i?Math.floor(t*8):null);
+    const idx="ABX".indexOf(t);
+    if(old)impact(g,x,y-45,old.hp[idx]-v.hp[idx],t);
+
   }
 }
-function mountBattle(v,canvas){
+function impact(g,x,y,loss,t){
+  if(!loss||t>=1||t<0)return;
+  g.save();
+  g.globalAlpha=Math.min(1,(1-t)*3);
+  g.strokeStyle=loss>0?"#ffce80":"#92ffcb";
+  g.lineWidth=3;
+  for(let i=0;i<12;i++){
+    const a=Math.PI*i/6,r=10+55*t;
+    g.beginPath();g.moveTo(x+Math.cos(a)*r,y+Math.sin(a)*r);
+    g.lineTo(x+Math.cos(a)*(r+12),y+Math.sin(a)*(r+12));g.stroke();
+  }
+  g.fillStyle=g.strokeStyle;g.strokeStyle="#211116";g.lineWidth=5;
+  g.font="bold 29px Georgia";g.textAlign="center";
+  const label=loss>0?"−"+loss:"+"+(-loss);
+  g.strokeText(label,x,y-46*t);g.fillText(label,x,y-46*t);
+  g.restore();
+}
+function mountBattle(v,canvas,previous){
   const g=canvas.getContext("2d");
   g.setTransform(2,0,0,2,0,0);
-  const c=v.chapter;
+  const c=v.chapter, before=previous?.chapter;
+  const sameBattle=v.tiles?previous?.tiles:before?.fighting&&before.round+1===c.round;
+  const animate=sameBattle&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const start=performance.now();
   function paint(){
-    if(!canvas.isConnected)return;
+    if(!canvas.isConnected||tab!=="field")return;
+    const t=animate?Math.min(1,(performance.now()-start)/710):1;
     g.clearRect(0,0,530,500);
-    if(v.tiles)return drawNative(v,canvas,g);
-    figure(g,"guard",250,176,113,"#b73133ae");
+    if(v.tiles)return drawNative(v,canvas,g,animate?previous:null,t);
+    const from=animate?before:c;
+    const x=118+132*(from.lane+(c.lane-from.lane)*Math.min(1,t*2.5));
+    const hit=from.enemy-c.enemy,loss=from.hp-c.hp;
+    const surge=hit?Math.sin(Math.PI*Math.min(1,t*2.5)):0;
+    const lunge=loss>0?Math.sin(Math.PI*Math.max(0,Math.min(1,(t-.39)*2.5))):0;
+    figure(g,"guard",250+(x-250)*lunge*.42,176+80*lunge,113,"#b73133ae");
     if(c.joined)figure(g,"iona",75,242,84);
     if(v.paired)figure(g,"ally",413,241,88,c.aid?"#e3b64d":"");
-    figure(g,c.kin,[118,250,382][c.lane],380,129,"#1d8e84c9");
+    figure(g,c.kin,x+(250-x)*surge*.5,380-100*surge,129,"#1d8e84c9",from.lane>c.lane,
+      from.lane!==c.lane&&t<.4?Math.floor(t*10):null);
+    impact(g,250,131,hit,(t-.17)*1.3);
+    impact(g,x,346,loss,(t-.51)*2.08);
   }
-  paint();
+  function tick(){
+    paint();
+    if(animate&&performance.now()-start<710)frame=requestAnimationFrame(tick);
+    else if(animate)paint();
+  }
+  tick();
   for(const img of Object.values(art))if(!img.complete)img.addEventListener("load",paint,{once:true});
 }
 

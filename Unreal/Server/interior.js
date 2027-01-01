@@ -49,13 +49,13 @@ function mountInterior(v,canvas){
   g.setTransform(2,0,0,2,0,0);
   const key=v.id+(c.below?"below":"chapel");
   if(!inside||inside.key!==key)inside={key,at:[200,348]};
-  function paint(){
+  function paint(step=null,flip=false){
     if(!canvas.isConnected)return;
     g.clearRect(0,0,400,500);
     const [x,y]=inside.at;
     if(c.joined)figure(g,"iona",x-32,y+9,62);
     if(v.paired)figure(g,"ally",x+31,y+6,64);
-    figure(g,c.kin,x,y,72,"#34684dcc");
+    figure(g,c.kin,x,y,72,"#34684dcc",flip,step);
   }
   function walkTo([x,y]){
     const dest=[Math.max(101,Math.min(291,x)),Math.max(244,Math.min(397,y))];
@@ -65,7 +65,7 @@ function mountInterior(v,canvas){
       const t=matchMedia("(prefers-reduced-motion: reduce)").matches?1:
         Math.min(1,(now-start)/Math.max(1,3*length2d(from,dest)));
       inside.at=mix(from,dest,t);
-      paint();
+      paint(t<1?Math.floor(t*length2d(from,dest)/16)%4:null,dest[0]<from[0]);
       if(t<1)frame=requestAnimationFrame(animate);
     }
     animate(start);
@@ -78,5 +78,5 @@ function mountInterior(v,canvas){
     inside.step=dir=>walkTo(inside.at.map((a,i)=>a+dir[i]*24));
   }else inside.step=null;
   paint();
-  for(const img of Object.values(art))if(!img.complete)img.addEventListener("load",paint,{once:true});
+  for(const img of Object.values(art))if(!img.complete)img.addEventListener("load",()=>paint(),{once:true});
 }
