@@ -77,6 +77,9 @@ with sync_playwright() as p:
     assert guest.evaluate("state.chapter.tonics")==2
     tap("move:story_backtrack")
     turn(11)
+    for page in (lead,guest):
+        page.locator(".pursuitNote").wait_for()
+        assert page.evaluate("state.chapter.trail.pursuit.distance>1")
     tap("move:story_backtrack")
     turn(12)
     def move(key,actor=lead):

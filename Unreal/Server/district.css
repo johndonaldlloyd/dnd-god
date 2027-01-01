@@ -222,3 +222,4 @@ footer{z-index:10}
 .plot.roaming{touch-action:none;user-select:none}
 .walkHint{color:#e9d6ae;font:13px system-ui;margin:2px auto 10px}
 .hitNumber{font:900 31px system-ui;stroke:#160d0b;stroke-width:6;paint-order:stroke;text-anchor:middle}
+.pursuitNote{color:#ffcca8;background:#461c18;border-left:3px solid #ff9068;padding:8px;font:600 14px system-ui;margin:6px 0}

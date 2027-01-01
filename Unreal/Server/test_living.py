@@ -68,3 +68,21 @@ class Requests(unittest.TestCase):
         for k in ("edge","heart","iron"):
             chapter.train(c,k)
         self.assertEqual(chapter.growth(c)["points"],0)
+
+class Pursuit(unittest.TestCase):
+    def test_detour_and_interception(self):
+        import vault
+        t=dict(board=dict(blocked={"1":3}),hunter=0,at=2,site=0,empty=True,inside=False)
+        self.assertEqual(vault.pursuit(t),dict(distance=4,next=5))
+        for expected in (5,6,7):
+            vault.patrol(dict(trail=t))
+            self.assertEqual(t["hunter"],expected)
+        self.assertIsNone(vault.pursuit(t)["next"])
+        self.assertEqual(set(vault.choices(dict(trail=t),{})),{"challenge","slip"})
+
+    def test_no_walk_through_hunter(self):
+        import vault
+        t=dict(board=dict(blocked={str(n):3 for n in range(5,25)}),hunter=2,at=0,site=0,inside=False,pursuitVersion=1)
+        moves=vault.choices(dict(trail=t),dict(tileb="Walk",tiled="Walk"))
+        self.assertNotIn("tiled",moves)
+        self.assertIn("corner",moves["tileb"])
