@@ -47,7 +47,9 @@ with sync_playwright() as p:
     lead.wait_for_function("() => !busy")
     lead.keyboard.press("ArrowUp")
     turn(4)
-    for n,action in [(5,"enter"),(7,"salvage")]:
+    for n,action in [(6,"enter"),(9,"salvage")]:
+        tap("move:story_survey")
+        turn(n-1)
         assert lead.evaluate("state.chapter.trail")==guest.evaluate("state.chapter.trail")
         assert guest.locator(".plot button").count()==0
         tap("move:"+lead.evaluate("tileKey(state.chapter.trail.board.target)"))
@@ -56,9 +58,9 @@ with sync_playwright() as p:
         turn(n+1)
     assert guest.evaluate("state.chapter.tonics")==2
     tap("move:story_backtrack")
-    turn(9)
+    turn(11)
     tap("move:story_backtrack")
-    turn(10)
+    turn(12)
     assert not errors, errors
     print("Two players completed a shared outing with one loot award.")
     browser.close()

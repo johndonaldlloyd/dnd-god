@@ -162,6 +162,8 @@ class Adventure(unittest.TestCase):
         def walk(trail):
             self.step("story_tile"+chr(97+trail["board"]["target"]))
         yard = self.step("story_explore")["trail"]
+        self.assertIsNone(yard["board"]["target"])
+        yard = self.step("story_survey")["trail"]
         with self.assertRaises(ValueError):
             self.step("story_enter")
         with self.assertRaises(Conflict):
@@ -170,6 +172,7 @@ class Adventure(unittest.TestCase):
             self.step("story_tile"+chr(97+int(next(iter(yard["board"]["blocked"])))))
         walk(yard)
         room = self.step("story_enter")["trail"]
+        room = self.step("story_survey")["trail"]
         walk(room)
         self.assertEqual(self.step("story_salvage")["tonics"], 2)
         with self.assertRaises(ValueError):
@@ -177,7 +180,7 @@ class Adventure(unittest.TestCase):
         self.assertEqual(self.step("story_backtrack")["trail"]["board"],yard["board"])
         self.assertNotIn("trail",self.step("story_backtrack"))
         self.assertTrue(self.step("story_explore")["trail"]["empty"])
-        self.assertEqual(self.step("restore 3")["trail"],room)
+        self.assertEqual(self.step("restore 5")["trail"],room)
 
     def test_tonic(self):
         self.bells()

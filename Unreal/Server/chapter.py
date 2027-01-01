@@ -138,10 +138,38 @@ def floor(seed, indoor):
     return dict(blocked=blocked, target=target, building=digest[26]%3, tint=digest[27]%3)
 
 
+def distance(a,b):
+    return abs(a%5-b%5)+abs(a//5-b//5)
+
+
+def reveal(c, survey=False):
+    t = c["trail"]
+    key = f'{t["site"]}/{int(t["inside"])}/{t.get("depth",0)}'
+    maps = c.setdefault("maps", {})
+    lit = [n for n in range(25) if distance(n,t["at"]) <= 2]
+    t["lit"] = lit
+    t["seen"] = maps[key] = sorted(set(maps.get(key, [])) | set(range(25) if survey else lit))
+
+
+def visible_chapter(c):
+    if "trail" not in c:
+        return c
+    t = c["trail"]
+    seen = t.get("seen",range(25))
+    b = t["board"]
+    clipped = dict(b, blocked={n:p for n,p in b["blocked"].items() if int(n) in seen})
+    if b["target"] not in seen:
+        clipped.update(target=None, building=None)
+    return dict(c,trail=dict(t,board=clipped))
+
+
 def trail_options(trail):
     board = trail["board"]
     actions = {"backtrack":"Leave building" if trail["inside"] else "Return to district"}
-    for n in range(25):
+    known = trail.get("seen",range(25))
+    if len(known)<25:
+        actions["survey"]="Survey the area"
+    for n in known:
         if str(n) not in board["blocked"] and n != trail["at"]:
             actions["tile"+chr(97+n)] = f"Walk to {chr(65+n%5)}{1+n//5}"
     if board["target"] == trail["at"]:
@@ -158,10 +186,15 @@ def travel(c, key, world, site):
         c["trail"] = dict(seed=seed, site=site, inside=False, at=22,
                           empty=site in c.get("searched", []))
         set_floor(c["trail"])
+        reveal(c)
         return "A thin curl of smoke above the roofs. Someone left in a hurry."
     trail = c["trail"]
+    if key=="survey":
+        reveal(c,True)
+        return "You climb to a vantage point and trace the paths by lantern light."
     if key.startswith("tile"):
         trail["at"] = ord(key[-1])-97
+        reveal(c)
         return None
     if key == "salvage":
         trail["empty"] = True
@@ -174,6 +207,7 @@ def travel(c, key, world, site):
     trail["inside"] = key == "enter"
     set_floor(trail)
     trail["at"] = 22 if trail["inside"] else trail["board"]["target"]
+    reveal(c)
     return "A cold hearth. A sweet smell beneath the dust." if trail["inside"] else "Back in the yard."
 
 
@@ -287,7 +321,7 @@ def describe(data,view,seat):
         text="A staircase spirals down beneath the bell ropes."
     if data.get("fighting"):
         text="A hook whistles past the rail. Choose your footing."
-    return dict(data,gear=kit(data,seat or view["phase"]!=0),place=place,title=title,text=data.get("ending") or text,
+    return dict(visible_chapter(data),gear=kit(data,seat or view["phase"]!=0),place=place,title=title,text=data.get("ending") or text,
                 options={"story_"+k:v for k,v in available.items()})
 
 
