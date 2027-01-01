@@ -14,11 +14,22 @@ The Expedition branch uses CrossingMode on the existing Entry map. It inherits t
 6. As lead, use F5 mid-turn and wait for confirmation. Stop Play and start again. Compare tile positions, remaining movement, gate, trap, HP and last roll. Replay the same next attack. To start over with the editor closed, move Saved/Crossing-v1.txt to a backup location. Never overwrite a file rejected by the loader.
 7. Test as a listen server with two players in separate windows. Check both see the floor and the same board after B. A should disarm while B cannot move early. Disconnect B during B's turn. The AI should continue. Rejoin and verify the newly assigned seat. Verify the guest cannot save. Test swapped disconnect order and terminal combat.
 
+## Mid-turn departures and recovery
+
+Use disposable campaign slots for this test. From a new journey, reach the pass and choose F to fight. On a listen server with two players, end the lead turn with Enter. While the guest controls B, disconnect the guest.
+
+- The server revokes the old ticket immediately. It plays the missing ally and raider turns on a copy, verifies the campaign save, then shows the resulting board. Reconnect as the ally and check that both players see the same HP, rolls and turn. Restart from the slot to compare. With both seats empty the host does not advance combat.
+- To check a conflict, back up the disposable slot after the lead ends the turn. Replace it with a different test save before disconnecting the guest. The board should pause at the guest turn without replacing the external edit. A guest or spectator cannot force a retry. For a transient disk error, resolve it and press F5 as lead. For an external edit or uncertain write, stop Play and inspect the slot before continuing. Reopening uses the file on disk.
+- If the guest seat fills again before a successful retry, its new ticket takes the original turn. A new player cannot reuse the old ticket. If the lead seat is empty, a guest does not inherit permission to save.
+- A failed replacement that leaves no destination can leave a verified stage named like `Campaign-01.txt.<id>.tmp` in Saved. With Play stopped, preserve all copies first. Check the stage in an empty disposable slot before choosing which progress to keep. The creator never loads temporary files automatically.
+
+`Tests/SeatRecovery.cpp` runs the host, replay and campaign write logic with simulated storage failures. It compares solo and repeated disconnect encounters across 32 seeds. Windows file replacement, editor input, actual network disconnects and packet loss still need in-engine verification.
+
 ## Limits
 
 - The server assigns the first two connected controllers to seats. Others observe. A vacated seat can be claimed by the next connection. This is a trusted development session with no identity service, matchmaking or host migration. Reliable RPCs carry decisions and the small board view. They do not replicate the offscreen population.
 - SW1 uses bounded deterministic replay of character data, seed and accepted tactical actions, including AI actions. It reconstructs the encounter and its two founding districts. It excludes free-roam position, camera, live connections, current AI preference, and unrelated world state. A checksum catches accidental corruption. It is not an authorization mechanism. Maximum history is 4,096 actions. Do not change SW1 behavior without a version bump and migration tests.
-- F5 writes a temporary file then replaces one local slot. There is no autosave or cloud sync. Use one local server per save directory. The Windows file path, actual render, networking and input are pending in-editor verification.
+- SW1 and SW2 use manual saves. Journey campaigns autosave accepted actions and AI turns caused by seat changes. F5 also saves manually. The host checks exact slot bytes before and after staging and reads back the promoted file. These checks do not lock out another writer. There is no cloud sync. Use one local server per save directory. The Windows file path, actual render, networking and input are pending in-editor verification.
 
 ## Performance
 

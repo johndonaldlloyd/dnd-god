@@ -1,5 +1,7 @@
 #include "CrossingMode.h"
+#include "CampaignWrite.h"
 #include "Engine/World.h"
+#include "Misc/Guid.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -12,11 +14,43 @@ namespace
         return FPaths::ProjectSavedDir()/(Index==0 ? FString(TEXT("Crossing-v1.txt")) :
             FString::Printf(TEXT("Campaign-%02d.txt"),Index));
     }
-    bool ReadRun(const FString& Path,FString& Text,Expedition::Run& Out)
+    // SW1 through SW5 are canonical ASCII. String conversion can hide
+    // trailing NULs or normalize encodings before the save conflict check.
+    bool ReadBytes(const FString& Path,std::string& Bytes)
     {
         const int64 Size=IFileManager::Get().FileSize(*Path);
-        return Size>0 && Size<=32768 && FFileHelper::LoadFileToString(Text,*Path)
-            && Out.Load(TCHAR_TO_UTF8(*Text));
+        TArray<uint8> Data;
+        if (Size<=0 || Size>Expedition::Run::MaxSaveBytes ||
+            !FFileHelper::LoadFileToArray(Data,*Path) || Data.Num()!=Size) return false;
+        Bytes.assign(reinterpret_cast<const char*>(Data.GetData()),Data.Num());
+        return true;
+    }
+    struct FCampaignWrite
+    {
+        const FString& Path;
+        const FString Temp;
+        bool KeepStage=false;
+        bool Exists() const { return IFileManager::Get().FileExists(*Path); }
+        bool Read(std::string& Bytes) const { return ReadBytes(Path,Bytes); }
+        bool ReadStage(std::string& Bytes) const { return ReadBytes(Temp,Bytes); }
+        bool Stage(const std::string& Bytes) const
+        {
+            return FFileHelper::SaveStringToFile(UTF8_TO_TCHAR(Bytes.c_str()),*Temp,
+                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+        }
+        bool Promote(bool Replace)
+        {
+            const bool Moved=IFileManager::Get().Move(*Path,*Temp,Replace);
+            // On platforms where replacement removes the old destination
+            // first, the verified stage may be the only surviving copy.
+            KeepStage=!Moved && !Exists();
+            return Moved;
+        }
+    };
+
+    bool ReadRun(const FString& Path,std::string& Bytes,Expedition::Run& Out)
+    {
+        return ReadBytes(Path,Bytes) && Out.Load(Bytes);
     }
 }
 
@@ -38,7 +72,7 @@ void ACrossingMode::Offer(const FString& Notice)
         const FString Path=SavePath(I);
         if (!IFileManager::Get().FileExists(*Path)) { Chapters.Add(FString()); continue; }
         Expedition::Run Existing;
-        FString Data;
+        std::string Data;
         if (!ReadRun(Path,Data,Existing)) { Chapters.Add(TEXT("Unreadable - preserved")); continue; }
         const char* Region=Existing.Realm() ? Expedition::Pitches[Existing.Realm()-1].Title : "Legacy";
         Chapters.Add(FString::Printf(TEXT("%s  /  %s  /  %d actions"),UTF8_TO_TCHAR(Existing.Player().Name.c_str()),
@@ -49,21 +83,13 @@ void ACrossingMode::Offer(const FString& Notice)
 
 bool ACrossingMode::StoreRun(const Expedition::Run& Run,bool Fresh)
 {
-    auto& Files=IFileManager::Get();
-    if (Fresh && Files.FileExists(*Slot)) return false;
-    if (!Fresh)
-    {
-        FString Previous;
-        if (!FFileHelper::LoadFileToString(Previous,*Slot) || Previous!=LastSaved) return false;
-    }
-    const FString Data=UTF8_TO_TCHAR(Run.Save().c_str());
-    const FString Temp=Slot+TEXT(".tmp");
-    if (!FFileHelper::SaveStringToFile(Data,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) return false;
-    FString Verified;
-    Expedition::Run Copy;
-    if (!ReadRun(Temp,Verified,Copy) || Verified!=Data || !Files.Move(*Slot,*Temp,!Fresh)) return false;
-    LastSaved=Data;
-    return true;
+    FCampaignWrite Disk{Slot,Slot+TEXT(".")+FGuid::NewGuid().ToString(EGuidFormats::Digits)+TEXT(".tmp")};
+    const bool Saved=Expedition::StoreCampaign(Disk,Run,LastSaved,Fresh);
+    // Only remove this attempt's staging file. Other sessions and old
+    // recovery files may still be in the same directory.
+    if (!Disk.KeepStage) IFileManager::Get().Delete(*Disk.Temp);
+    else UE_LOG(LogTemp,Warning,TEXT("Campaign replacement failed. Preserving the verified .tmp file in Saved."));
+    return Saved;
 }
 
 void ACrossingMode::StartFrom(ACrossingController* Sender,int32 Resume,const TArray<int32>& Picks,const FString& HeroName)
@@ -99,7 +125,7 @@ void ACrossingMode::StartFrom(ACrossingController* Sender,int32 Resume,const TAr
             PC->Ticket=Match.Connect(I,true);
             PC->EnterGame();
         }
-    Match.ResumeSeats();
+    ResumeParty();
     Publish();
 }
 

@@ -83,7 +83,10 @@ private:
     void RequestCue();
     TArray<TWeakObjectPtr<ACrossingController>> Players;
     bool bReady=false;
-    FString Slot,LastSaved;
+    FString Slot;
+    std::string LastSaved;
+    bool bSeatSavePending=false;
+    void ResumeParty();
     void Offer(const FString& Notice);
     bool StoreRun(const Expedition::Run& Run,bool Fresh);
     void Publish();

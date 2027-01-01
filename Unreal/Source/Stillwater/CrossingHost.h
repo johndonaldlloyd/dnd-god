@@ -44,10 +44,32 @@ namespace Expedition
             return Seats[Seat];
         }
         void ResumeSeats() { Settle(); }
-        void Disconnect(int Ticket)
+        // Seat ownership changes immediately. AI turns triggered by a seat
+        // change are speculative until the host can persist the whole batch.
+        template<class Persist>
+        bool ResumeSeatsChecked(Persist Store)
+        {
+            if (!Game.HasJourney()) { Settle(); return true; } // Manual legacy saves.
+            if (!Game.InCombat() || Game.Board().Over() || (!Seats[0] && !Seats[1]) ||
+                Owner(Game.Board().Turn())) return true;
+            auto Next=*this;
+            Next.Settle();
+            if (Next.Game.Revision()==Game.Revision()) return true;
+            if (!Store(Next.Game)) return false;
+            Game=std::move(Next.Game);
+            return true;
+        }
+        bool Disconnect(int Ticket,bool Defer=false)
         {
             for (int& Active:Seats)
-                if (Ticket && Active==Ticket) { Helper=0; Active=0; Settle(); return; }
+                if (Ticket && Active==Ticket)
+                {
+                    Helper=0;
+                    Active=0;
+                    if (!Defer) Settle();
+                    return true;
+                }
+            return false;
         }
         bool IsGuest(int Ticket) const { return Ticket && Seats[1]==Ticket; }
         bool CanHelp() const
