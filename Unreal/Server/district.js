@@ -97,6 +97,7 @@ function mountField(v,previous){
   if(room){walk=null;return mountInterior(v,room);}
   inside=null;
   const arena=document.querySelector(".nativeBoard canvas,.spanScene canvas");
+  if(arena?.closest(".spanScene")&&World3D.enabled()&&World3D.mount(v,previous,arena))return;
   if(arena)return mountBattle(v,arena,previous);
   if(!el)return;
   if(World3D.enabled()&&World3D.mount(v,previous,el))return;
