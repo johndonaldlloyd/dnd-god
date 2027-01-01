@@ -162,6 +162,9 @@ def visible_chapter(c):
     clipped = dict(b, blocked={n:p for n,p in b["blocked"].items() if int(n) in seen})
     if b["target"] not in seen:
         clipped.update(target=None, building=None)
+    if "hunter" in t:
+        import vault
+        return dict(c,trail=dict(t,board=clipped,pursuit=vault.pursuit(t)))
     if t.get("foe"):
         import vault
         high, cover = vault.terrain(t)
@@ -202,7 +205,7 @@ def trail_options(c):
 def travel(c, key, world, site):
     if key == "explore":
         seed = f'{world}/{c["region"]}/{site}'
-        c["trail"] = dict(seed=seed, site=site, inside=False, at=22,
+        c["trail"] = dict(seed=seed, site=site, inside=False, at=22, pursuitVersion=1,
                           empty=site in c.get("searched", []))
         set_floor(c["trail"])
         reveal(c)

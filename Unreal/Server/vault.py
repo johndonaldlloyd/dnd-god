@@ -51,6 +51,15 @@ def choices(c,actions):
         if "hunter" in t:
             actions["waittrail"]="Wait · patrol advances"
             actions.pop("tile"+chr(97+t["hunter"]),None)
+            if t.get("pursuitVersion"):
+                for key in list(actions):
+                    if not key.startswith("tile"):
+                        continue
+                    end=ord(key[-1])-97
+                    if not hunt_path(t,t["at"],end,t["hunter"]):
+                        del actions[key]
+                    elif near(t["hunter"],end):
+                        actions[key]+=" · hunter will corner you"
             if near(t["at"],t["hunter"]):
                 return {"challenge":"Fight hunter · lethal","slip":"Slip away to district"}
         return actions
@@ -121,6 +130,26 @@ def orders(c):
     return {k:v for k,v in ORDERS.items() if k!=c.get("formation")}
 
 
+def hunt_path(t,start,end,avoid=None):
+    """Shortest walkable route including endpoints. Limit search to the current yard."""
+    paths=[[start]]
+    seen={start,avoid}
+    for path in paths:
+        n=path[-1]
+        if n==end:
+            return path
+        for m in (n-5,n-1,n+1,n+5):
+            if 0<=m<25 and near(n,m) and m not in seen and str(m) not in t["board"]["blocked"]:
+                paths.append(path+[m])
+                seen.add(m)
+    return []
+
+
+def pursuit(t):
+    path=hunt_path(t,t["hunter"],t["at"])
+    return dict(distance=len(path)-1,next=path[1] if len(path)>2 else None)
+
+
 def patrol(c):
     """Pursue the sound of looting by one reachable tile per party move."""
     t=c["trail"]
@@ -130,20 +159,11 @@ def patrol(c):
     if "hunter" not in t:
         t["hunter"]=next(n for n in (22,17,0,4,20,24,*range(25)) if str(n) not in t["board"]["blocked"] and n!=t["at"] and not near(n,t["at"]))
         return "Glass chimes in your pack. A hunter enters the yard."
-    start_at=t["hunter"]
-    paths=[[start_at]]
-    seen={start_at}
-    for path in paths:
-        if near(path[-1],t["at"]):
-            if len(path)>1:
-                t["hunter"]=path[1]
-            if near(t["hunter"],t["at"]):
-                return "A hunter corners you. Slip away or stand your ground."
-            return None
-        for n in range(25):
-            if n not in seen and near(n,path[-1]) and str(n) not in t["board"]["blocked"]:
-                paths.append(path+[n])
-                seen.add(n)
+    target=pursuit(t)["next"]
+    if target is not None:
+        t["hunter"]=target
+    if near(t["hunter"],t["at"]):
+        return "A hunter corners you. Slip away or stand your ground."
     return None
 
 

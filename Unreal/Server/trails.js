@@ -10,10 +10,10 @@ function homestead(v,previous){
   const depth=t.depth||0;
   const name=t.route?escapeText(t.route.biome):depth?["","Pump gallery","Drowned court"][depth]:b.target==null?"Uncharted ground":t.inside?"Store room":["The dyer’s house","Orchard cottage","The lookout"][b.building];
   const goal=t.route?escapeText(t.route.name):depth===2?(c.crowns?.includes(t.site)?"Broken throne":"The regent"):depth===1?"Sluice gate":b.target==null?"Follow the lantern":t.inside?t.empty?"Empty stores":"Supplies":"Doorway";
-  const ground=t.route?["#896438","#376b68","#63585a"][t.route.kind]:depth?["","#385e63","#52384f"][depth]:t.inside?"#85583c":["#708044","#8b743b","#597064"][b.tint];
+  const groundColor=t.route?["#896438","#376b68","#63585a"][t.route.kind]:depth?["","#385e63","#52384f"][depth]:t.inside?"#85583c":["#708044","#8b743b","#597064"][b.tint];
   for(const n of cells){
     const a=x(n),d=y(n),target=n===b.target;
-    if(n===t.hunter)props.push(actorToken(a,d,235,"#c4392b"));
+    if(n===t.hunter)props.push('<g class="pursuer">'+actorToken(a,d,235,"#c4392b")+"</g>");
     if(t.seen&&!t.seen.includes(n)){
       tiles.push(`<path transform="translate(${a} ${d})" d="M-57 0L0 -30L57 0L0 30Z" fill="url(#mist)" stroke="#344644"/>`);
       continue;
@@ -27,7 +27,7 @@ function homestead(v,previous){
     const color=target?"#efc668":b.blocked[n]!=null?"#211e1866":"#edd39647";
     tiles.push(`<g transform="translate(${a} ${d})">
       <path d="M-57 0L0 30L57 0V21L0 51L-57 21Z" fill="#352b24" stroke="#604535"/>
-      <path d="M-57 0L0 -30L57 0L0 30Z" fill="${!t.lit||t.lit.includes(n)?ground:"#424939"}" stroke="${color}" stroke-width="${target?4:1.5}"/>
+      <path d="M-57 0L0 -30L57 0L0 30Z" fill="${!t.lit||t.lit.includes(n)?groundColor:"#424939"}" stroke="${color}" stroke-width="${target?4:1.5}"/>
       <path d="M-44 0L0 -23L44 0L0 23Z" fill="url(#grain)" opacity="${.25+(n*7%9)/20}"/>
       ${t.inside?'<path d="M-38 -10L19 20M-19 -20L38 10" stroke="#2d180d66" stroke-width="2"/>':""}</g>`);
     if(t.foe){
@@ -60,15 +60,24 @@ function homestead(v,previous){
     target(t.hunter,"hunter","Hunter");
     if(b.target!==t.hunter)target(b.target,"site",b.target!==t.at?"Go here":c.options.story_enter?"Enter":c.options.story_salvage?"Loot":"Inspect");
   }
+  let warning="",tracks="";
+  if(t.pursuit){
+    const next=t.pursuit.next;
+    warning=next==null?"Cornered · fight or slip away":`Hunter · ${t.pursuit.distance} steps away · moves after you`;
+    if(next!=null&&t.seen?.includes(next)){
+      const [u,w]=ground(next);
+      tracks=`<path d="M${u} ${w-26}l49 26 -49 26 -49 -26Z" fill="#c8352855" stroke="#ffb292" stroke-width="4" stroke-dasharray="7 5"/>`;
+    }
+  }
   const act=k=>c.options[k]?button("move:"+k,c.options[k],"primary"):"";
   const breadcrumb=t.route?"Crossing":depth?"Yard › Store room › "+name:t.inside?"Yard › Store room":"Outskirts";
   const tactics=Object.keys(c.options).filter(k=>!k.startsWith("story_tile")).map(act).join("");
   const moves=Object.keys(c.options).filter(k=>k.startsWith("story_tile")).map(act).join("");
   return `<section class="yard"><small>${escapeText(v.nearby[0].name)} · ${breadcrumb}</small>
     <h2>${t.foe?escapeText(t.foe.name)+" · "+t.foe.hp+" HP":name}</h2>
-    ${t.foe?`<small>You · ${c.hp} HP　▲ Height +2 attack　◈ Cover −2 damage</small>`:""}${t.foe?.intent?`<p class="objective">${escapeText(t.foe.intent)}</p>`:""}<div class="plot${!v.seat&&!t.foe?" roaming":""}"><svg viewBox="0 0 600 500" aria-hidden="true">
+    ${t.foe?`<small>You · ${c.hp} HP　▲ Height +2 attack　◈ Cover −2 damage</small>`:""}${t.foe?.intent?`<p class="objective">${escapeText(t.foe.intent)}</p>`:""}${warning?`<p class="pursuitNote" role="status">${warning}</p>`:""}<div class="plot${!v.seat&&!t.foe?" roaming":""}"><svg viewBox="0 0 600 500" aria-hidden="true">
     <defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="#263c40"/><stop offset="1" stop-color="#0d1c22"/></linearGradient><pattern id="grain" width="21" height="15" patternUnits="userSpaceOnUse"><path d="M3 5l6 2M14 11l4 -1" stroke="#f7d590" stroke-width="2"/><circle cx="11" cy="4" r="1.7" fill="#211a18"/></pattern></defs>
-    ${tiles.join("")}<polyline class="walkLine" fill="none" stroke="#fff4a3" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 13"/>${props.join("")}${exchangeEffects(v,previous)}
+    ${tiles.join("")}${tracks}<polyline class="walkLine" fill="none" stroke="#fff4a3" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 13"/>${props.join("")}${exchangeEffects(v,previous)}
     <path visibility="${b.target==null?"hidden":"visible"}" d="M${x(b.target)-11} ${y(b.target)-7}l11 12 11 -12" fill="none" stroke="#ffe59b" stroke-width="6"/></svg>
     ${buttons.join("")}</div>${!v.seat&&!t.foe?'<div class="walkHint">Tap a tile or drag a route · Release to walk</div>':""}<div class="actions">${tactics||"Following the party leader"}</div></section>
     <section class="episode"><div class="prose"><small>Field notes · ${t.seen?.length??25}/25 mapped</small><h2>${t.foe?"Round "+t.foe.round:goal}</h2>
@@ -98,7 +107,7 @@ function trailPath(t,start,end){
     const n=path.at(-1);
     if(n===end)return path;
     for(const m of [n+1,n-1,n+5,n-5]){
-      if(m<0||m>=25||Math.abs(m%5-n%5)>1||seen.has(m)||m in t.board.blocked||
+      if(m<0||m>=25||Math.abs(m%5-n%5)>1||seen.has(m)||m in t.board.blocked||m===(t.pursuit?t.hunter:undefined)||
          (t.seen&&!t.seen.includes(m)))continue;
       queue.push([...path,m]);seen.add(m);
     }
@@ -148,6 +157,11 @@ function positionTrail(v,previous){
       {opacity:.45,transform:inward?"translateY(18px) scale(.94)":"translateY(-12px) scale(1.07)"},
       {opacity:1,transform:"none"}],{duration:330,easing:"ease-out"});
     return;
+  }
+  if(p.hunter!=null&&t.hunter!=null&&p.hunter!==t.hunter){
+    const [a,b]=ground(p.hunter),[x,y]=ground(t.hunter);
+    plot.querySelector(".pursuer")?.animate([{transform:`translate(${a-x}px,${b-y}px)`},{transform:"none"}],
+      {duration:300,delay:160,fill:"backwards",easing:"ease-out"});
   }
   if(p.foe&&t.foe&&p.foe.at!==t.foe.at){
     const [a,b]=ground(p.foe.at),[x,y]=ground(t.foe.at);
