@@ -43,7 +43,7 @@ const World3D=(()=>{
     function dispose(){
       if(closed)return;
       closed=true;observer?.disconnect();engine?.dispose();
-      canvas.remove();host.classList.remove("inWorld");
+      host.querySelector(".wayfinder")?.remove();canvas.remove();host.classList.remove("inWorld");
     }
     function fallback(error){
       console.warn(error);
@@ -127,6 +127,83 @@ const World3D=(()=>{
         box(x,h+4.8,z,.12,1.6,.12,"#573932");
         box(x+.55,h+5.1,z,1,.56,.12,"#bb392a");
       }
+    }
+    // South of the original quay a continuous raised causeway leads into woods.
+    // Field coordinates stay in the same local units so saved turns are untouched.
+    function center(y){return 222+Math.sin(Math.max(0,y-633)/102)*41;}
+    function width(y){return y<630?32:y<710?54:y<896?41:79;}
+    function passable(p){
+      return p[1]<524?onRoad(p):p[1]<=1050&&Math.abs(p[0]-center(p[1]))<=width(p[1]);
+    }
+    function journey(a,b){
+      if(Math.max(a[1],b[1])<524)return route(a,b);
+      const gate=[222,523],points=[];
+      if(a[1]<524)points.push(...route(a,gate));
+      const from=Math.max(523,a[1]),to=Math.max(523,b[1]),sign=Math.sign(to-from);
+      if(Math.abs(to-from)>60){
+        points.push([center(from),from]);
+        for(let y=from+sign*35;Math.abs(to-y)>35;y+=sign*35)points.push([center(y),y]);
+        points.push([center(to),to]);
+      }
+      if(b[1]<524)points.push(gate,...route(gate,b));else points.push(b);
+      return points;
+    }
+    function scenery(){
+      // Cast shadows, dressed paving and a timber market make the square legible.
+      function shade(x,z,w,d){
+        const disc=cone(x,.083,z,w,.014,"#806e69",w,12);
+        disc.scaling.z=d/w;
+      }
+      for(const x of [-1,1]){
+        for(let j=0;j<4;j++){
+          const a=x*(6.8+j*.25),b=-2-j*.96;
+          box(a,.48,b,1,.9,.9,"#75402a");
+          box(a,.88,b,1.05,.12,.95,"#bb8144");
+          box(a,.38,b-.48,.11,.83,.1,"#c4985e");
+        }
+        for(const z of [-6,2]){
+          const a=x*8.2;
+          shade(a+.6,z,2,.75);
+          for(const offset of [-1,1])box(a+offset,1.1,z,.09,2.3,.12,"#573932");
+          box(a,.61,z,2.6,1.1,1.1,"#77442e");
+          for(let i=-3;i<=3;i++)box(a+i*.4,2.3,z,.395,.16,1.9,i%2?"#f9d59b":x<0?"#b33229":"#176b72").rotation.x=-.22;
+        }
+      }
+      for(let i=0;i<70;i++){
+        const a=random()*18-9,b=random()*17-8;
+        if(Math.abs(a)<3.5||!onRoad([222+a*12,352-b*12]))continue;
+        box(a,.084,b,.14,.022,.26,i%2?"#c58233":"#c3552c").rotation.y=random()*6;
+      }
+      for(let i=0;i<16;i++){
+        const a=Math.sin(i*Math.PI/8),b=Math.cos(i*Math.PI/8);
+        box(3.06*a,.119,3.06*b,.19,.02,.19,"#75402a").rotation.y=Math.PI/4;
+      }
+      // Overlapping banks hide seams along the waterline.
+      for(let i=0;i<14;i++){
+        const x=i*2-13;
+        cone(x,-.64,-24-random()*2,2.45,1,["#395c48","#638546"][i%2],2.26);
+      }
+      box(0,-.59,-50,86,.96,54,"#425d38");
+      for(let j=0;j<41;j++){
+        const z=-22-j,x=(center(352-z*12)-222)/12;
+        const span=width(352-z*12)/12;
+        box(x,-.052,z,span*2+.34,.18,1.2,j%3?"#a78456":"#9c774d");
+        for(const s of [-1,1]){
+          const edge=x+s*(span+.26);
+          cone(edge,.08,z,.3+random()*.29,.35,"#677050",.25,6);
+          if(j%2===1)pine(edge+s*(.88+random()*2),z,1+random()*.72);
+          if(j%7===0){
+            box(edge,1,z,.13,2,.13,"#573932");
+            box(edge,2,z,.38,.56,.38,"#ffcc62");
+          }
+          if(j%3===0)pine(edge+s*6,z,1.7);
+        }
+      }
+      for(let i=0;i<3;i++){
+        const z=-51-i*3;
+        cone(-9,1.5,z,2.2,3.4,i%2?"#ca9d62":"#914333",.18,4).rotation.y=.785;
+      }
+      house(0,-62,4,true);
     }
     function district(){
       box(0,-1.25,0,140,1,160,"#216b77");
@@ -224,7 +301,7 @@ const World3D=(()=>{
       root.pose(0,0);
       return root;
     }
-    district();
+    district();scenery();
     for(const group of batches.values())if(group.length>1)B.Mesh.MergeMeshes(group,true,true);
     const hero=actor(["#126479","#832c42","#62408f"][c.kin]||"#126479",c.worn);
     const ring=paint(M.CreateTorus("leader",{diameter:1.58,thickness:.065,tessellation:40},scene),"#ffcc62",false);
@@ -232,12 +309,24 @@ const World3D=(()=>{
     if(!position||position.id!==v.id||position.camp!==v.camp)position={id:v.id,camp:v.camp,at:sites[c.place],place:c.place};
     const w=position;
     let path=[],drag=null,vector=null;
-    const go=p=>{if(calm){w.at=p;path=[];}else path=route(w.at,p);};
+    const go=p=>{if(calm){w.at=p;path=[];}else path=journey(w.at,p);};
+    const host=canvas.parentNode;
+    const guide=document.createElement("button");
+    guide.className="wayfinder";guide.dataset.op="waypoint";
+    host.append(guide);
+    guide.onclick=e=>{
+      e.stopPropagation();
+      if(v.seat||c.dead||busy)return;
+      if(w.at[1]>890&&c.options.story_explore)run("move:story_explore");
+      else go(w.at[1]>780?sites[c.place]:[center(962),962]);
+    };
+    const centre=host.querySelector('[data-op="focus"]');
+    centre.onclick=()=>go(sites[c.place]);
     if(c.place!==w.place){go(sites[c.place]);w.place=c.place;}
     const targets=[["chapel",[-7,7]],["bridge",[6,9]],["ferry",[11,-5]]];
     function step([dx,dy]){
       const p=[w.at[0]+dx*14,w.at[1]+dy*14];
-      if(onRoad(p)&&clearRoad(w.at,p))go(p);
+      if(passable(p)&&(Math.max(w.at[1],p[1])>=524||clearRoad(w.at,p)))go(p);
       return true;
     }
     function release(){drag=vector=null;}
@@ -258,7 +347,7 @@ const World3D=(()=>{
       const q=ray.origin.add(ray.direction.scale(-ray.origin.y/ray.direction.y));
       for(const [key,[x,z]] of targets)if(Math.hypot(q.x-x,q.z-z)<2.8)return inspectTarget(v,key);
       const dest=[222+q.x*12,352-q.z*12];
-      if(onRoad(dest))go(dest);
+      if(passable(dest))go(dest);
     };
     const eye=point(w.at);
     function update(dt){
@@ -267,7 +356,13 @@ const World3D=(()=>{
       if(vector)step([vector[0]*dt*6,vector[1]*dt*6]);
       if(path.length){
         const d=length2d(w.at,path[0]);
-        w.at=d<=dt*88?path.shift():mix(w.at,path[0],dt*88/d);
+        w.at=d<=dt*110?path.shift():mix(w.at,path[0],dt*110/d);
+      }
+      const zone=w.at[1]>890?"camp":w.at[1]>780?"wood":w.at[1]>600?"bank":w.at[1]>477?"crossing":"quay";
+      if(canvas.dataset.zone!==zone){
+        canvas.dataset.zone=zone;
+        guide.hidden=v.seat||c.dead;
+        guide.textContent=({quay:"Walk to forest camp ↓",crossing:"Causeway · Continue ↓",bank:"Pine trail · Continue ↓",wood:"Return to town ↑",camp:c.options.story_explore?"Enter outskirts →":"Return to town ↑"})[zone];
       }
       hero.position.copyFrom(point(w.at));
       if(length2d(w.at,old)>.01)hero.rotation.y=Math.atan2(w.at[0]-old[0],old[1]-w.at[1]);
