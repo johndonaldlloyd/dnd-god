@@ -13,10 +13,20 @@ namespace StillwaterValley
         int Price() const { return Water==0 ? 6 : Water<3 ? 4 : 2; }
         bool Trading() const { return Water>=3; }
     };
+    // A dated observation is distinct from the current state of the works.
+    // A negative day means this worker has no source for the claim.
+    struct GateAccount
+    {
+        int FlowDay=-1, RepairDay=-1;
+        bool Sharing=false;
+    };
+
     // One writer per valley. Travel and looking around never advance the clock.
     class Valley
     {
         std::string History;
+        GateAccount SeenAtGate, HeardAtMarket;
+        int SeenDelivery=-1, HeardDelivery=-1;
         static constexpr int Limit = 50000;
         static std::uint32_t Checksum(const std::string& Data)
         {
@@ -28,6 +38,10 @@ namespace StillwaterValley
         {
             ++Day;
             for (int I=0; I<2; ++I) Towns[I]=AtDawn(I);
+            // Couriers visit open destinations at dawn. A delayed report
+            // carries the latest observation per topic, never a live view.
+            if (Towns[1].Trading()) HeardAtMarket=SeenAtGate;
+            if (Towns[0].Trading()) HeardDelivery=SeenDelivery;
         }
     public:
         Town Towns[2];
@@ -45,6 +59,10 @@ namespace StillwaterValley
             if (Place.Water>8) Place.Water=8;
             return Place;
         }
+        const GateAccount& GateWitness() const { return SeenAtGate; }
+        const GateAccount& GateReport() const { return HeardAtMarket; }
+        int DeliveryWitness() const { return SeenDelivery; }
+        int DeliveryReport() const { return HeardDelivery; }
         int Revision() const { return static_cast<int>(History.size()); }
         static constexpr int MaxBytes = Limit+32;
         bool IsSuccessorOf(const Valley& Previous) const
@@ -65,11 +83,14 @@ namespace StillwaterValley
                     if (Towns[0].Water<2) return Result::MissingStock;
                     Towns[0].Water-=2;
                     Repaired=true;
+                    SeenAtGate.RepairDay=Day;
                     break;
                 case Order::Share:
                 case Order::Divert:
                     if (Diverted==(Action==Order::Divert)) return Result::NoChange;
                     Diverted=!Diverted;
+                    SeenAtGate.FlowDay=Day;
+                    SeenAtGate.Sharing=!Diverted;
                     break;
                 case Order::Haul:
                     if (Carrying) return Result::NoChange;
@@ -79,6 +100,9 @@ namespace StillwaterValley
                     break;
                 case Order::Deliver:
                     if (!Carrying || Towns[1].Water>6) return Result::MissingStock;
+                    // The clerk is away when the stall is closed. A delivery
+                    // that reopens it cannot retroactively gain a witness.
+                    if (Towns[1].Trading()) SeenDelivery=Day;
                     Towns[1].Water+=2;
                     Carrying=false;
                     break;

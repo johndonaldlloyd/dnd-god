@@ -5,6 +5,7 @@
 #include "Figure.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 #include "HAL/FileManager.h"
 #include "InputCoreTypes.h"
 #include "Misc/FileHelper.h"
@@ -268,6 +269,23 @@ void ACrossingHUD::DrawHUD()
     if (!PC->bShowBoard || PC->Cells.Len()!=15)
     {
         DrawText(TEXT("WASD   Walk       Tab   Camera       B   Crossing     |     East beyond the village   Camp  -  Market  -  Pass"),Ink,24,24);
+        if (!PC->bShowBoard && GetNetMode()==NM_Standalone && PC->GetPawn())
+        {
+            DrawText(TEXT("Hold E to listen beside a waterworks worker"),Ink,24,46);
+            const auto* Village=GetWorld()->GetAuthGameMode<AVillageMode>();
+            if (Village && PC->IsInputKeyDown(EKeys::E))
+            {
+                if (const auto* Lines=Village->HearWorker(PC->GetPawn()->GetActorLocation()))
+                {
+                    const float Scale=FMath::Min(Canvas->SizeX/850.f,1.25f);
+                    const float Top=Canvas->SizeY-130*Scale;
+                    DrawRect(FLinearColor(.015f,.035f,.045f,.95f),18*Scale,Top,810*Scale,110*Scale);
+                    for (int32 I=0;I<Lines->Num();++I)
+                        DrawText((*Lines)[I],I==0 ? Ink : FLinearColor::White,32*Scale,
+                            Top+(10+23*I)*Scale,nullptr,Scale);
+                }
+            }
+        }
         return;
     }
     if (PC->StoryLines.Num()) { DrawJourney(*PC); return; }

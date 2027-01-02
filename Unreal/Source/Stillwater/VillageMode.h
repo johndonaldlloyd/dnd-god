@@ -13,10 +13,14 @@ public:
     AVillageMode();
     virtual void StartPlay() override;
     virtual void Tick(float DeltaSeconds) override;
+    const TArray<FString>* HearWorker(const FVector& Listener) const;
 protected:
     void BuildDistricts(const Expedition::Atlas& Layout);
 private:
     StillwaterValley::Journal Saves;
+    TArray<FString> KeeperLines,ClerkLines;
+    TWeakObjectPtr<AActor> KeeperBody;
+    TArray<TWeakObjectPtr<AActor>> ClerkPieces;
     TArray<TWeakObjectPtr<AActor>> Stalls;
     TArray<TWeakObjectPtr<AActor>> Stores;
     TWeakObjectPtr<AActor> Gate;
