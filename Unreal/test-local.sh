@@ -5,7 +5,12 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 for test in Tests/*.cpp; do
     "${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror "$test" -o "$tmp/check"
-    "$tmp/check"
+    if [ "$test" = Tests/VillageProps.cpp ]; then
+        node Validation/import-props.js Validation/village-props.json --stdout > "$tmp/props"
+        "$tmp/check" "$tmp/props"
+    else
+        "$tmp/check"
+    fi
     echo "Passed $test"
 done
 

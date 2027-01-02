@@ -27,5 +27,7 @@ private:
     TObjectPtr<UStaticMesh> Cube;
     UPROPERTY()
     TObjectPtr<UStaticMesh> Sphere;
+    UPROPERTY()
+    TObjectPtr<UStaticMesh> Cylinder;
 };
 
