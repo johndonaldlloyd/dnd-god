@@ -16,14 +16,18 @@ namespace Expedition
             if (D.Faction.Last==Order::Import) return Need::Escort;
             return Need::Patrol;
         }
+        static const char* Description(Need JobType)
+        {
+            constexpr const char* Names[]={"Return 4 sacks, buy up to 4 replacements at 1 coin each","Bring 5 relief sacks from the pass",
+                "Escort the merchants and clear the threat","Patrol the pass and clear the threat"};
+            return Names[int(JobType)];
+        }
         std::string Label(const StillwaterPeople::BackgroundWorld& W) const
         {
-            constexpr const char* Names[]={"Return 4 sacks and buy 4 for 4 coins","Bring 5 relief sacks from the pass",
-                "Escort the merchants and clear the threat","Patrol the pass and clear the threat"};
             if (Status==State::Declined) return "Contract declined. No time spent.";
             auto Current=Status==State::Offered ? Detect(W.Status(1)) : Job;
-            if (Status==State::Done) return std::string("Completed   /   ")+Names[int(Current)];
-            return std::string(Status==State::Offered ? "A   Accept   /   D   Decline     " : "E   Complete (+1 day)   /   D   Decline     ")+Names[int(Current)];
+            if (Status==State::Done) return std::string("Completed   /   ")+Description(Current);
+            return std::string(Status==State::Offered ? "A   Accept   /   D   Decline     " : "E   Complete (+1 day)   /   D   Decline     ")+Description(Current);
         }
         bool Act(int Choice,StillwaterPeople::BackgroundWorld& W)
         {
