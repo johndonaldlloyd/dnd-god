@@ -1,5 +1,7 @@
 #include "CrossingMode.h"
 #include "FieldWalker.h"
+#include "GrainStand.h"
+#include "Granary.h"
 #include "RoadView.h"
 #include "RoadPassport.h"
 #include "Figure.h"
@@ -62,6 +64,17 @@ void ACrossingMode::OrderFrom(ACrossingController* Sender,int32 Version,int32 Ac
         Publish();
         return;
     }
+    if (Action>=Expedition::Granary::Accept && Action<=Expedition::Granary::Assist)
+    {
+        if (!Sender->GetPawn()) return;
+        const auto Here=Sender->GetPawn()->GetActorLocation();
+        Action=Expedition::Granary::BoardOrder(Match,Sender->Ticket,Version,Action,Here.X,Here.Y,Here.Z);
+        if (Action<0)
+        {
+            Sender->ClientMessage(TEXT("Check your role and stand near the camp storehouse."));
+            return;
+        }
+    }
     if (Action==45)
     {
         if (Match.Assist(Sender->Ticket,Version)) Publish();
@@ -120,6 +133,18 @@ void ACrossingMode::OrderFrom(ACrossingController* Sender,int32 Version,int32 Ac
 void ACrossingMode::Publish()
 {
     const auto& Run=Match.State();
+    if (Run.HasJourney())
+    {
+        using Expedition::Granary;
+        for (int32 I=0;I<Granary::Count;++I)
+        {
+            if (!GrainStands[I].IsValid())
+                GrainStands[I]=GetWorld()->SpawnActor<AGrainStand>(
+                    FVector(Granary::Center(I),Granary::Roadside,0),FRotator::ZeroRotator);
+            if (auto* Stand=GrainStands[I].Get())
+                Stand->Present(Granary::Read(Run,I),Run.Revision());
+        }
+    }
     const auto& C=Run.Board();
     FString Layout=TEXT("...............");
     if (C.Gate) Layout[7]='G';
@@ -205,6 +230,7 @@ void ACrossingController::ReceiveBoard_Implementation(int32 Version,const FStrin
         int32 GuestLevel,bool bOffered,bool bHelping)
 {
     bMayHelp=GuestLevel>0 && bOffered;
+    bAidReady=bHelping;
     RoadStatus=bLeader ? TEXT("LEAD") : TEXT("FOLLOWING");
     if (GuestLevel>0)
     {
@@ -235,8 +261,23 @@ void ACrossingController::PlayerTick(float DeltaTime)
     Super::PlayerTick(DeltaTime);
     if (!IsLocalController()) return;
     if (bInCreator) { CreatorInput(); return; }
-    if (WasInputKeyJustPressed(EKeys::B)) bShowBoard=!bShowBoard;
-    if (!bShowBoard || VersionSeen<0) return;
+    if (WasInputKeyJustPressed(EKeys::B)) { bShowBoard=!bShowBoard; return; }
+    if (!bShowBoard)
+    {
+        using Expedition::Granary;
+        if (VersionSeen<0) return;
+        const auto* Stand=AGrainStand::Nearby(GetPawn());
+        if (!Stand || Stand->Display().Revision!=VersionSeen) return;
+        const int32 Choice=Stand->Display().LeadAction;
+        if (bCanTravel && Choice==Granary::Accept && WasInputKeyJustPressed(EKeys::J))
+            SendOrder(VersionSeen,Granary::Accept);
+        else if (bCanTravel && Choice==Granary::Complete && WasInputKeyJustPressed(EKeys::K))
+            SendOrder(VersionSeen,Granary::Complete);
+        else if (bMayHelp && Choice==Granary::Complete && WasInputKeyJustPressed(EKeys::Y))
+            SendOrder(VersionSeen,Granary::Assist);
+        return;
+    }
+    if (VersionSeen<0) return;
     if (StoryLines.Num())
     {
         if (bMayHelp && WasInputKeyJustPressed(EKeys::Y)) SendOrder(VersionSeen,45);
@@ -263,6 +304,29 @@ void ACrossingHUD::DrawHUD()
     Super::DrawHUD();
     auto* PC=Cast<ACrossingController>(PlayerOwner);
     if (!PC || !Canvas) return;
+    if (!PC->bInCreator && !PC->bShowBoard && PC->VersionSeen>=0)
+    {
+        const auto* Stand=AGrainStand::Nearby(PC->GetPawn());
+        if (Stand && Stand->Display().Revision==PC->VersionSeen)
+        {
+            const auto& Display=Stand->Display();
+            FString Prompt;
+            if (Display.LeadAction==Expedition::Granary::Accept && PC->bCanTravel)
+                Prompt=TEXT("J   Accept contract     /     B   Review or decline on the board");
+            if (Display.LeadAction==Expedition::Granary::Complete)
+            {
+                if (PC->bCanTravel) Prompt=TEXT("K   Complete (+1 day)     /     B   Review or decline on the board");
+                else if (PC->bMayHelp) Prompt=TEXT("Y   Recover one extra sack");
+                if (PC->bAidReady) Prompt+=TEXT("    Aid ready");
+            }
+            const float S=FMath::Min(Canvas->SizeX/850.f,1.25f);
+            const float Top=Canvas->SizeY-108*S;
+            DrawRect(FLinearColor(.02f,.045f,.06f,.96f),18*S,Top,810*S,90*S);
+            DrawText(Display.Title,FLinearColor(.96f,.8f,.48f),34*S,Top+10*S,nullptr,S);
+            DrawText(Display.Notice,FLinearColor::White,34*S,Top+34*S,nullptr,S);
+            DrawText(Prompt,FLinearColor(.35f,.86f,.72f),34*S,Top+58*S,nullptr,S);
+        }
+    }
     if (PC->bInCreator) { DrawCreator(*PC); return; }
     const FLinearColor Ink(0.96f,0.86f,0.64f);
     if (!PC->bShowBoard || PC->Cells.Len()!=15)

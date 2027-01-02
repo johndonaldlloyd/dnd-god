@@ -40,6 +40,7 @@ public:
     int32 CurrentSite=-1;
     bool bCanTravel=false;
     bool bMayHelp=false;
+    bool bAidReady=false;
     FString RoadStatus;
     bool bShowBoard=false;
 };
@@ -74,6 +75,7 @@ public:
     void StartFrom(ACrossingController* Sender,int32 Resume,const TArray<int32>& Picks,const FString& HeroName);
     void OrderFrom(ACrossingController* Sender,int32 Version,int32 Action);
 private:
+    TWeakObjectPtr<class AGrainStand> GrainStands[3];
     Expedition::Host Match;
     Expedition::Narration Storyteller;
     FString PendingCue;

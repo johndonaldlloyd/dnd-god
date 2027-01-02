@@ -25,7 +25,20 @@ Expect Miri in the army, a second volunteer, a bow, Warden 2 and Scout 1, day fo
 | Y | Guest only. Offer one extra recovered sack before the lead resolves the job. |
 | E | Complete the contract, settle inventory and advance one day. |
 
-The district selects a contract from plunder, food deficit, an import, or a patrol when quiet. Restitution returns four sacks, then the council buys four replacements. The relief job sends five sacks. Escorts and patrols clear the pass threat. Contracts resolve by command in this prototype. One contract per campaign is available. SW4 adds a bounded camp log after battle replay. Existing SW3 runs stay unchanged until a camp order is committed. Old campaign builds cannot read SW4. Back up saves before testing.
+The district selects a contract from plunder, food deficit, an import, or a patrol when quiet. Restitution returns four sacks, then the council buys enough to reach its reserve at one coin per sack. Recovering a sack with guest help reduces that purchase from four coins to three. The relief job sends five sacks. Escorts and patrols clear the pass threat. Contracts resolve by command in this prototype. One contract per campaign is available. SW4 adds a bounded camp log after battle replay. Existing SW3 runs stay unchanged until a camp order is committed. Old campaign builds cannot read SW4. Back up saves before testing.
+
+## Walk to the grain racks
+
+In a journey campaign, close the board with B and walk east past the two waterworks towns. Look along the right edge of the main road near the middle of each district. Each rack fits 25 sacks in five rows. Walk within 2.2 metres of the rack to read its stock. The camp and pass show live food, reserve and unit price. A horizontal plank means food is below reserve. The market shows its travel cache. Visiting the rack on foot spends no watches and cannot claim a ledger or deplete a cache.
+
+After resolving the pass, speak to Miri with R on the board. At the camp rack the lead can now press J to accept the displayed job. K completes the accepted job and spends one day. A guest at the rack can offer aid with Y before completion. The board controls remain available, including D to decline. Both routes use the same campaign commands, save slot and guest credit. The shared waterworks journal is separate.
+
+### In-editor checks
+
+1. In one new campaign, obtain the ledger at site 5, reach site 9, ask with Q and show the ledger with G. Expect ten sacks at camp and fifteen at the pass. In another campaign, use L at the pass. The totals match, but the raided pass has crossed boards.
+2. After the raid, talk to Miri and complete restitution at the camp rack. Expect the crossed boards to clear and the treasury to fall from ten to six. Reload and compare both racks. Decline in a separate run and check that the crossed boards remain.
+3. Repeat with a guest who joins after acceptance. Check that both windows show the same stores. Y should show aid ready. Disconnect the guest before completion and check that aid clears. Reconnect, offer again and finish. Expect seven coins left. Observers cannot commit orders.
+4. The standalone test in `Tests/Granary.cpp` checks the data and command rules. Verify mesh placement, replication, key input and HUD legibility in UE 5.6 before signing off on the field display.
 
 ## Two-window playtest on Windows
 
